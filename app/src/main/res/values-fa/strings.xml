@@ -1493,4 +1493,15 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="storage_widget_title">میزان فضای ذخیره‌سازی</string>
     <string name="storage_widget_description">درصد فضای ذخیره‌سازی داخلی را روی صفحه اصلی نشان می‌دهد</string>
     <string name="app_manager_batch_install_title">نصب دسته‌ای APK</string>
+    <string name="home_more_tools">ابزارهای بیشتر</string>
+    <string name="tool_ocr">متن‌خوانی عکس</string>
+    <string name="tool_similar_photos">عکس‌های مشابه</string>
+    <string name="tool_image_tools">ابزار تصویر</string>
+    <string name="tool_video_tools">ابزار ویدیو و صدا</string>
+    <string name="tool_deep_clean">پاک‌سازی عمیق</string>
+    <string name="tool_folder_sizes">بزرگ‌ترین پوشه‌ها</string>
+    <string name="tool_lan_scan">دستگاه‌های وای‌فای</string>
+    <string name="tool_shizuku">ابزار Shizuku</string>
+    <string name="storage_chart_title">روند رشد فضای ذخیره‌سازی</string>
+    <string name="storage_chart_empty">سابقهٔ مصرف بعد از چند روز اینجا نمایش داده می‌شود.</string>
 </resources>

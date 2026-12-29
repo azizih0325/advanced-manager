@@ -9,6 +9,14 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.WindowManager
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.core.view.ViewCompat
@@ -60,6 +68,13 @@ class MediaPreviewActivity : BaseThemedActivity() {
     private var player: FallbackMediaPlayer? = null
     private var activeVideoIndex: Int? = null
     private var isFullscreen = false
+    private var pendingEditBitmap: android.graphics.Bitmap? = null
+    private var pendingEditBytes: ByteArray? = null
+    private val pendingEditLabels = mutableListOf<String>()
+    private var pendingPreviewView: ImageView? = null
+    private var pendingPanelView: LinearLayout? = null
+    private var pendingEditsTextView: TextView? = null
+    private var pendingToggleButton: Button? = null
 
     private val currentItem: MediaPreviewItem
         get() = items[currentIndex]
@@ -230,6 +245,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
         if (::pagerAdapter.isInitialized) {
             pagerAdapter.recycleAll()
         }
+        clearPendingPhotoEdits()
         if (isFinishing) MediaPreviewSessionStore.remove(sessionId)
         super.onDestroy()
     }
@@ -373,33 +389,35 @@ class MediaPreviewActivity : BaseThemedActivity() {
             .setTitle("تنظیم دستی حجم عکس (KB)")
             .setMessage("حداکثر حجم دلخواه را به کیلوبایت وارد کنید (حداقل ۱۰ کیلوبایت):")
             .setView(input)
-            .setPositiveButton("فشرده‌سازی و ذخیره") { _, _ ->
+            .setPositiveButton("پیش‌نمایش فشرده‌سازی") { _, _ ->
                 val kb = input.text?.toString()?.trim()?.toLongOrNull()
                 if (kb == null || kb < 10L) {
                     showToast("لطفاً عددی بزرگ‌تر یا مساوی ۱۰ وارد کنید")
                     return@setPositiveButton
                 }
-                showToast("در حال فشرده‌سازی به حداکثر ${kb}KB…")
                 lifecycleScope.launch {
-                    val savedFile = withContext(Dispatchers.IO) {
+                    val pending = withContext(Dispatchers.IO) {
                         try {
                             val bmp = android.graphics.BitmapFactory.decodeFile(sourceFile.absolutePath)
                                 ?: return@withContext null
                             val bytes = com.wisso.wizefiles.feature.filebrowser.PhotoEditorHelper
                                 .compressToTargetSize(bmp, kb * 1024L)
                             bmp.recycle()
-                            val parent = sourceFile.parentFile ?: return@withContext null
-                            val outName = "${sourceFile.nameWithoutExtension}_${kb}kb.jpg"
-                            val outFile = java.io.File(parent, outName)
-                            outFile.writeBytes(bytes)
-                            outFile
+                            val preview = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                ?: return@withContext null
+                            preview to bytes
                         } catch (_: Exception) {
                             null
                         }
                     }
-                    if (savedFile != null) {
-                        val finalKb = savedFile.length() / 1024L
-                        showToast("ذخیره شد: ${savedFile.name} (${finalKb}KB)")
+                    if (pending != null) {
+                        val previous = pendingEditBitmap
+                        pendingEditBitmap = pending.first
+                        pendingEditBytes = pending.second
+                        if (previous != null && previous !== pending.first) previous.recycle()
+                        pendingEditLabels.add("فشرده‌سازی تا ${kb}KB")
+                        showPendingEditorUi()
+                        showToast("پیش‌نمایش فشرده‌سازی آماده است — برای ذخیره «ذخیره عکس» را بزنید")
                     } else {
                         showToast("خطا در فشرده‌سازی تصویر")
                     }
@@ -423,32 +441,170 @@ class MediaPreviewActivity : BaseThemedActivity() {
             showToast("فایل تصویر یافت نشد")
             return
         }
-        showToast("در حال اعمال $label…")
+        // Preview-first editing: the change is applied to the on-screen
+        // bitmap only. Nothing is written to disk until the user presses
+        // "Save photo" in the pending-edits panel.
         lifecycleScope.launch {
-            val savedFile = withContext(Dispatchers.IO) {
+            val edited = withContext(Dispatchers.IO) {
                 try {
-                    val bitmap = android.graphics.BitmapFactory.decodeFile(sourceFile.absolutePath)
+                    val source = pendingEditBitmap
+                        ?: android.graphics.BitmapFactory.decodeFile(sourceFile.absolutePath)
                         ?: return@withContext null
-                    val edited = transform(bitmap)
-                    val byteStream = java.io.ByteArrayOutputStream()
-                    edited.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, byteStream)
-                    val out = com.wisso.wizefiles.feature.filebrowser.PhotoEditorHelper.saveSafely(
-                        sourceFile,
-                        byteStream.toByteArray()
-                    )
-                    if (edited !== bitmap) edited.recycle()
-                    bitmap.recycle()
-                    out
+                    transform(source)
                 } catch (_: Exception) {
                     null
                 }
             }
-            if (savedFile != null) {
-                showToast("ذخیره شد: ${savedFile.name}")
+            if (edited == null) {
+                showToast("خطا در اعمال ویرایش")
+                return@launch
+            }
+            val previous = pendingEditBitmap
+            pendingEditBitmap = edited
+            pendingEditBytes = null
+            if (previous != null && previous !== edited) previous.recycle()
+            pendingEditLabels.add(label)
+            showPendingEditorUi()
+            showToast("$label اعمال شد — هنوز ذخیره نشده است")
+        }
+    }
+
+    private fun showPendingEditorUi() {
+        val root = findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (pendingPreviewView == null) {
+            val density = resources.displayMetrics.density
+            val padding = (12 * density).toInt()
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setBackgroundColor(android.graphics.Color.BLACK)
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            }
+            root.addView(preview)
+            pendingPreviewView = preview
+
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(0xE6212121.toInt())
+                setPadding(padding, padding / 2, padding, padding)
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM
+                )
+            }
+            val summary = TextView(this).apply {
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 13f
+            }
+            panel.addView(summary)
+            pendingEditsTextView = summary
+            val buttonRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            fun panelButton(label: String, action: () -> Unit): Button =
+                Button(this@MediaPreviewActivity).apply {
+                    text = label
+                    textAllCaps = false
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                    )
+                    setOnClickListener { action() }
+                }
+            buttonRow.addView(panelButton("ذخیره عکس") { savePendingPhotoEdit() })
+            buttonRow.addView(panelButton("دور انداختن") { discardPendingPhotoEdits() })
+            pendingToggleButton = panelButton("پنهان‌کردن پیش‌نمایش") { togglePendingPreview() }
+            buttonRow.addView(pendingToggleButton)
+            panel.addView(buttonRow)
+            root.addView(panel)
+            pendingPanelView = panel
+        }
+        pendingEditBitmap?.let { pendingPreviewView?.setImageBitmap(it) }
+        pendingPreviewView?.visibility = View.VISIBLE
+        pendingPanelView?.visibility = View.VISIBLE
+        pendingToggleButton?.text = "پنهان‌کردن پیش‌نمایش"
+        updatePendingEditsSummary()
+    }
+
+    private fun hidePendingEditorUi() {
+        pendingPreviewView?.visibility = View.GONE
+        pendingPanelView?.visibility = View.GONE
+    }
+
+    private fun togglePendingPreview() {
+        val preview = pendingPreviewView ?: return
+        if (preview.visibility == View.VISIBLE) {
+            preview.visibility = View.GONE
+            pendingToggleButton?.text = "نمایش پیش‌نمایش"
+        } else {
+            pendingEditBitmap?.let { preview.setImageBitmap(it) }
+            preview.visibility = View.VISIBLE
+            pendingToggleButton?.text = "پنهان‌کردن پیش‌نمایش"
+        }
+    }
+
+    private fun updatePendingEditsSummary() {
+        val summaryView = pendingEditsTextView ?: return
+        summaryView.text = if (pendingEditLabels.isEmpty()) {
+            "تغییری اعمال نشده است."
+        } else {
+            buildString {
+                append("تغییرات اعمال‌شده (هنوز ذخیره نشده‌اند):")
+                pendingEditLabels.forEachIndexed { index, label ->
+                    append("\n${index + 1}. $label")
+                }
+            }
+        }
+    }
+
+    private fun savePendingPhotoEdit() {
+        val bitmap = pendingEditBitmap ?: run {
+            showToast("تغییری برای ذخیره نیست")
+            return
+        }
+        val rawPath = currentItem.path.toLegacyPathOrNull()?.toString()
+        if (rawPath.isNullOrBlank()) {
+            showToast("این تصویر قابل ذخیره نیست")
+            return
+        }
+        val sourceFile = java.io.File(rawPath)
+        showToast("در حال ذخیره عکس…")
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = pendingEditBytes ?: java.io.ByteArrayOutputStream().also { stream ->
+                        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, stream)
+                    }.toByteArray()
+                    com.wisso.wizefiles.feature.filebrowser.PhotoEditorHelper.saveSafely(
+                        sourceFile,
+                        bytes
+                    )
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (saved != null) {
+                showToast("ذخیره شد: ${saved.name}")
+                discardPendingPhotoEdits()
             } else {
                 showToast("خطا در ذخیره تصویر")
             }
         }
+    }
+
+    private fun discardPendingPhotoEdits() {
+        clearPendingPhotoEdits()
+        hidePendingEditorUi()
+        showToast("تغییرات دور انداخته شد")
+    }
+
+    private fun clearPendingPhotoEdits() {
+        pendingEditBitmap?.recycle()
+        pendingEditBitmap = null
+        pendingEditBytes = null
+        pendingEditLabels.clear()
     }
 
     private fun resolveLaunch(): Pair<String?, MediaPreviewSession>? {
@@ -464,6 +620,8 @@ class MediaPreviewActivity : BaseThemedActivity() {
     }
 
     private fun updateCurrentPage() {
+        clearPendingPhotoEdits()
+        hidePendingEditorUi()
         updatePhotoEditorBarVisibility()
         supportActionBar?.title = currentItem.userFacingName
         supportActionBar?.subtitle = if (items.size > 1) {

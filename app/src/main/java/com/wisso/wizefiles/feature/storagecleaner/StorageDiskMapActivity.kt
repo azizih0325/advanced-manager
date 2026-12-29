@@ -39,6 +39,7 @@ class StorageDiskMapActivity : AppCompatActivity() {
         renderUsageRing()
         renderCachedAnalysis(StorageCleanerCacheStore(this).load())
         loadLargestFiles()
+        loadStorageChart()
     }
 
     private fun renderUsageRing() {
@@ -143,6 +144,29 @@ class StorageDiskMapActivity : AppCompatActivity() {
                 }
             }
         }.start()
+    }
+
+    private fun loadStorageChart() {
+        runCatching {
+            HomeDashboardBinder.currentStorageUsage()?.let { usage ->
+                StorageUsageHistory.record(this, usage)
+            }
+        }
+        val points = StorageUsageHistory.load(this)
+        val titleView = binding.storageChartTitle
+        val chartContainer = binding.storageChartContainer
+        val show = points.size >= 2
+        titleView.isVisible = show
+        chartContainer.isVisible = show
+        if (!show) return
+        chartContainer.removeAllViews()
+        chartContainer.addView(
+            StorageUsageChartView(this).apply { this.points = points },
+            android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     private fun applySystemBarInsets() {

@@ -1454,5 +1454,16 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="storage_widget_title">Storage usage</string>
     <string name="storage_widget_description">Shows internal storage usage on your home screen</string>
     <string name="app_manager_batch_install_title">Batch APK install</string>
+    <string name="home_more_tools">More tools</string>
+    <string name="tool_ocr">Photo text (OCR)</string>
+    <string name="tool_similar_photos">Similar photos</string>
+    <string name="tool_image_tools">Image tools</string>
+    <string name="tool_video_tools">Video &amp; audio tools</string>
+    <string name="tool_deep_clean">Deep clean</string>
+    <string name="tool_folder_sizes">Largest folders</string>
+    <string name="tool_lan_scan">Wi-Fi devices</string>
+    <string name="tool_shizuku">Shizuku tools</string>
+    <string name="storage_chart_title">Storage growth (recent weeks)</string>
+    <string name="storage_chart_empty">Usage history will appear here after a few days.</string>
 </resources>
 

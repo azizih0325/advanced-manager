@@ -36,6 +36,15 @@ import com.wisso.wizefiles.storage.AddLanSmbServerActivity
 import com.wisso.wizefiles.storage.StorageListActivity
 import com.wisso.wizefiles.storagecleaner.StorageCleanerActivity
 import com.wisso.wizefiles.storagecleaner.StorageDiskMapActivity
+import com.wisso.wizefiles.feature.storagecleaner.StorageUsageHistory
+import com.wisso.wizefiles.feature.tools.DeepCleanActivity
+import com.wisso.wizefiles.feature.tools.FolderSizesActivity
+import com.wisso.wizefiles.feature.tools.ImageToolsActivity
+import com.wisso.wizefiles.feature.tools.LanScannerActivity
+import com.wisso.wizefiles.feature.tools.OcrActivity
+import com.wisso.wizefiles.feature.tools.ShizukuToolsActivity
+import com.wisso.wizefiles.feature.tools.SimilarPhotosActivity
+import com.wisso.wizefiles.feature.tools.VideoToolsActivity
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -102,6 +111,7 @@ class HomeDashboardActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolPdf)?.setOnClickListener {
             startActivity(Intent(this, PdfToolsActivity::class.java))
         }
+        setupMoreTools()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -118,6 +128,38 @@ class HomeDashboardActivity : AppCompatActivity() {
         super.onResume()
         loadPinnedFolders()
         loadRecentFiles()
+        recordStorageUsageHistory()
+    }
+
+    private fun recordStorageUsageHistory() {
+        runCatching {
+            HomeDashboardBinder.currentStorageUsage()?.let { usage ->
+                StorageUsageHistory.record(this, usage)
+            }
+        }
+    }
+
+    private fun setupMoreTools() {
+        val container = findViewById<LinearLayout>(R.id.homeMoreToolsContainer) ?: return
+        container.removeAllViews()
+        val tools: List<Pair<Int, Class<*>>> = listOf(
+            R.string.tool_ocr to OcrActivity::class.java,
+            R.string.tool_similar_photos to SimilarPhotosActivity::class.java,
+            R.string.tool_image_tools to ImageToolsActivity::class.java,
+            R.string.tool_video_tools to VideoToolsActivity::class.java,
+            R.string.tool_deep_clean to DeepCleanActivity::class.java,
+            R.string.tool_folder_sizes to FolderSizesActivity::class.java,
+            R.string.tool_lan_scan to LanScannerActivity::class.java,
+            R.string.tool_shizuku to ShizukuToolsActivity::class.java
+        )
+        tools.forEach { (labelRes, activityClass) ->
+            container.addView(quickRow(getString(labelRes)) {
+                startActivity(Intent(this, activityClass))
+            })
+        }
+        container.addView(quickRow(getString(R.string.storage_chart_title)) {
+            startActivity(Intent(this, StorageDiskMapActivity::class.java))
+        })
     }
 
     private fun updateQuickCardVisibility() {
