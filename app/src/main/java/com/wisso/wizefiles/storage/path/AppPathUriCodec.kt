@@ -16,7 +16,11 @@ fun AppPath.toUriString(): String = when (this) {
 }
 
 fun String.toAppPathOrNull(): AppPath? {
-    val uri = URI::class.createOrLog(this) ?: return null
+    // Plain filesystem paths can contain spaces and non-ASCII folder names (e.g.
+    // Persian names under Download), which URI parsing rejects. Treat a leading-"/"
+    // string that fails URI parsing as a plain local path instead of dropping it.
+    val uri = URI::class.createOrLog(this)
+        ?: return if (startsWith("/")) LocalAppPath(File(this)) else null
     return if (uri.scheme == ContentResolver.SCHEME_FILE || uri.scheme == null) {
         LocalAppPath(File(uri.path ?: return null))
     } else {

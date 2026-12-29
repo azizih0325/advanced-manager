@@ -48,6 +48,8 @@ import com.leinardi.android.speeddial.SpeedDialView
 import com.google.android.material.tabs.TabLayout
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.io.File
+import com.wisso.wizefiles.storage.path.LocalAppPath
 import kotlinx.parcelize.Parcelize
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.batchrename.BatchRenameActivity
@@ -1215,7 +1217,14 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
                             .thenBy { it.key.lowercase() }
                     )
                     .mapNotNull { (path, _) ->
-                        runCatching { path.toAppPathOrNull()?.loadFileItem() }.getOrNull()
+                        // Build the item straight from the folder path: going through
+                        // URI parsing drops paths with spaces/non-ASCII names, and
+                        // stale media-index parents that no longer exist must not
+                        // show up as phantom files.
+                        runCatching {
+                            val folder = File(path)
+                            if (folder.isDirectory) LocalAppPath(folder).loadFileItem() else null
+                        }.getOrNull()
                     }
                 val host = activity ?: return
                 host.runOnUiThread {
