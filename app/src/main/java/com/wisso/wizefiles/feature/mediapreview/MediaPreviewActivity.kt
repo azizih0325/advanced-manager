@@ -515,8 +515,9 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 }
             buttonRow.addView(panelButton("ذخیره عکس") { savePendingPhotoEdit() })
             buttonRow.addView(panelButton("دور انداختن") { discardPendingPhotoEdits() })
-            pendingToggleButton = panelButton("پنهان‌کردن پیش‌نمایش") { togglePendingPreview() }
-            buttonRow.addView(pendingToggleButton)
+            val toggleButton = panelButton("پنهان‌کردن پیش‌نمایش") { togglePendingPreview() }
+            pendingToggleButton = toggleButton
+            buttonRow.addView(toggleButton)
             panel.addView(buttonRow)
             root.addView(panel)
             pendingPanelView = panel

@@ -80,17 +80,12 @@ class ImageToolsActivity : AppCompatActivity() {
             setPadding(0, (14 * density).toInt(), 0, 0)
         })
         formatSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter.createFromResource(
-                context, android.R.array.select_dialog_items, android.R.layout.simple_spinner_item
-            ).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-            }
-            setSelection(0)
+            adapter = ArrayAdapter<String>(
+                this@ImageToolsActivity,
+                android.R.layout.simple_spinner_item,
+                listOf("JPEG", "PNG", "WebP")
+            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         }
-        // Replace the generic items with our format names.
-        formatSpinner.adapter = ArrayAdapter<String>(
-            this, android.R.layout.simple_spinner_item, listOf("JPEG", "PNG", "WebP")
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         root.addView(formatSpinner)
         root.addView(TextView(this).apply {
             text = "حداکثر عرض خروجی:"

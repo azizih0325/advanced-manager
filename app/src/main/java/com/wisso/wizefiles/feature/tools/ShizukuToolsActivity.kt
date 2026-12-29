@@ -3,7 +3,12 @@
 
 package com.wisso.wizefiles.feature.tools
 
+import android.content.ComponentName
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Binder
+import android.os.IBinder
+import android.os.Parcel
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -28,7 +33,7 @@ import rikka.shizuku.Shizuku
 /**
  * Optional Shizuku-powered tools: full app backups (APK + data), freezing
  * (disable/enable) apps, clearing app data and silent APK installs.
- * Everything here runs through `Shizuku.newProcess` shell commands and is
+ * Everything here runs shell commands inside a Shizuku user service and is
  * fully gated on Shizuku being installed, running and authorized.
  */
 class ShizukuToolsActivity : AppCompatActivity() {
@@ -40,12 +45,24 @@ class ShizukuToolsActivity : AppCompatActivity() {
     private lateinit var searchField: EditText
     private val apps = mutableListOf<AppEntry>()
     private var busy = false
+    private var shellBinder: IBinder? = null
+    private val shellConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            shellBinder = service
+        }
+        override fun onServiceDisconnected(name: ComponentName?) {
+            shellBinder = null
+        }
+    }
+    private val shellArgs: Shizuku.UserServiceArgs by lazy {
+        Shizuku.UserServiceArgs(ComponentName(this, AdvShellService::class.java))
+    }
 
     private val permissionListener = object : Shizuku.OnRequestPermissionResultListener {
         override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
             runOnUiThread {
                 refreshStatus()
-                if (grantResult == PackageManager.PERMISSION_GRANTED) loadApps()
+                if (grantResult == PackageManager.PERMISSION_GRANTED) { loadApps(); bindShellService() }
             }
         }
     }
@@ -99,6 +116,7 @@ class ShizukuToolsActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         runCatching { Shizuku.addRequestPermissionResultListener(permissionListener) }
         refreshStatus()
+        bindShellService()
         loadApps()
     }
 
@@ -109,6 +127,7 @@ class ShizukuToolsActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         runCatching { Shizuku.removeRequestPermissionResultListener(permissionListener) }
+        runCatching { Shizuku.unbindUserService(shellArgs, shellConnection, false) }
         super.onDestroy()
     }
 
@@ -168,6 +187,7 @@ class ShizukuToolsActivity : AppCompatActivity() {
             Toast.makeText(this, "مجوز Shizuku داده نشده است.", Toast.LENGTH_SHORT).show()
             return false
         }
+        bindShellService()
         return true
     }
 
@@ -199,12 +219,28 @@ class ShizukuToolsActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------ shell runner
 
-    /** Runs a shell script with Shizuku privileges; stdout+stderr merged. Call from IO. */
+    private fun bindShellService() {
+        if (shellBinder != null) return
+        if (!shizukuGranted()) return
+        runCatching { Shizuku.bindUserService(shellArgs, shellConnection) }
+    }
+
+    /** Runs a shell script inside the Shizuku user service process. Call from IO. */
     private fun runShell(script: String): Pair<Int, String> {
-        val process = Shizuku.newProcess(arrayOf("sh", "-c", "exec 2>&1; $script"), null, null)
-        val output = process.inputStream.bufferedReader().readText()
-        val exitCode = process.waitFor()
-        return exitCode to output
+        val binder = shellBinder
+            ?: throw IllegalStateException("سرویس Shizuku هنوز وصل نشده است؛ چند ثانیه بعد دوباره تلاش کنید")
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        try {
+            data.writeString(script)
+            val handled = binder.transact(AdvShellService.TRANSACTION_EXEC, data, reply, 0)
+            if (!handled) throw IllegalStateException("سرویس Shizuku پاسخ نداد")
+            reply.readException()
+            return reply.readInt() to reply.readString().orEmpty()
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
     }
 
     private fun runGuarded(label: String, script: String, onDone: () -> Unit = {}) {
@@ -213,7 +249,7 @@ class ShizukuToolsActivity : AppCompatActivity() {
         statusView.text = "در حال انجام: $label…"
         lifecycleScope.launch(Dispatchers.IO) {
             val (code, output) = runCatching { runShell(script) }
-                .getOrDefault(-1 to "اجرا نشد")
+                .getOrElse { error -> -1 to (error.message ?: "اجرا نشد") }
             withContext(Dispatchers.Main) {
                 busy = false
                 statusView.text = if (code == 0) {
@@ -369,5 +405,43 @@ class ShizukuToolsActivity : AppCompatActivity() {
                 ) { loadApps() }
             }
         }
+    }
+}
+
+ /**
+  * Shizuku user service running inside the privileged (shell) process.
+  * Shizuku instantiates it reflectively; the single-Binder constructor is
+  * the documented entry point (the no-arg one is a harmless fallback).
+  * Protocol: transaction [TRANSACTION_EXEC] with a String command in,
+  * (exitCode, output) written back to the reply parcel.
+  */
+class AdvShellService : Binder {
+    constructor() : super()
+    constructor(binder: Binder) : super()
+
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        if (code != TRANSACTION_EXEC) {
+            return super.onTransact(code, data, reply, flags)
+        }
+        val script = data.readString().orEmpty()
+        val (exitCode, output) = runScript(script)
+        reply?.writeNoException()
+        reply?.writeInt(exitCode)
+        reply?.writeString(output)
+        return true
+    }
+
+    private fun runScript(script: String): Pair<Int, String> {
+        val process = ProcessBuilder("sh", "-c", script)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText()
+        val exitCode = process.waitFor()
+        // Keep the reply well below the Binder transaction size limit.
+        return exitCode to output.takeLast(8000)
+    }
+
+    companion object {
+        const val TRANSACTION_EXEC = 1
     }
 }

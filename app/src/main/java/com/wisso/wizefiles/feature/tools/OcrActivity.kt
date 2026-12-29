@@ -25,7 +25,6 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.lifecycleScope
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.TextRecognizerOptions
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +124,7 @@ class OcrActivity : AppCompatActivity() {
                     return@withContext
                 }
                 statusView.text = "در حال استخراج متن…"
-                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT)
+                val recognizer = TextRecognition.getClient()
                 val image = InputImage.fromBitmap(bitmap, 0)
                 recognizer.process(image)
                     .addOnSuccessListener { visionText ->
