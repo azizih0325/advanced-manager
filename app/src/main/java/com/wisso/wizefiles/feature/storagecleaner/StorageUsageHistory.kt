@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Advanced Manager (Hamid Azizi)
 // SPDX-License-Identifier: GPL-3.0-only
 
-package com.wisso.wizefiles.feature.storagecleaner
+package com.wisso.wizefiles.storagecleaner
 
 import android.content.Context
 import com.wisso.wizefiles.feature.filebrowser.HomeDashboardBinder

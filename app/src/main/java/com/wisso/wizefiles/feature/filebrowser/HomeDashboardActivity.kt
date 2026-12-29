@@ -34,7 +34,7 @@ import com.wisso.wizefiles.storage.AddLanSmbServerActivity
 import com.wisso.wizefiles.storage.StorageListActivity
 import com.wisso.wizefiles.storagecleaner.StorageCleanerActivity
 import com.wisso.wizefiles.storagecleaner.StorageDiskMapActivity
-import com.wisso.wizefiles.feature.storagecleaner.StorageUsageHistory
+import com.wisso.wizefiles.storagecleaner.StorageUsageHistory
 import com.wisso.wizefiles.feature.tools.DeepCleanActivity
 import com.wisso.wizefiles.feature.tools.FolderSizesActivity
 import com.wisso.wizefiles.feature.tools.ImageToolsActivity
