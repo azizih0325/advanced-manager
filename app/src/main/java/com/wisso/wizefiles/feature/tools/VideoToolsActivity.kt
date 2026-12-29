@@ -299,8 +299,10 @@ class VideoToolsActivity : AppCompatActivity() {
     private fun remux(input: Uri, output: File, wantVideo: Boolean, wantAudio: Boolean, startUs: Long, endUs: Long) {
         val extractor = MediaExtractor()
         var muxer: MediaMuxer? = null
+        val afd = contentResolver.openAssetFileDescriptor(input, "r")
+            ?: throw IllegalStateException("بازکردن فایل ورودی ناموفق بود")
         try {
-            extractor.setDataSource(input)
+            extractor.setDataSource(afd)
             val selected = mutableListOf<Int>()
             var audioMime: String? = null
             var videoMime: String? = null
@@ -356,6 +358,7 @@ class VideoToolsActivity : AppCompatActivity() {
         } finally {
             runCatching { muxer?.release() }
             runCatching { extractor.release() }
+            runCatching { afd.close() }
         }
     }
 
