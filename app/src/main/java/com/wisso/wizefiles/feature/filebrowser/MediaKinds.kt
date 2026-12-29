@@ -33,6 +33,27 @@ object MediaKinds {
     )
     val archiveExts = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz")
 
+    /**
+     * Standard storage directory names for a category (e.g. Documents/Download for
+     * documents). Used to show the usual category folders immediately, without waiting
+     * for a full-storage scan.
+     */
+    fun standardDirectoriesFor(kind: String?): List<String> = when (kind) {
+        KIND_MOVIES -> listOf(
+            Environment.DIRECTORY_MOVIES, Environment.DIRECTORY_DCIM,
+            Environment.DIRECTORY_DOWNLOADS
+        )
+        KIND_IMAGES -> listOf(Environment.DIRECTORY_PICTURES, Environment.DIRECTORY_DCIM)
+        KIND_MUSIC -> listOf(Environment.DIRECTORY_MUSIC, Environment.DIRECTORY_DOWNLOADS)
+        KIND_DOCUMENTS -> listOf(
+            Environment.DIRECTORY_DOCUMENTS, Environment.DIRECTORY_DOWNLOADS
+        )
+        KIND_ARCHIVES -> listOf(
+            Environment.DIRECTORY_DOWNLOADS, Environment.DIRECTORY_DOCUMENTS
+        )
+        else -> emptyList()
+    }
+
     /** Extensions of a category, or null when the category shows every file. */
     fun extensionsFor(kind: String?): Set<String>? = when (kind) {
         KIND_MOVIES -> videoExts

@@ -1202,27 +1202,45 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
         mediaScanStarted = true
         val exts = MediaKinds.extensionsFor(kind) ?: return
         val appContext = requireContext().applicationContext
+        val standardDirs = MediaKinds.standardDirectoriesFor(kind)
         Thread {
+            fun publish(counts: Map<String, Int>) {
+                val dirs = MediaFolderHelper.visibleDirectoriesFor(counts.keys)
+                // Load the matching folders as real file items (off the UI thread) so the
+                // storage view can show them directly, with their normal folder icons and
+                // navigation.
+                val folderItems = counts.entries
+                    .sortedWith(
+                        compareByDescending<Map.Entry<String, Int>> { it.value }
+                            .thenBy { it.key.lowercase() }
+                    )
+                    .mapNotNull { (path, _) ->
+                        runCatching { path.toAppPathOrNull()?.loadFileItem() }.getOrNull()
+                    }
+                val host = activity ?: return
+                host.runOnUiThread {
+                    if (!isAdded) return@runOnUiThread
+                    mediaMatch = MediaMatch(exts, dirs, counts)
+                    mediaCategoryFolders = folderItems
+                    updateAdapterFileList()
+                }
+            }
+            // Show the well-known category folders right away (Documents/Download for
+            // documents, Movies/DCIM for movies, ...) instead of a blank screen while the
+            // full-storage scan runs; the scan then replaces them with every matching
+            // folder. The seeded folders also remain as the fallback if the full scan
+            // comes back empty or fails, so a category can never stay blank when its
+            // standard folders do contain matching files.
+            val seedCounts = runCatching {
+                MediaFolderHelper.directFolderCounts(
+                    MediaFolderHelper.storageRoots(appContext), standardDirs, exts
+                )
+            }.getOrDefault(emptyMap())
+            if (seedCounts.isNotEmpty()) publish(seedCounts)
             val counts = runCatching {
                 MediaFolderHelper.findMatchingFolderCounts(appContext, exts)
             }.getOrDefault(emptyMap())
-            val dirs = MediaFolderHelper.visibleDirectoriesFor(counts.keys)
-            // Load the matching folders as real file items (off the UI thread) so the storage
-            // view can show them directly, with their normal folder icons and navigation.
-            val folderItems = counts.entries
-                .sortedWith(
-                    compareByDescending<Map.Entry<String, Int>> { it.value }
-                        .thenBy { it.key.lowercase() }
-                )
-                .mapNotNull { (path, _) ->
-                    runCatching { path.toAppPathOrNull()?.loadFileItem() }.getOrNull()
-                }
-            requireActivity().runOnUiThread {
-                if (!isAdded) return@runOnUiThread
-                mediaMatch = MediaMatch(exts, dirs, counts)
-                mediaCategoryFolders = folderItems
-                updateAdapterFileList()
-            }
+            publish(if (counts.isEmpty()) seedCounts else counts)
         }.start()
     }
 

@@ -15,8 +15,8 @@ data class CategoryFileItem(
 )
 
 object CategoryScannerHelper {
-    private val docExts = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md")
-    private val archiveExts = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz")
+    private val docExts = MediaKinds.docExts
+    private val archiveExts = MediaKinds.archiveExts
 
     fun findImages(context: Context): List<CategoryFileItem> =
         queryMedia(context, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")

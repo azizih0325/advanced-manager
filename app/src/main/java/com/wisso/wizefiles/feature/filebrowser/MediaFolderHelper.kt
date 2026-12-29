@@ -52,7 +52,7 @@ object MediaFolderHelper {
     }
 
     /** Internal storage plus every removable (SD card) volume the system exposes. */
-    private fun storageRoots(context: Context): List<File> {
+    fun storageRoots(context: Context): List<File> {
         val roots = linkedSetOf<File>()
         roots.add(Environment.getExternalStorageDirectory())
         context.getExternalFilesDirs(null).forEach { dir ->
@@ -60,6 +60,30 @@ object MediaFolderHelper {
             if (base.isNotEmpty()) roots.add(File(base))
         }
         return roots.filter { it.isDirectory && it.canRead() }
+    }
+
+    /**
+     * Counts of matching files directly inside the well-known [dirNames] folders under each
+     * storage root. Fast (no recursion): lets the standard category folders (Documents,
+     * Download, DCIM, ...) appear instantly while the full scan is still running.
+     */
+    fun directFolderCounts(
+        roots: List<File>,
+        dirNames: List<String>,
+        exts: Set<String>
+    ): Map<String, Int> {
+        val counts = LinkedHashMap<String, Int>()
+        for (root in roots) {
+            for (name in dirNames) {
+                val dir = File(root, name)
+                if (!dir.isDirectory) continue
+                val count = dir.listFiles()?.count { child ->
+                    !child.isDirectory && child.extension.lowercase() in exts
+                } ?: 0
+                if (count > 0) counts[dir.absolutePath] = count
+            }
+        }
+        return counts
     }
 
     private fun scanFolderCounts(context: Context, exts: Set<String>): Map<String, Int> {
