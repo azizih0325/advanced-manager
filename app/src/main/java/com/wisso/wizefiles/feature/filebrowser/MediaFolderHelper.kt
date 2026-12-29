@@ -115,7 +115,14 @@ object MediaFolderHelper {
         "aac" to "audio/aac",
         "ogg" to "audio/ogg",
         "flac" to "audio/flac",
-        "wav" to "audio/wav"
+        "wav" to "audio/wav",
+        "zip" to "application/zip",
+        "rar" to "application/vnd.rar",
+        "7z" to "application/x-7z-compressed",
+        "tar" to "application/x-tar",
+        "gz" to "application/gzip",
+        "bz2" to "application/x-bzip2",
+        "xz" to "application/x-xz"
     )
 
     /** [folders] plus every parent of each folder, up to the storage root. */
