@@ -8,9 +8,7 @@ import android.os.Bundle
 import android.os.Environment
 import com.wisso.wizefiles.util.extraPath
 import com.wisso.wizefiles.storage.path.toAppPathOrNull
-import android.os.StatFs
 import android.view.View
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -40,15 +38,6 @@ class HomeDashboardActivity : AppCompatActivity() {
 
         val root = findViewById<View>(android.R.id.content)
         HomeDashboardBinder.bindStorageUsage(root)
-
-        runCatching {
-            val stat = StatFs(Environment.getExternalStorageDirectory().path)
-            val total = stat.blockCountLong * stat.blockSizeLong
-            val avail = stat.availableBlocksLong * stat.blockSizeLong
-            val used = (total - avail).coerceAtLeast(0L)
-            val pct = if (total > 0) ((used * 100) / total).toInt() else 0
-            findViewById<TextView>(R.id.storagePercentBadge)?.text = "$pct%"
-        }
 
         val openBrowser = View.OnClickListener {
             startActivity(Intent(this, FileListActivity::class.java))

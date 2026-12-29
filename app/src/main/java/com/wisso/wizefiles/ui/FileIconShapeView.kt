@@ -80,9 +80,10 @@ class FileIconShapeView : DisabledAlphaImageView {
     }
 
     /**
-     * When true (folders), the icon is drawn plain: no mask and no shape background at all.
-     * The folder icon is drawn exactly as itself; if the caller sets an image tint, that tint
-     * is the folder color applied to the icon itself.
+     * When true (folders), no filled mask/shape background is drawn behind the icon. The
+     * folder icon itself is clipped to the chosen icon shape instead, so changing the icon
+     * shape reshapes the folder icon; a caller-set image tint remains the folder color
+     * applied to the icon itself.
      */
     var suppressBackgroundFill: Boolean = false
         set(value) {
@@ -130,9 +131,9 @@ class FileIconShapeView : DisabledAlphaImageView {
             VisualStyle.PLAIN -> super.onDraw(canvas)
             VisualStyle.BUILT_IN_ICON -> {
                 if (suppressBackgroundFill) {
-                    // Folders: no mask/shape is drawn at all. The folder icon itself is drawn
-                    // plain, so changing a folder's icon or color changes the icon itself.
-                    super.onDraw(canvas)
+                    // Folders: draw no filled mask behind the icon, but clip the folder icon
+                    // itself to the chosen shape so icon-shape changes apply to folders too.
+                    drawMaskedContent(canvas)
                 } else {
                     shapePaint.color = context.getColorByAttr(
                         com.google.android.material.R.attr.colorPrimaryContainer

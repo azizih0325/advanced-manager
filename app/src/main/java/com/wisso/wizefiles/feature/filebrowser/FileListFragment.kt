@@ -47,6 +47,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.leinardi.android.speeddial.SpeedDialView
 import com.google.android.material.tabs.TabLayout
 import java.nio.file.Path
+import java.nio.file.Paths
 import kotlinx.parcelize.Parcelize
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.batchrename.BatchRenameActivity
@@ -648,9 +649,14 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
             if (restored.unavailable) {
                 showToast(R.string.file_list_location_unavailable)
             }
-            viewModel.resetTo(
-                restored.path ?: Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat
-            )
+            var startPath = restored.path ?: Settings.FILE_LIST_DEFAULT_DIRECTORY.valueCompat
+            // A category entry (movies, music, ...) always starts at the storage root, even
+            // if a restored session/state would otherwise reopen some other directory.
+            if (mediaCategoryKind() != null && !isStorageRootPath(startPath.toString())) {
+                startPath = Paths.get(Environment.getExternalStorageDirectory().path)
+            }
+            initialPath = startPath
+            viewModel.resetTo(startPath)
             if (restored.pickOptions != null) {
                 viewModel.pickOptions = restored.pickOptions
             }
@@ -1183,6 +1189,14 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
     /** Folders containing files of the current category, shown directly at the storage root. */
     private var mediaCategoryFolders: List<FileItem> = emptyList()
 
+    /** Location this fragment was opened at; category folders are shown directly there. */
+    private var initialPath: Path? = null
+
+    private fun isAtInitialPath(): Boolean {
+        val start = initialPath ?: return false
+        return normalizedPathKey(currentPath) == normalizedPathKey(start)
+    }
+
     private fun startMediaCategoryScan(kind: String) {
         if (mediaScanStarted) return
         mediaScanStarted = true
@@ -1229,7 +1243,7 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
             val match = mediaMatch
             files = if (match == null) {
                 emptyList()
-            } else if (isStorageRootPath(currentPath.toString())) {
+            } else if (isAtInitialPath() || isStorageRootPath(currentPath.toString())) {
                 // Category entry point: show the folders containing this category's files
                 // directly here in the storage view — no separate list screen, and no
                 // drilling down from the volumes root through emulated/self first.
@@ -2086,5 +2100,16 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
 
 }
 
+
+/** Same location in any string form (plain path, file:// URI, trailing slash). */
+private fun normalizedPathKey(path: Path): String {
+    val raw = path.toString().trim().trimEnd('/')
+    val withoutScheme = raw.removePrefix("file://")
+    return try {
+        Paths.get(withoutScheme).normalize().toString()
+    } catch (e: Exception) {
+        withoutScheme
+    }
+}
 
 private const val DIRECTORY_PICKER_LOG_TAG = "DirectoryPicker"

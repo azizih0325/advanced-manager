@@ -4,8 +4,6 @@
 package com.wisso.wizefiles.storagecleaner
 
 import android.os.Bundle
-import android.os.Environment
-import android.os.StatFs
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -15,10 +13,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.wisso.wizefiles.R
+import com.wisso.wizefiles.feature.filebrowser.HomeDashboardBinder
 import com.wisso.wizefiles.databinding.ActivityStorageDiskMapBinding
 import java.text.DateFormat
 import java.util.Date
-import kotlin.math.roundToInt
 
 class StorageDiskMapActivity : AppCompatActivity() {
     private lateinit var binding: ActivityStorageDiskMapBinding
@@ -36,18 +34,15 @@ class StorageDiskMapActivity : AppCompatActivity() {
     }
 
     private fun renderUsageRing() {
-        val stat = runCatching { StatFs(Environment.getExternalStorageDirectory().path) }
-            .getOrNull() ?: return
-        val total = stat.totalBytes
-        val used = (total - stat.availableBytes).coerceAtLeast(0L)
-        val fraction = if (total > 0L) used.toFloat() / total.toFloat() else 0f
+        // Same shared snapshot and rounding as the home-screen percentages.
+        val usage = HomeDashboardBinder.currentStorageUsage() ?: return
         binding.storageUsageRing.setUsage(
-            fraction,
-            "${(fraction * 100).roundToInt()}%",
+            usage.fraction,
+            "${usage.percent}%",
             getString(
                 R.string.storage_usage_used_of_total,
-                Formatter.formatFileSize(this, used),
-                Formatter.formatFileSize(this, total)
+                Formatter.formatFileSize(this, usage.usedBytes),
+                Formatter.formatFileSize(this, usage.totalBytes)
             )
         )
     }
