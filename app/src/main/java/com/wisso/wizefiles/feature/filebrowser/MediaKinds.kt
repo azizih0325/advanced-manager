@@ -1,0 +1,57 @@
+// Copyright (C) 2026 Advanced Manager (Hamid Azizi)
+// SPDX-License-Identifier: GPL-3.0-only
+
+package com.wisso.wizefiles.feature.filebrowser
+
+import android.content.Context
+import android.content.Intent
+import com.wisso.wizefiles.storage.path.toAppPathOrNull
+import com.wisso.wizefiles.util.extraPath
+import java.io.File
+
+/** File extensions and the entry points of the media categories (movies, images, music, ...). */
+object MediaKinds {
+    const val EXTRA_KIND = "com.wisso.wizefiles.media_folders.KIND"
+    const val KIND_MOVIES = "movies"
+    const val KIND_IMAGES = "images"
+    const val KIND_MUSIC = "music"
+    const val KIND_DOCUMENTS = "documents"
+    const val KIND_ARCHIVES = "archives"
+
+    val videoExts = setOf(
+        "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "3gp", "m4v", "ts", "mpg", "mpeg"
+    )
+    val imageExts = setOf(
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff"
+    )
+    val audioExts = setOf(
+        "mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "amr", "wma", "mid", "midi"
+    )
+    val docExts = setOf(
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md"
+    )
+    val archiveExts = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz")
+
+    /** Extensions of a category, or null when the category shows every file. */
+    fun extensionsFor(kind: String?): Set<String>? = when (kind) {
+        KIND_MOVIES -> videoExts
+        KIND_IMAGES -> imageExts
+        KIND_MUSIC -> audioExts
+        KIND_DOCUMENTS -> docExts
+        KIND_ARCHIVES -> archiveExts
+        else -> null
+    }
+
+    /**
+     * Opens the file manager directly for a category. It starts at the storage volumes root, so
+     * matching folders are found wherever they are on internal storage or on SD cards.
+     */
+    fun browserIntent(context: Context, kind: String): Intent {
+        val rootPath = if (File(STORAGE_ROOT).canRead()) STORAGE_ROOT else null
+        return Intent(context, FileListActivity::class.java).putExtra(EXTRA_KIND, kind).apply {
+            rootPath?.toAppPathOrNull()?.let { extraPath = it }
+        }
+    }
+
+    private const val STORAGE_ROOT = "/storage"
+}

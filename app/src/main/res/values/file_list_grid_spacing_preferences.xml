@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pref_key_file_list_grid_spacing" translatable="false">file_list_grid_spacing</string>
+    <string name="pref_default_value_file_list_grid_spacing" translatable="false">normal</string>
+
+    <string-array name="pref_entry_values_file_list_grid_spacing" translatable="false">
+        <item>compact</item>
+        <item>normal</item>
+        <item>spacious</item>
+    </string-array>
+</resources>

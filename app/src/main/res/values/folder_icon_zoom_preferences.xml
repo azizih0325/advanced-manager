@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pref_key_file_list_folder_icon_zoom" translatable="false">file_list_folder_icon_zoom</string>
+    <string name="pref_default_value_file_list_folder_icon_zoom" translatable="false">normal</string>
+
+    <string-array name="pref_entry_values_file_list_folder_icon_zoom" translatable="false">
+        <item>small</item>
+        <item>normal</item>
+        <item>large</item>
+    </string-array>
+</resources>

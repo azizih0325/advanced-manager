@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_app_description">Advanced Manager is a fast, modern, and full-featured file manager for local storage, archives, media, network, and cloud files.</string>
+    <string name="about_developer_label">Developer</string>
+    <string name="folder_color_amber">Amber</string>
+    <string name="folder_color_cyan">Cyan</string>
+    <string name="folder_color_default">Default (Blue)</string>
+    <string name="folder_color_emerald">Emerald</string>
+    <string name="folder_color_glass_dark">Glass Dark</string>
+    <string name="folder_color_glass_light">Glass Light</string>
+    <string name="folder_color_green">Green</string>
+    <string name="folder_color_indigo">Indigo</string>
+    <string name="folder_color_orange">Orange</string>
+    <string name="folder_color_pink">Pink</string>
+    <string name="folder_color_purple">Purple</string>
+    <string name="folder_color_red">Red</string>
+    <string name="folder_color_teal">Teal</string>
+    <string name="folder_color_title">Folder color</string>
+    <string name="folder_color_yellow">Yellow</string>
+    <string name="home_all_tools">All Tools</string>
+    <string name="home_apps">APP</string>
+    <string name="home_cleaner">Cleaner</string>
+    <string name="home_cloud_drive">Cloud Drive</string>
+    <string name="home_compressed">Compressed</string>
+    <string name="home_documents">Documents</string>
+    <string name="home_downloader">Downloader</string>
+    <string name="home_images">Images</string>
+    <string name="home_internal_storage">Internal Storage</string>
+    <string name="home_movies">Movies</string>
+    <string name="home_music">Music</string>
+    <string name="home_network">Network</string>
+    <string name="home_note_editor">Note Editor</string>
+    <string name="home_recycle_bin">Recycle Bin</string>
+    <string name="home_sender">Sender</string>
+    <string name="home_space_analyzer">Space Analyzer</string>
+    <string name="home_space_analyzer_sub">more files to clean</string>
+    <string name="home_view_on_pc">View on PC</string>
+    <string name="media_folders_empty">No files of this type were found on the device.</string>
+    <string name="media_folders_file_count">%1$d files</string>
+    <string name="storage_usage_used_of_total">%1$s of %2$s used</string>
+</resources>

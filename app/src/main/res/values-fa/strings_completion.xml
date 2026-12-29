@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="batch_rename_completed_count">
+        <item quantity="one">%1$d فایل تغییر نام داده شد</item>
+        <item quantity="other">%1$d فایل تغییر نام داده شد</item>
+    </plurals>
+    <plurals name="batch_rename_confirm_message">
+        <item quantity="one">تغییر نام %1$d فایل با این پیش‌نمایش انجام شود؟</item>
+        <item quantity="other">تغییر نام %1$d فایل با این پیش‌نمایش انجام شود؟</item>
+    </plurals>
+    <plurals name="batch_rename_preview_error_count">
+        <item quantity="one">%1$d نام فایل نیاز به بررسی دارد</item>
+        <item quantity="other">%1$d نام فایل نیاز به بررسی دارد</item>
+    </plurals>
+    <plurals name="batch_rename_preview_ready_count">
+        <item quantity="one">%1$d فایل آماده تغییر نام است</item>
+        <item quantity="other">%1$d فایل آماده تغییر نام است</item>
+    </plurals>
+    <plurals name="batch_rename_selected_count">
+        <item quantity="one">%1$d فایل انتخاب شد</item>
+        <item quantity="other">%1$d فایل انتخاب شد</item>
+    </plurals>
+    <plurals name="file_delete_message_multiple_directories_format">
+        <item quantity="one">آیا از حذف %1$,d پوشه و محتویات آن مطمئن هستید؟</item>
+        <item quantity="other">آیا از حذف %1$,d پوشه و محتویات آن‌ها مطمئن هستید؟</item>
+    </plurals>
+    <plurals name="file_delete_message_multiple_files_format">
+        <item quantity="one">آیا از حذف %1$,d فایل مطمئن هستید؟</item>
+        <item quantity="other">آیا از حذف %1$,d فایل مطمئن هستید؟</item>
+    </plurals>
+    <plurals name="file_delete_message_multiple_mixed_format">
+        <item quantity="one">آیا از حذف %1$,d مورد مطمئن هستید؟</item>
+        <item quantity="other">آیا از حذف %1$,d مورد مطمئن هستید؟</item>
+    </plurals>
+    <plurals name="file_item_directory_count">
+        <item quantity="one">%1$,d مورد</item>
+        <item quantity="other">%1$,d مورد</item>
+    </plurals>
+    <plurals name="file_job_archive_notification_title_multiple_format">
+        <item quantity="one">در حال فشرده‌سازی %1$,d فایل در «%2$s»</item>
+        <item quantity="other">در حال فشرده‌سازی %1$,d فایل در «%2$s»</item>
+    </plurals>
+    <plurals name="file_job_archive_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای فشرده‌سازی %1$,d فایل (%2$s)</item>
+        <item quantity="other">آماده‌سازی برای فشرده‌سازی %1$,d فایل (%2$s)</item>
+    </plurals>
+    <plurals name="file_job_completion_with_metadata_warning">
+        <item quantity="one">با هشدار تکمیل شد. فایل‌ها منتقل شدند، اما فراداده‌ی ۱ مورد حفظ نشد.</item>
+        <item quantity="other">با هشدار تکمیل شد. فایل‌ها منتقل شدند، اما فراداده‌ی %1$d مورد حفظ نشد.</item>
+    </plurals>
+    <plurals name="file_job_copy_notification_title_multiple_format">
+        <item quantity="one">در حال کپی %1$,d فایل به «%2$s»</item>
+        <item quantity="other">در حال کپی %1$,d فایل به «%2$s»</item>
+    </plurals>
+    <plurals name="file_job_copy_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای کپی %1$,d فایل (%2$s)</item>
+        <item quantity="other">آماده‌سازی برای کپی %1$,d فایل (%2$s)</item>
+    </plurals>
+    <plurals name="file_job_delete_notification_title_multiple_format">
+        <item quantity="one">در حال حذف %1$,d فایل</item>
+        <item quantity="other">در حال حذف %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_delete_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای حذف %1$,d فایل</item>
+        <item quantity="other">آماده‌سازی برای حذف %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_extract_notification_title_multiple_format">
+        <item quantity="one">در حال استخراج %1$,d فایل در «%2$s»</item>
+        <item quantity="other">در حال استخراج %1$,d فایل در «%2$s»</item>
+    </plurals>
+    <plurals name="file_job_extract_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای استخراج %1$,d فایل (%2$s)</item>
+        <item quantity="other">آماده‌سازی برای استخراج %1$,d فایل (%2$s)</item>
+    </plurals>
+    <plurals name="file_job_metadata_warning_count_notification">
+        <item quantity="one">۱ هشدار</item>
+        <item quantity="other">%1$d هشدار</item>
+    </plurals>
+    <plurals name="file_job_move_notification_title_multiple_format">
+        <item quantity="one">در حال انتقال %1$,d فایل به «%2$s»</item>
+        <item quantity="other">در حال انتقال %1$,d فایل به «%2$s»</item>
+    </plurals>
+    <plurals name="file_job_move_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای انتقال %1$,d فایل (%2$s)</item>
+        <item quantity="other">آماده‌سازی برای انتقال %1$,d فایل (%2$s)</item>
+    </plurals>
+    <plurals name="file_job_restore_selinux_context_notification_title_multiple_format">
+        <item quantity="one">در حال بازیابی زمینه‌ی SELinux برای %1$,d فایل</item>
+        <item quantity="other">در حال بازیابی زمینه‌ی SELinux برای %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_restore_selinux_context_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای بازیابی زمینه‌ی SELinux برای %1$,d فایل</item>
+        <item quantity="other">آماده‌سازی برای بازیابی زمینه‌ی SELinux برای %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_group_notification_title_multiple_format">
+        <item quantity="one">در حال به‌روزرسانی گروه %1$,d فایل</item>
+        <item quantity="other">در حال به‌روزرسانی گروه %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_group_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای تغییر گروه %1$,d فایل</item>
+        <item quantity="other">آماده‌سازی برای تغییر گروه %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_mode_notification_title_multiple_format">
+        <item quantity="one">در حال به‌روزرسانی دسترسی‌های %1$,d فایل</item>
+        <item quantity="other">در حال به‌روزرسانی دسترسی‌های %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_mode_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای تغییر دسترسی‌های %1$,d فایل</item>
+        <item quantity="other">آماده‌سازی برای تغییر دسترسی‌های %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_owner_notification_title_multiple_format">
+        <item quantity="one">در حال به‌روزرسانی مالک %1$,d فایل</item>
+        <item quantity="other">در حال به‌روزرسانی مالک %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_owner_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای تغییر مالک %1$,d فایل</item>
+        <item quantity="other">آماده‌سازی برای تغییر مالک %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_selinux_context_notification_title_multiple_format">
+        <item quantity="one">در حال به‌روزرسانی زمینه‌ی SELinux برای %1$,d فایل</item>
+        <item quantity="other">در حال به‌روزرسانی زمینه‌ی SELinux برای %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_job_set_selinux_context_scan_notification_title_format">
+        <item quantity="one">آماده‌سازی برای تغییر زمینه‌ی SELinux برای %1$,d فایل</item>
+        <item quantity="other">آماده‌سازی برای تغییر زمینه‌ی SELinux برای %1$,d فایل</item>
+    </plurals>
+    <plurals name="file_list_drag_copy_started">
+        <item quantity="one">در حال کپی %1$d مورد…</item>
+        <item quantity="other">در حال کپی %1$d مورد…</item>
+    </plurals>
+    <plurals name="file_list_drag_move_started">
+        <item quantity="one">در حال انتقال %1$d مورد…</item>
+        <item quantity="other">در حال انتقال %1$d مورد…</item>
+    </plurals>
+    <plurals name="file_list_subtitle_directory_count_format">
+        <item quantity="one">%1$,d پوشه</item>
+        <item quantity="other">%1$,d پوشه</item>
+    </plurals>
+    <plurals name="file_list_subtitle_file_count_format">
+        <item quantity="one">%1$,d فایل</item>
+        <item quantity="other">%1$,d فایل</item>
+    </plurals>
+    <plurals name="file_list_title_open_directory">
+        <item quantity="one">یک پوشه انتخاب کنید</item>
+        <item quantity="other">پوشه‌ها را انتخاب کنید</item>
+    </plurals>
+    <plurals name="file_list_title_open_file">
+        <item quantity="one">یک فایل انتخاب کنید</item>
+        <item quantity="other">فایل‌ها را انتخاب کنید</item>
+    </plurals>
+    <plurals name="file_properties_apk_requested_permissions_positive_format">
+        <item quantity="one">%1$,d مجوز لازم است</item>
+        <item quantity="other">%1$,d مجوز لازم است</item>
+    </plurals>
+    <plurals name="file_properties_basic_contents_format">
+        <item quantity="one">%1$,d مورد، با حجم %2$s</item>
+        <item quantity="other">%1$,d مورد، با حجم %2$s</item>
+    </plurals>
+    <plurals name="pdf_viewer_page_count">
+        <item quantity="one">%1$d صفحه</item>
+        <item quantity="other">%1$d صفحه</item>
+    </plurals>
+    <plurals name="rclone_imported_remote_count">
+        <item quantity="one">%1$d حساب ابری پیدا شد</item>
+        <item quantity="other">%1$d حساب ابری پیدا شد</item>
+    </plurals>
+    <plurals name="settings_root_strategy_message_format">
+        <item quantity="one">در حال حاضر %1$,d کار فایل در حال اجراست. تغییر مجوز ریشه اکنون ممکن است خطا ایجاد کند. باز هم می‌خواهید تغییر دهید؟</item>
+        <item quantity="other">در حال حاضر %1$,d کار فایل در حال اجراست. تغییر مجوز ریشه اکنون ممکن است خطا ایجاد کند. باز هم می‌خواهید تغییر دهید؟</item>
+    </plurals>
+    <plurals name="size_in_bytes_format">
+        <item quantity="one">%1$,d بایت</item>
+        <item quantity="other">%1$,d بایت</item>
+    </plurals>
+    <plurals name="storage_cleaner_ignored_items_count">
+        <item quantity="one">موارد نادیده‌گرفته‌شده (%d)</item>
+        <item quantity="other">موارد نادیده‌گرفته‌شده (%d)</item>
+    </plurals>
+    <plurals name="storage_cleaner_section_item_count">
+        <item quantity="one">%1$,d مورد</item>
+        <item quantity="other">%1$,d مورد</item>
+    </plurals>
+    <plurals name="transfer_recoverable_count">
+        <item quantity="one">%d انتقال در انتظار است</item>
+        <item quantity="other">%d انتقال در انتظار است</item>
+    </plurals>
+    <string name="app_manager_backup_destination_error">مقصد انتخاب‌شده در دسترس نیست.</string>
+    <string name="app_manager_backup_queued">پشتیبان به مرکز انتقال اضافه شد.</string>
+    <string name="app_manager_backup_selected">پشتیبان‌گیری از موارد انتخاب‌شده به…</string>
+    <string name="app_manager_badge_disabled">غیرفعال</string>
+    <string name="app_manager_badge_split">تقسیم‌شده</string>
+    <string name="app_manager_badge_system">سیستمی</string>
+    <string name="app_manager_dates">نصب‌شده %1$s • به‌روزشده %2$s</string>
+    <string name="app_manager_deselect_all">لغو انتخاب همه</string>
+    <string name="app_manager_disable">غیرفعال‌کردن</string>
+    <string name="app_manager_empty">هیچ برنامه‌ای با جستجو و فیلتر فعلی مطابقت ندارد.</string>
+    <string name="app_manager_enable">فعال‌کردن</string>
+    <string name="app_manager_export_cancelled">خروجی APK لغو شد.</string>
+    <string name="app_manager_export_failed">خروجی برنامه‌های انتخاب‌شده ذخیره نشد.</string>
+    <string name="app_manager_filter_all">همه</string>
+    <string name="app_manager_filter_disabled">غیرفعال</string>
+    <string name="app_manager_filter_system">سیستمی</string>
+    <string name="app_manager_filter_user">کاربر</string>
+    <string name="app_manager_info">اطلاعات</string>
+    <string name="app_manager_info_unavailable">اطلاعات این بسته در دسترس نیست.</string>
+    <string name="app_manager_load_error">برنامه‌های نصب‌شده بارگذاری نشدند.</string>
+    <string name="app_manager_open">باز کردن</string>
+    <string name="app_manager_open_unavailable">این برنامه فعالیت قابل اجرا ندارد.</string>
+    <string name="app_manager_search_hint">جستجوی برنامه‌ها</string>
+    <string name="app_manager_selected">انتخاب‌شده</string>
+    <string name="app_manager_selected_count">%1$d انتخاب‌شده</string>
+    <string name="app_manager_share_chooser">اشتراک‌گذاری پشتیبان APK</string>
+    <string name="app_manager_share_unavailable">برنامه‌ای برای اشتراک‌گذاری این پشتیبان پیدا نشد.</string>
+    <string name="app_manager_sort_ascending">مرتب‌سازی صعودی</string>
+    <string name="app_manager_sort_descending">مرتب‌سازی نزولی</string>
+    <string name="app_manager_sort_installed">تاریخ نصب</string>
+    <string name="app_manager_sort_name">نام</string>
+    <string name="app_manager_sort_package">نام بسته</string>
+    <string name="app_manager_sort_size">حجم APK</string>
+    <string name="app_manager_sort_title">مرتب‌سازی برنامه‌ها</string>
+    <string name="app_manager_sort_updated">تاریخ به‌روزرسانی</string>
+    <string name="app_manager_summary">%1$d برنامه • %2$s</string>
+    <string name="app_manager_title">مدیریت برنامه‌ها</string>
+    <string name="app_manager_uninstall">حذف نصب</string>
+    <string name="app_manager_uninstall_finished">درخواست‌های حذف نصب انجام شد.</string>
+    <string name="app_manager_uninstall_multiple_message">اندروید برای تأیید هر یک از %1$d برنامه‌ی انتخاب‌شده از شما می‌پرسد.</string>
+    <string name="app_manager_uninstall_multiple_title">برنامه‌های انتخاب‌شده حذف شوند؟</string>
+    <string name="app_manager_uninstall_unavailable">حذف‌کننده‌ی سیستم در دسترس نیست.</string>
+    <string name="app_manager_version_code">کد نسخه %1$d</string>
+    <string name="app_manager_version_size">%1$s • %2$s</string>
+    <string name="audio_player_ringtone_failed">تنظیم زنگ انجام نشد</string>
+    <string name="audio_player_ringtone_permission_required">به مدیریت پیشرفته اجازه دهید تنظیمات سیستم را تغییر دهد تا زنگ تنظیم شود</string>
+    <string name="audio_player_ringtone_set">زنگ با موفقیت تنظیم شد</string>
+    <string name="audio_player_set_ringtone">تنظیم به‌عنوان زنگ</string>
+    <string name="changelog_load_failed">تغییرات بارگذاری نشد.</string>
+    <string name="changelog_title">تغییرات</string>
+    <string name="changelog_view_full">مشاهده‌ی کامل تغییرات</string>
+    <string name="changelog_whats_new">تازه‌های مدیریت پیشرفته %1$s</string>
+    <string name="faq_answer_nearby_transfer">@string/nearby_network_help</string>
+    <string name="file_list_action_tools">ابزارها</string>
+    <string name="file_list_selection_action_more">بیشتر</string>
+    <string name="font_viewer_collection_faces">%1$d طرح</string>
+    <string name="font_viewer_error_invalid">این فایل فونت نامعتبر یا پشتیبانی‌نشده است.</string>
+    <string name="font_viewer_error_open_failed">مدیریت پیشرفته نتوانست این فونت را باز کند. بررسی کنید فایل هنوز وجود داشته باشد و به آن دسترسی دارید.</string>
+    <string name="font_viewer_error_too_large">این فونت برای پیش‌نمایش امن بیش از حد بزرگ است.</string>
+    <string name="pro_feature_required">این قابلیت به نسخه‌ی Pro نیاز دارد.</string>
+    <string-array name="file_properties_permission_set_mode_normal_mode_bits_directory">
+        <item>خواندن</item>
+        <item>نوشتن</item>
+        <item>جستجو</item>
+    </string-array>
+    <string-array name="file_properties_permission_set_mode_normal_mode_bits_file">
+        <item>خواندن</item>
+        <item>نوشتن</item>
+        <item>اجرا</item>
+    </string-array>
+    <string-array name="file_properties_permission_set_mode_special_mode_bits">
+        <item>UID تنظیم‌شده</item>
+        <item>GID تنظیم‌شده</item>
+        <item>بیت چسبنده</item>
+    </string-array>
+    <string-array name="settings_file_name_ellipsize_entries">
+        <item>حذف از ابتدا (…name.txt)</item>
+        <item>حذف از وسط (file…name.txt)</item>
+        <item>حذف از انتها (filename…)</item>
+        <item>متن متحرک (Marquee)</item>
+    </string-array>
+    <string-array name="settings_night_mode_entries">
+        <item>مطابق تنظیم سیستم</item>
+        <item>حالت روشن</item>
+        <item>حالت تاریک</item>
+        <item>خودکار (بر اساس زمان)</item>
+        <item>خودکار (بر اساس باتری)</item>
+    </string-array>
+    <string-array name="settings_open_apk_default_action_entries">
+        <item>تلاش برای نصب</item>
+        <item>مشاهده‌ی فایل‌های داخل آن</item>
+        <item>همیشه از من بپرس</item>
+    </string-array>
+    <string-array name="settings_root_strategy_entries">
+        <item>دسترسی کاربر استاندارد (بدون روت)</item>
+        <item>حالت هوشمند خودکار</item>
+        <item>اجبار دسترسی روت</item>
+    </string-array>
+    <string-array name="settings_security_relock_entries">
+        <item>فوری</item>
+        <item>۳۰ ثانیه</item>
+        <item>۱ دقیقه</item>
+        <item>۵ دقیقه</item>
+        <item>۱۰ دقیقه</item>
+    </string-array>
+    <string-array name="storage_edit_ftp_server_authentication_type_entries">
+        <item>نام کاربری و رمز عبور</item>
+        <item>ورود ناشناس</item>
+    </string-array>
+    <string-array name="storage_edit_ftp_server_mode_entries">
+        <item>حالت Active</item>
+        <item>حالت Passive (توصیه‌شده)</item>
+    </string-array>
+    <string-array name="storage_edit_sftp_server_authentication_type_entries">
+        <item>نام کاربری و رمز عبور</item>
+        <item>کلید عمومی SSH</item>
+    </string-array>
+    <string-array name="storage_edit_smb_server_authentication_type_entries">
+        <item>نام کاربری و رمز عبور</item>
+        <item>دسترسی مهمان</item>
+        <item>دسترسی ناشناس</item>
+    </string-array>
+</resources>

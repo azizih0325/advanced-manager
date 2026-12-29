@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_grid_spacing_title">فاصله‌ی شبکه‌ی فایل‌ها</string>
+    <string-array name="settings_grid_spacing_entries">
+        <item>فشرده</item>
+        <item>معمولی</item>
+        <item>باز</item>
+    </string-array>
+</resources>

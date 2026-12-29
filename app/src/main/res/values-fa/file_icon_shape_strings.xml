@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_icon_shape_title">شکل آیکن</string>
+    <string name="settings_icon_shape_squircle">مربع گرد</string>
+    <string name="settings_icon_shape_rounded_square">مربع با گوشه نرم</string>
+    <string name="settings_icon_shape_flower">گل</string>
+    <string name="settings_icon_shape_square">مربع</string>
+    <string name="settings_icon_shape_teardrop">قطره اشک</string>
+    <string name="settings_icon_shape_pebble">سنگریزه</string>
+    <string name="settings_icon_shape_vessel">ظرف</string>
+    <string name="settings_icon_shape_pentagon">پنج‌ضلعی</string>
+    <string name="settings_icon_shape_hexagon_1">شش‌ضلعی حالت ۱</string>
+    <string name="settings_icon_shape_hexagon_2">شش‌ضلعی حالت ۲</string>
+    <string name="settings_icon_shape_heptagon">هفت‌ضلعی</string>
+    <string name="settings_icon_shape_octagon">هشت‌ضلعی</string>
+</resources>

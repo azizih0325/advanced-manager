@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_folder_icon_zoom_title">بزرگنمایی آیکن پوشه‌ها</string>
+    <string-array name="settings_folder_icon_zoom_entries">
+        <item>کوچک</item>
+        <item>معمولی</item>
+        <item>بزرگ</item>
+    </string-array>
+</resources>

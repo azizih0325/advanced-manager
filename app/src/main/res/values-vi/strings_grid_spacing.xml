@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_grid_spacing_title">Grid spacing</string>
+    <string-array name="settings_grid_spacing_entries">
+        <item>Compact</item>
+        <item>Normal</item>
+        <item>Spacious</item>
+    </string-array>
+</resources>
