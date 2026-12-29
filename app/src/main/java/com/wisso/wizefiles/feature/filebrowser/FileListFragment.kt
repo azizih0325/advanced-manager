@@ -1236,10 +1236,18 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
                     MediaFolderHelper.storageRoots(appContext), standardDirs, exts
                 )
             }.getOrDefault(emptyMap())
+            com.wisso.wizefiles.util.AppLog.i(
+                "MediaCategory",
+                "kind=$kind seedFolders=${seedCounts.size} $seedCounts"
+            )
             if (seedCounts.isNotEmpty()) publish(seedCounts)
             val counts = runCatching {
                 MediaFolderHelper.findMatchingFolderCounts(appContext, exts)
             }.getOrDefault(emptyMap())
+            com.wisso.wizefiles.util.AppLog.i(
+                "MediaCategory",
+                "kind=$kind fullScanFolders=${counts.size}"
+            )
             publish(if (counts.isEmpty()) seedCounts else counts)
         }.start()
     }

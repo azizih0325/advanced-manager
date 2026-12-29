@@ -5,6 +5,8 @@ package com.wisso.wizefiles.feature.filebrowser
 
 import android.content.Context
 import android.os.Environment
+import android.provider.MediaStore
+import com.wisso.wizefiles.util.AppLog
 import java.io.File
 
 /** Extensions of one category, and the folders that may be shown while browsing it. */
@@ -39,8 +41,82 @@ object MediaFolderHelper {
      * contains. Used by the file browser's category mode to show the matching folders
      * directly in the storage view.
      */
-    fun findMatchingFolderCounts(context: Context, exts: Set<String>): Map<String, Int> =
-        scanFolderCounts(context, exts)
+    fun findMatchingFolderCounts(context: Context, exts: Set<String>): Map<String, Int> {
+        val counts = HashMap(scanFolderCounts(context, exts))
+        // Second source: the media index. Raw File traversal can miss non-media files
+        // (documents above all) under scoped storage even when browsing them works, so
+        // merge in the folders the media index knows about.
+        mergeMediaStoreCounts(context, exts, counts)
+        AppLog.i("MediaCategory", "folder counts=${counts.size} for exts=$exts")
+        return counts
+    }
+
+    private fun mergeMediaStoreCounts(
+        context: Context,
+        exts: Set<String>,
+        counts: MutableMap<String, Int>
+    ) {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (exts.any { it in MediaKinds.videoExts }) clauses += "mime_type LIKE 'video/%'"
+        if (exts.any { it in MediaKinds.audioExts }) clauses += "mime_type LIKE 'audio/%'"
+        if (exts.any { it in MediaKinds.imageExts }) clauses += "mime_type LIKE 'image/%'"
+        for ((ext, mime) in MIME_BY_EXTENSION) {
+            if (ext in exts) {
+                clauses += "mime_type=?"
+                args += mime
+            }
+        }
+        if (clauses.isEmpty()) return
+        runCatching {
+            val uri = MediaStore.Files.getContentUri("external")
+            context.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns.DATA),
+                clauses.joinToString(" OR ") { "($it)" },
+                args.toTypedArray(),
+                null
+            )?.use { cursor ->
+                val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA)
+                while (cursor.moveToNext()) {
+                    val parent = cursor.getString(dataColumn)?.let { File(it).parentFile }
+                        ?: continue
+                    val key = parent.absolutePath
+                    counts[key] = (counts[key] ?: 0) + 1
+                }
+            }
+        }
+    }
+
+    private val MIME_BY_EXTENSION = mapOf(
+        "pdf" to "application/pdf",
+        "doc" to "application/msword",
+        "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls" to "application/vnd.ms-excel",
+        "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "ppt" to "application/vnd.ms-powerpoint",
+        "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "txt" to "text/plain",
+        "rtf" to "application/rtf",
+        "csv" to "text/csv",
+        "epub" to "application/epub+zip",
+        "jpg" to "image/jpeg",
+        "jpeg" to "image/jpeg",
+        "png" to "image/png",
+        "gif" to "image/gif",
+        "webp" to "image/webp",
+        "bmp" to "image/bmp",
+        "heic" to "image/heic",
+        "heif" to "image/heif",
+        "mp4" to "video/mp4",
+        "mkv" to "video/x-matroska",
+        "mp3" to "audio/mpeg",
+        "m4a" to "audio/mp4",
+        "aac" to "audio/aac",
+        "ogg" to "audio/ogg",
+        "flac" to "audio/flac",
+        "wav" to "audio/wav"
+    )
 
     /** [folders] plus every parent of each folder, up to the storage root. */
     fun visibleDirectoriesFor(folders: Collection<String>): Set<String> {
@@ -59,7 +135,10 @@ object MediaFolderHelper {
             val base = dir?.absolutePath?.substringBefore("/Android/data") ?: return@forEach
             if (base.isNotEmpty()) roots.add(File(base))
         }
-        return roots.filter { it.isDirectory && it.canRead() }
+        // Deliberately no canRead() gate: under scoped storage the access-check can
+        // disagree with directory listing, which silently emptied every scan. Listing
+        // is null-safe below, so unreadable roots simply contribute nothing.
+        return roots.filter { it.isDirectory }
     }
 
     /**
@@ -100,7 +179,7 @@ object MediaFolderHelper {
             for (child in children) {
                 if (child.isDirectory) {
                     if (depth == 0 && child.name == "Android") continue
-                    if (depth < MAX_DEPTH && child.canRead()) stack.addLast(child to depth + 1)
+                    if (depth < MAX_DEPTH) stack.addLast(child to depth + 1)
                 } else if (child.extension.lowercase() in exts) {
                     counts[dir.absolutePath] = (counts[dir.absolutePath] ?: 0) + 1
                 }
