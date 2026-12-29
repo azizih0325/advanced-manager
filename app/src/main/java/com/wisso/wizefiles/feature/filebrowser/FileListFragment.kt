@@ -81,7 +81,6 @@ import com.wisso.wizefiles.settings.Settings
 import com.wisso.wizefiles.storage.EditRcloneStorageActivity
 import com.wisso.wizefiles.storage.EditRcloneStorageFragment
 import com.wisso.wizefiles.storage.path.AppPath
-import com.wisso.wizefiles.storage.path.legacy.toLegacyPathOrNull
 import com.wisso.wizefiles.storage.path.toAppPath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import com.wisso.wizefiles.storagecleaner.StorageCleanerActivity
