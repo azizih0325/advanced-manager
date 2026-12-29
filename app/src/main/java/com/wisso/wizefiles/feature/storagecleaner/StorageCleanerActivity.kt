@@ -6,6 +6,7 @@ package com.wisso.wizefiles.storagecleaner
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.provider.Settings
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
@@ -35,6 +36,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
@@ -83,6 +86,10 @@ class StorageCleanerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityStorageCleanerBinding
     private val viewModel by viewModels<StorageCleanerViewModel>()
     private var usageAccessGranted: Boolean = false
+    private val telegramPackages = listOf(
+        "org.telegram.messenger", "org.telegram.messenger.web", "tw.nekomimi.nekogram"
+    )
+    private val whatsappPackages = listOf("com.whatsapp", "com.whatsapp.w4b")
     private val fileOperationRefreshListener: () -> Unit = {
         viewModel.refreshScan()
     }
@@ -119,6 +126,13 @@ class StorageCleanerActivity : AppCompatActivity() {
         binding.visualDiskMapCard.setOnClickListener {
             startActivity(Intent(this, StorageDiskMapActivity::class.java))
         }
+        binding.messengerTelegramClean.setOnClickListener {
+            cleanMessengerCache(telegramPackages, R.string.storage_cleaner_messenger_telegram)
+        }
+        binding.messengerWhatsAppClean.setOnClickListener {
+            cleanMessengerCache(whatsappPackages, R.string.storage_cleaner_messenger_whatsapp)
+        }
+        refreshMessengerSizes()
 
         lifecycleScope.launch {
             viewModel.uiState.collectLatest { state ->
@@ -298,6 +312,68 @@ class StorageCleanerActivity : AppCompatActivity() {
             RecommendationType.JUNK ->
                 context.getString(R.string.storage_cleaner_junk_files_title)
         }
+
+    private fun messengerCacheDirs(packages: List<String>): List<java.io.File> {
+        val root = Environment.getExternalStorageDirectory()
+        return packages.flatMap { pkg ->
+            listOf(
+                java.io.File(root, "Android/data/$pkg/cache"),
+                java.io.File(root, "Android/media/$pkg/cache"),
+                java.io.File(root, "Android/data/$pkg/files/cache")
+            )
+        }.filter { it.isDirectory }
+    }
+
+    private fun directorySizeBytes(dir: java.io.File): Long = runCatching {
+        dir.walkTopDown().filter { it.isFile }
+            .sumOf { runCatching { it.length() }.getOrDefault(0L) }
+    }.getOrDefault(0L)
+
+    private fun refreshMessengerSizes() {
+        val telegramDirs = messengerCacheDirs(telegramPackages)
+        val whatsappDirs = messengerCacheDirs(whatsappPackages)
+        lifecycleScope.launch(Dispatchers.IO) {
+            val telegramBytes = telegramDirs.sumOf { directorySizeBytes(it) }
+            val whatsappBytes = whatsappDirs.sumOf { directorySizeBytes(it) }
+            withContext(Dispatchers.Main) {
+                binding.messengerTelegramInfo.text =
+                    "${getString(R.string.storage_cleaner_messenger_telegram)}: " +
+                        Formatter.formatFileSize(this@StorageCleanerActivity, telegramBytes)
+                binding.messengerWhatsAppInfo.text =
+                    "${getString(R.string.storage_cleaner_messenger_whatsapp)}: " +
+                        Formatter.formatFileSize(this@StorageCleanerActivity, whatsappBytes)
+                binding.messengerTelegramClean.isEnabled = telegramBytes > 0L
+                binding.messengerWhatsAppClean.isEnabled = whatsappBytes > 0L
+            }
+        }
+    }
+
+    private fun cleanMessengerCache(packages: List<String>, labelRes: Int) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.storage_cleaner_messengers_title)
+            .setMessage("کش ${getString(labelRes)} پاک شود؟ فایل‌های شخصی حذف نمی‌شوند.")
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val dirs = messengerCacheDirs(packages)
+                lifecycleScope.launch(Dispatchers.IO) {
+                    var freed = 0L
+                    dirs.forEach { dir ->
+                        freed += directorySizeBytes(dir)
+                        dir.listFiles()?.forEach { child -> child.deleteRecursively() }
+                    }
+                    val freedText = Formatter.formatFileSize(this@StorageCleanerActivity, freed)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(
+                            this@StorageCleanerActivity,
+                            "پاک‌سازی انجام شد: $freedText",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        refreshMessengerSizes()
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
 
     private fun applySystemBarInsets() {
         val root = binding.root

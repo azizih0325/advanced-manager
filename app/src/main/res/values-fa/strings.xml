@@ -1482,4 +1482,15 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="storage_usage_used_of_total">%1$s از %2$s استفاده شده</string>
     <string name="media_folders_empty">هیچ فایلی از این نوع در حافظه پیدا نشد.</string>
     <string name="media_folders_file_count">%1$d فایل</string>
+    <string name="home_recent_files">فایل‌های اخیر</string>
+    <string name="home_pinned_folders">پوشه‌های سنجاق‌شده</string>
+    <string name="home_pdf_tools">ابزار PDF</string>
+    <string name="storage_disk_map_largest_title">بزرگ‌ترین فایل‌ها</string>
+    <string name="storage_cleaner_messengers_title">کش پیام‌رسان‌ها</string>
+    <string name="storage_cleaner_messenger_clean">پاک‌سازی کش</string>
+    <string name="storage_cleaner_messenger_telegram">تلگرام</string>
+    <string name="storage_cleaner_messenger_whatsapp">واتس‌اپ</string>
+    <string name="storage_widget_title">میزان فضای ذخیره‌سازی</string>
+    <string name="storage_widget_description">درصد فضای ذخیره‌سازی داخلی را روی صفحه اصلی نشان می‌دهد</string>
+    <string name="app_manager_batch_install_title">نصب دسته‌ای APK</string>
 </resources>

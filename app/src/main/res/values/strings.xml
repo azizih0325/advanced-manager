@@ -1443,5 +1443,16 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="storage_usage_used_of_total">%1$s of %2$s used</string>
     <string name="media_folders_empty">No files of this type were found on the device.</string>
     <string name="media_folders_file_count">%1$d files</string>
+    <string name="home_recent_files">Recent files</string>
+    <string name="home_pinned_folders">Pinned folders</string>
+    <string name="home_pdf_tools">PDF tools</string>
+    <string name="storage_disk_map_largest_title">Largest files</string>
+    <string name="storage_cleaner_messengers_title">Messenger caches</string>
+    <string name="storage_cleaner_messenger_clean">Clean cache</string>
+    <string name="storage_cleaner_messenger_telegram">Telegram</string>
+    <string name="storage_cleaner_messenger_whatsapp">WhatsApp</string>
+    <string name="storage_widget_title">Storage usage</string>
+    <string name="storage_widget_description">Shows internal storage usage on your home screen</string>
+    <string name="app_manager_batch_install_title">Batch APK install</string>
 </resources>
 

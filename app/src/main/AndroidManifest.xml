@@ -457,6 +457,18 @@
             android:theme="@style/Theme.WizeFiles" />
 
         <activity
+            android:name="com.wisso.wizefiles.feature.filebrowser.PdfToolsActivity"
+            android:exported="false"
+            android:label="@string/home_pdf_tools"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
+            android:name="com.wisso.wizefiles.feature.appmanager.BatchInstallActivity"
+            android:exported="false"
+            android:label="@string/app_manager_batch_install_title"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
             android:name="com.wisso.wizefiles.feature.apksigning.ApkSignVerifyActivity"
             android:exported="false"
             android:label="@string/apk_signing_sign_title"
@@ -720,5 +732,17 @@
         </activity>
 
     
+        <receiver
+            android:name="com.wisso.wizefiles.feature.filebrowser.StorageWidgetProvider"
+            android:exported="false"
+            android:label="@string/storage_widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/storage_widget_info" />
+        </receiver>
+
     </application>
 </manifest>

@@ -172,6 +172,38 @@ object MediaFolderHelper {
         return counts
     }
 
+    /** The [limit] largest files on internal storage and SD cards, largest first. */
+    fun findLargestFiles(context: Context, limit: Int = 15): List<File> {
+        if (limit <= 0) return emptyList()
+        fun File.sizeOrZero(): Long = runCatching { length() }.getOrDefault(0L)
+        val largest = java.util.PriorityQueue<File>(limit, compareBy<File> { it.sizeOrZero() })
+        val visited = HashSet<String>()
+        val stack = ArrayDeque<Pair<File, Int>>()
+        storageRoots(context).forEach { stack.addLast(it to 0) }
+        while (stack.isNotEmpty()) {
+            val (dir, depth) = stack.removeLast()
+            val key = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
+            if (!visited.add(key)) continue
+            val children = dir.listFiles() ?: continue
+            for (child in children) {
+                if (child.isDirectory) {
+                    if (depth == 0 && child.name == "Android") continue
+                    if (depth < 12) stack.addLast(child to depth + 1)
+                } else if (child.isFile) {
+                    val size = child.sizeOrZero()
+                    if (size <= 0L) continue
+                    if (largest.size < limit) {
+                        largest.add(child)
+                    } else if (size > (largest.peek()?.sizeOrZero() ?: 0L)) {
+                        largest.poll()
+                        largest.add(child)
+                    }
+                }
+            }
+        }
+        return largest.sortedByDescending { it.sizeOrZero() }
+    }
+
     private fun scanFolderCounts(context: Context, exts: Set<String>): Map<String, Int> {
         val counts = HashMap<String, Int>()
         val visited = HashSet<String>()

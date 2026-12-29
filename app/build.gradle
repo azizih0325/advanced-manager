@@ -7,8 +7,8 @@ apply plugin: 'jacoco'
 
 apply from: '../signing.gradle'
 
-def appVersionCode = 137
-def appVersionName = '7.0.15'
+def appVersionCode = 138
+def appVersionName = '7.0.16'
 android {
     namespace = 'com.wisso.wizefiles'
     buildToolsVersion = '36.0.0'

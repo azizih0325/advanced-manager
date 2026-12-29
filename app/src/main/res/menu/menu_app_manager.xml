@@ -30,4 +30,9 @@
         android:title="@string/app_manager_backup_selected"
         app:iconTint="@color/file_browser_menu_icon_tint"
         app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_app_batch_install"
+        android:title="@string/app_manager_batch_install_title"
+        app:showAsAction="never" />
 </menu>

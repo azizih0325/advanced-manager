@@ -69,6 +69,60 @@
                 android:padding="12dp" />
 
             <com.google.android.material.card.MaterialCardView
+                style="@style/Widget.WizeFiles.CardView"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginEnd="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/storage_cleaner_messengers_title"
+                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+
+                    <TextView
+                        android:id="@+id/messengerTelegramInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                    <Button
+                        android:id="@+id/messengerTelegramClean"
+                        style="@style/Widget.WizeFiles.StorageCleaner.ActionButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/storage_cleaner_messenger_clean"
+                        android:textAllCaps="false" />
+
+                    <TextView
+                        android:id="@+id/messengerWhatsAppInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+
+                    <Button
+                        android:id="@+id/messengerWhatsAppClean"
+                        style="@style/Widget.WizeFiles.StorageCleaner.ActionButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/storage_cleaner_messenger_clean"
+                        android:textAllCaps="false" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
                 android:id="@+id/visualDiskMapCard"
                 style="@style/Widget.WizeFiles.CardView"
                 android:layout_width="match_parent"

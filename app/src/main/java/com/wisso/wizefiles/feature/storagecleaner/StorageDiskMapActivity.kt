@@ -14,6 +14,13 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.feature.filebrowser.HomeDashboardBinder
+import android.content.Intent
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.wisso.wizefiles.feature.filebrowser.FileListActivity
+import com.wisso.wizefiles.feature.filebrowser.MediaFolderHelper
+import com.wisso.wizefiles.storage.path.LocalAppPath
+import com.wisso.wizefiles.util.extraPath
 import com.wisso.wizefiles.databinding.ActivityStorageDiskMapBinding
 import java.text.DateFormat
 import java.util.Date
@@ -31,6 +38,7 @@ class StorageDiskMapActivity : AppCompatActivity() {
         title = getString(R.string.storage_disk_map_title)
         renderUsageRing()
         renderCachedAnalysis(StorageCleanerCacheStore(this).load())
+        loadLargestFiles()
     }
 
     private fun renderUsageRing() {
@@ -95,6 +103,46 @@ class StorageDiskMapActivity : AppCompatActivity() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    private fun loadLargestFiles() {
+        Thread {
+            val appContext = applicationContext
+            val files = runCatching { MediaFolderHelper.findLargestFiles(appContext, 15) }
+                .getOrDefault(emptyList())
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val container = binding.largestFilesContainer
+                val title = binding.largestFilesTitle
+                container.removeAllViews()
+                val show = files.isNotEmpty()
+                title.isVisible = show
+                container.isVisible = show
+                if (!show) return@runOnUiThread
+                val density = resources.displayMetrics.density
+                files.forEach { file ->
+                    val parent = file.parentFile
+                    val row = TextView(this).apply {
+                        text = "${file.name}\n" +
+                            "${Formatter.formatFileSize(this@StorageDiskMapActivity, file.length())}" +
+                            " \u2022 ${parent?.absolutePath.orEmpty()}"
+                        textSize = 13f
+                        setPadding(
+                            0, (10 * density).toInt(), 0, (10 * density).toInt()
+                        )
+                        setOnClickListener {
+                            if (parent != null) {
+                                startActivity(
+                                    Intent(this@StorageDiskMapActivity, FileListActivity::class.java)
+                                        .apply { extraPath = LocalAppPath(parent) }
+                                )
+                            }
+                        }
+                    }
+                    container.addView(row)
+                }
+            }
+        }.start()
     }
 
     private fun applySystemBarInsets() {

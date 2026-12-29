@@ -204,6 +204,10 @@ class AppManagerActivity : BaseThemedActivity() {
             viewModel.toggleSortOrder()
             true
         }
+        R.id.action_app_batch_install -> {
+            startActivity(Intent(this, BatchInstallActivity::class.java))
+            true
+        }
         R.id.action_app_backup -> {
             if (latestState.selectedPackageNames.size <= 1 ||
                 ensureProAccess(ProFeature.BATCH_APP_MANAGER_OPERATIONS)

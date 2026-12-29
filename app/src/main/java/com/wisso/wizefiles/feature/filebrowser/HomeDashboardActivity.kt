@@ -10,6 +10,16 @@ import com.wisso.wizefiles.util.extraPath
 import com.wisso.wizefiles.storage.path.toAppPathOrNull
 import android.view.View
 import android.widget.Toast
+import android.provider.MediaStore
+import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
+import com.wisso.wizefiles.core.files.mime.MimeType
+import com.wisso.wizefiles.core.files.mime.guessFromPath
+import com.wisso.wizefiles.settings.Settings
+import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
+import com.wisso.wizefiles.util.valueCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -89,6 +99,9 @@ class HomeDashboardActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolViewOnPc)?.setOnClickListener {
             startActivity(Intent(this, LocalShareActivity::class.java))
         }
+        findViewById<View>(R.id.toolPdf)?.setOnClickListener {
+            startActivity(Intent(this, PdfToolsActivity::class.java))
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -99,6 +112,106 @@ class HomeDashboardActivity : AppCompatActivity() {
                     .show()
             }
         })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadPinnedFolders()
+        loadRecentFiles()
+    }
+
+    private fun updateQuickCardVisibility() {
+        val card = findViewById<View>(R.id.homeQuickCard) ?: return
+        val pinnedCount = findViewById<LinearLayout>(R.id.homePinnedContainer)?.childCount ?: 0
+        val recentCount = findViewById<LinearLayout>(R.id.homeRecentContainer)?.childCount ?: 0
+        card.visibility = if (pinnedCount > 0 || recentCount > 0) View.VISIBLE else View.GONE
+    }
+
+    private fun quickRow(text: String, onClick: () -> Unit): TextView {
+        val density = resources.displayMetrics.density
+        return TextView(this).apply {
+            this.text = text
+            textSize = 13f
+            setPadding(
+                (8 * density).toInt(), (6 * density).toInt(),
+                (8 * density).toInt(), (6 * density).toInt()
+            )
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setOnClickListener { onClick() }
+        }
+    }
+
+    /** Bookmarked folders act as the pinned folders on the home screen. */
+    private fun loadPinnedFolders() {
+        val container = findViewById<LinearLayout>(R.id.homePinnedContainer) ?: return
+        val title = findViewById<TextView>(R.id.homePinnedTitle) ?: return
+        val bookmarks = runCatching { Settings.BOOKMARK_DIRECTORIES.valueCompat }
+            .getOrDefault(emptyList())
+            .filter { bookmark ->
+                bookmark.path.toLegacyPathOrNull()?.toFile()?.isDirectory == true
+            }
+            .take(6)
+        container.removeAllViews()
+        bookmarks.forEach { bookmark ->
+            container.addView(
+                quickRow("\uD83D\uDCC1 ${bookmark.name}") {
+                    startActivity(
+                        Intent(this, FileListActivity::class.java).apply {
+                            extraPath = bookmark.path
+                        }
+                    )
+                }
+            )
+        }
+        val show = bookmarks.isNotEmpty()
+        title.visibility = if (show) View.VISIBLE else View.GONE
+        container.visibility = if (show) View.VISIBLE else View.GONE
+        updateQuickCardVisibility()
+    }
+
+    private fun loadRecentFiles() {
+        ioExecutor.execute {
+            val recents = mutableListOf<CategoryFileItem>()
+            runCatching {
+                contentResolver.query(
+                    MediaStore.Files.getContentUri("external"),
+                    arrayOf(MediaStore.MediaColumns.DATA, MediaStore.MediaColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
+                )?.use { cursor ->
+                    val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA)
+                    val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                    while (cursor.moveToNext() && recents.size < 8) {
+                        val path = cursor.getString(dataColumn) ?: continue
+                        if (!File(path).isFile) continue
+                        val name = cursor.getString(nameColumn) ?: File(path).name
+                        recents.add(CategoryFileItem(path, name, MimeType.guessFromPath(name).value))
+                    }
+                }
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) populateRecentFiles(recents)
+            }
+        }
+    }
+
+    private fun populateRecentFiles(recents: List<CategoryFileItem>) {
+        val container = findViewById<LinearLayout>(R.id.homeRecentContainer) ?: return
+        val title = findViewById<TextView>(R.id.homeRecentTitle) ?: return
+        container.removeAllViews()
+        recents.forEach { file ->
+            container.addView(quickRow(file.name) { openFileWithViewer(file.path, file.mimeType) })
+        }
+        val show = recents.isNotEmpty()
+        title.visibility = if (show) View.VISIBLE else View.GONE
+        container.visibility = if (show) View.VISIBLE else View.GONE
+        updateQuickCardVisibility()
+    }
+
+    fun openPdfTools() {
+        startActivity(Intent(this, PdfToolsActivity::class.java))
     }
 
     private fun showQuickNoteEditorDialog() {
@@ -181,21 +294,61 @@ class HomeDashboardActivity : AppCompatActivity() {
     }
 
     private fun showHomeSearchDialog() {
+        val density = resources.displayMetrics.density
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                (20 * density).toInt(), (8 * density).toInt(),
+                (20 * density).toInt(), 0
+            )
+        }
         val input = android.widget.EditText(this).apply {
             hint = getString(R.string.search)
-            setPadding(48, 32, 48, 32)
+            setSingleLine(true)
         }
+        fun filterSpinner(labels: List<String>): Spinner = Spinner(this).apply {
+            adapter = ArrayAdapter<String>(
+                this@HomeDashboardActivity,
+                android.R.layout.simple_spinner_item,
+                labels
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        }
+        val typeLabels = listOf("همه انواع", "تصاویر", "فیلم‌ها", "موسیقی", "اسناد", "فشرده‌ها")
+        val typeExts: List<Set<String>?> = listOf(
+            null, MediaKinds.imageExts, MediaKinds.videoExts,
+            MediaKinds.audioExts, MediaKinds.docExts, MediaKinds.archiveExts
+        )
+        val sizeLabels = listOf("هر اندازه", "بیشتر از ۱ مگابایت", "بیشتر از ۱۰ مگابایت", "بیشتر از ۱۰۰ مگابایت")
+        val sizeValues = listOf(0L, 1L shl 20, 10L shl 20, 100L shl 20)
+        val dateLabels = listOf("همه زمان‌ها", "امروز", "۷ روز اخیر", "۳۰ روز اخیر")
+        val dateDays = listOf(0L, 1L, 7L, 30L)
+        val typeSpinner = filterSpinner(typeLabels)
+        val sizeSpinner = filterSpinner(sizeLabels)
+        val dateSpinner = filterSpinner(dateLabels)
+        layout.addView(input)
+        layout.addView(typeSpinner)
+        layout.addView(sizeSpinner)
+        layout.addView(dateSpinner)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.search)
-            .setView(input)
+            .setView(layout)
             .setPositiveButton(R.string.search) { _, _ ->
                 val query = input.text?.toString()?.trim().orEmpty()
-                if (query.isNotEmpty()) {
-                    showCategoryList("${getString(R.string.search)}: $query") {
-                        val matches = mutableListOf<CategoryFileItem>()
-                        searchFilesRecursive(Environment.getExternalStorageDirectory(), query.lowercase(), matches, 5, 0)
-                        matches
-                    }
+                val exts = typeExts[typeSpinner.selectedItemPosition.coerceIn(0, typeExts.lastIndex)]
+                val minBytes = sizeValues[sizeSpinner.selectedItemPosition.coerceIn(0, sizeValues.lastIndex)]
+                val days = dateDays[dateSpinner.selectedItemPosition.coerceIn(0, dateDays.lastIndex)]
+                val modifiedAfter = if (days <= 0L) {
+                    0L
+                } else {
+                    System.currentTimeMillis() - days * 24L * 60L * 60L * 1000L
+                }
+                showCategoryList("${getString(R.string.search)}: $query") {
+                    val matches = mutableListOf<CategoryFileItem>()
+                    searchFilesRecursive(
+                        Environment.getExternalStorageDirectory(), query.lowercase(),
+                        exts, minBytes, modifiedAfter, matches, 5, 0
+                    )
+                    matches
                 }
             }
             .setNegativeButton(R.string.close, null)
@@ -205,19 +358,36 @@ class HomeDashboardActivity : AppCompatActivity() {
     private fun searchFilesRecursive(
         dir: File,
         queryLower: String,
+        exts: Set<String>?,
+        minBytes: Long,
+        modifiedAfter: Long,
         out: MutableList<CategoryFileItem>,
         maxDepth: Int,
         depth: Int
     ) {
-        if (depth > maxDepth || !dir.isDirectory || !dir.canRead() || out.size >= 100) return
+        if (depth > maxDepth || out.size >= 100) return
         val children = dir.listFiles() ?: return
         for (child in children) {
             if (out.size >= 100) return
-            if (child.name.lowercase().contains(queryLower) && child.isFile) {
-                out.add(CategoryFileItem(child.absolutePath, child.name, "*/*"))
-            }
-            if (child.isDirectory && !(child.name == "Android" && depth == 0)) {
-                searchFilesRecursive(child, queryLower, out, maxDepth, depth + 1)
+            if (child.isDirectory) {
+                if (!(child.name == "Android" && depth == 0)) {
+                    searchFilesRecursive(
+                        child, queryLower, exts, minBytes, modifiedAfter,
+                        out, maxDepth, depth + 1
+                    )
+                }
+            } else if (child.isFile &&
+                child.name.lowercase().contains(queryLower) &&
+                (exts == null || child.extension.lowercase() in exts) &&
+                child.length() >= minBytes &&
+                child.lastModified() >= modifiedAfter
+            ) {
+                out.add(
+                    CategoryFileItem(
+                        child.absolutePath, child.name,
+                        MimeType.guessFromPath(child.name).value
+                    )
+                )
             }
         }
     }
