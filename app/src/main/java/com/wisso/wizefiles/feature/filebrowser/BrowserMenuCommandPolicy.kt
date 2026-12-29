@@ -10,7 +10,7 @@ internal object BrowserMenuCommandPolicy {
     enum class Command {
         OPEN_DRAWER, SORT, NEW_TASK, NEW_TAB, TOGGLE_DUAL_PANE, NAVIGATE_UP, NAVIGATE_TO,
         REFRESH, PASTE, RESTORE_ALL, DELETE_ALL, SELECT_ALL, TOGGLE_HIDDEN, SHARE, COPY_PATH,
-        OPEN_TERMINAL, ADD_BOOKMARK, CREATE_SHORTCUT, SYNC_PANES, FOLDER_COLOR, ICON_SHAPE
+        OPEN_TERMINAL, ADD_BOOKMARK, CREATE_SHORTCUT, SYNC_PANES, FOLDER_COLOR, ICON_SHAPE, HOME
     }
 
     fun resolve(itemId: Int): Command? = when (itemId) {
@@ -35,6 +35,7 @@ internal object BrowserMenuCommandPolicy {
         R.id.action_sync_panes -> Command.SYNC_PANES
         R.id.action_folder_color -> Command.FOLDER_COLOR
         R.id.action_icon_shape -> Command.ICON_SHAPE
+        R.id.action_home -> Command.HOME
         else -> null
     }
 }

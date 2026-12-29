@@ -15,7 +15,8 @@ enum class NavigationAction(val stableId: Long) {
     TRANSFER_CENTER(-1_002L),
     SYNC_BACKUP(-1_003L),
     LOCAL_SHARING(-1_004L),
-    NEARBY_TRANSFER(-1_005L)
+    NEARBY_TRANSFER(-1_005L),
+    HOME(-1_006L)
 }
 
 abstract class NavigationItem {

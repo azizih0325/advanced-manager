@@ -68,6 +68,7 @@ val navigationItems: List<NavigationItem?>
                 addAll(bookmarkDirectoryItems)
             }
             add(null)
+            add(homeMenuItem)
             add(transferCenterMenuItem)
             recycleBinItem?.let { add(it) }
             add(null)
@@ -461,6 +462,12 @@ private class BookmarkDirectoryItem private constructor(
         return true
     }
 }
+
+private val homeMenuItem: NavigationItem = ActionMenuItem(
+    R.drawable.ic_home_white_24dp,
+    R.string.navigation_home,
+    NavigationAction.HOME
+)
 
 private val transferCenterMenuItem: NavigationItem = ActionMenuItem(
     R.drawable.ic_transfer_center_control_normal_24dp,

@@ -464,6 +464,7 @@
 
     <string name="navigation_storage_subtitle_format">%1$s free out of %2$s total</string>
     <string name="navigation_add_storage">Connect Storage…</string>
+    <string name="navigation_home">Home</string>
 
     <string name="navigation_add_vault">Create a Secure Vault…</string>
     <string name="vault_default_name">My Vault</string>

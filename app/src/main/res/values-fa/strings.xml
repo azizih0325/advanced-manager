@@ -452,6 +452,7 @@
     <string name="storage_edit_smb_server_add">ذخیره اتصال</string>
     <string name="navigation_storage_subtitle_format">%1$s رایگان از %2$s کل</string>
     <string name="navigation_add_storage">اتصال فضای ذخیره…</string>
+    <string name="navigation_home">خانه</string>
     <string name="navigation_add_vault">ایجاد یک خزانه امن…</string>
     <string name="vault_default_name">خزانه من</string>
     <string name="vault_title_format">خزانه: %1$s</string>

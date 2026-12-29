@@ -461,6 +461,10 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
                         }
                         true
                     }
+                    BrowserMenuCommandPolicy.Command.HOME -> {
+                        navigateToHome()
+                        true
+                    }
                     null -> false
                 }
             }, viewLifecycleOwner, Lifecycle.State.RESUMED)
@@ -2100,7 +2104,17 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
             }
             NavigationAction.NEARBY_TRANSFER ->
                 startActivity(NearbyTransferActivity.createIntent(requireContext()))
+            NavigationAction.HOME -> navigateToHome()
         }
+    }
+
+    /** Returns to the home screen (dashboard), reusing its existing instance if present. */
+    private fun navigateToHome() {
+        startActivity(
+            Intent(requireContext(), HomeDashboardActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        )
     }
 
     override fun closeNavigationDrawer() {
