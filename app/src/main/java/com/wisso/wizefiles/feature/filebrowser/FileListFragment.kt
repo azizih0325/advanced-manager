@@ -1716,14 +1716,14 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
         val inRecycleBin = activePaneFragment().isInRecycleBinContext()
         menuBinding.menu.findItem(R.id.action_restore_all).isVisible = inRecycleBin
         menuBinding.menu.findItem(R.id.action_delete_all).isVisible = inRecycleBin
-        menuBinding.menu.findItem(R.id.action_share).isVisible =
-            FileItemMenuVisibilityPolicy.shouldShowShare(isDirectory = true, isInRecycleBin = inRecycleBin)
+        // Overflow share/terminal act on the current directory (see share() /
+        // openInTerminalLauncher()), so they follow the same rule as the other
+        // location actions: hidden only inside the recycle bin. Passing
+        // isDirectory = true to FileItemMenuVisibilityPolicy made them always
+        // invisible (that policy is meant for file items, not locations).
+        menuBinding.menu.findItem(R.id.action_share).isVisible = !inRecycleBin
         menuBinding.menu.findItem(R.id.action_copy_path).isVisible = !inRecycleBin
-        menuBinding.menu.findItem(R.id.action_open_in_terminal).isVisible =
-            FileItemMenuVisibilityPolicy.shouldShowOpenInTerminalLauncher(
-                isDirectory = true,
-                isInRecycleBin = inRecycleBin
-            )
+        menuBinding.menu.findItem(R.id.action_open_in_terminal).isVisible = !inRecycleBin
         menuBinding.menu.findItem(R.id.action_add_bookmark).isVisible = !inRecycleBin
         menuBinding.menu.findItem(R.id.action_create_shortcut).isVisible = !inRecycleBin
         menuBinding.menu.findItem(R.id.action_sync_panes).isVisible =

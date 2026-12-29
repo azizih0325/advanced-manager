@@ -178,6 +178,15 @@ object RecycleBinManager {
         return RecycleBinOperationSummary(successCount, failures)
     }
 
+    /** Permanently deletes a single entry (file/dir tree + its metadata sidecar). */
+    @Throws(IOException::class)
+    fun deletePermanently(pathInRecycleBin: Path, recycleBinRoot: Path = recycleBinRootPath) {
+        if (FastFileOps.deleteLocalTree(pathInRecycleBin, false) == null) {
+            deleteRecursively(pathInRecycleBin)
+        }
+        deleteEntryMetadata(pathInRecycleBin, recycleBinRoot)
+    }
+
     fun listEntries(recycleBinRoot: Path = recycleBinRootPath): List<RecycleBinEntry> {
         ensureRecycleBinExists(recycleBinRoot)
         return Files.newDirectoryStream(recycleBinRoot).use { stream ->

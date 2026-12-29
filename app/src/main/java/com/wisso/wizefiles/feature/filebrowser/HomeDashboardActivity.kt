@@ -22,9 +22,7 @@ import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import com.wisso.wizefiles.util.valueCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.wisso.wizefiles.BuildConfig
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.feature.about.AboutActivity
 import com.wisso.wizefiles.feature.appmanager.AppManagerActivity
@@ -45,7 +43,11 @@ import com.wisso.wizefiles.feature.tools.OcrActivity
 import com.wisso.wizefiles.feature.tools.ShizukuToolsActivity
 import com.wisso.wizefiles.feature.tools.SimilarPhotosActivity
 import com.wisso.wizefiles.feature.tools.VideoToolsActivity
+import com.wisso.wizefiles.recyclebin.RecycleBinEntry
+import com.wisso.wizefiles.recyclebin.RecycleBinManager
 import java.io.File
+import java.nio.file.Path
+import java.nio.file.Paths
 import java.util.concurrent.Executors
 
 class HomeDashboardActivity : AppCompatActivity() {
@@ -297,38 +299,131 @@ class HomeDashboardActivity : AppCompatActivity() {
     }
 
     private fun showRecycleBinDialog() {
-        val root = Environment.getExternalStorageDirectory()
-        val trashDirs = listOf(
-            File(root, ".trash"),
-            File(root, ".recycle"),
-            File(root, "AdvancedManager/.trash")
-        )
-        val trashFiles = trashDirs
-            .filter { it.exists() && it.isDirectory && it.canRead() }
-            .flatMap { it.listFiles()?.toList().orEmpty() }
-            .sortedByDescending { it.lastModified() }
-
-        if (trashFiles.isEmpty()) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("سطل بازیافت")
-                .setMessage("سطل بازیافت خالی است.")
-                .setPositiveButton("پاک‌سازی فضا") { _, _ ->
-                    startActivity(Intent(this, StorageCleanerActivity::class.java))
+        ioExecutor.execute {
+            // The real recycle bin lives in RecycleBinManager's roots
+            // (.wizefiles_trash_bin, legacy .wizefiles_recycle_bin) — the old
+            // .trash/.recycle folders never contained trashed files.
+            val roots = listOf(
+                RecycleBinManager.recycleBinRootPath,
+                RecycleBinManager.legacyRecycleBinRootPath
+            )
+            val entries = roots
+                .flatMap { root ->
+                    runCatching { RecycleBinManager.listEntries(root) }
+                        .getOrDefault(emptyList())
+                        .map { entry -> entry to root }
                 }
-                .setNegativeButton(R.string.close, null)
-                .show()
-            return
+                .sortedByDescending { it.first.metadata.deletedAtMillis }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (entries.isEmpty()) {
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle("سطل بازیافت")
+                        .setMessage("سطل بازیافت خالی است.")
+                        .setPositiveButton("پاک‌سازی فضا") { _, _ ->
+                            startActivity(Intent(this, StorageCleanerActivity::class.java))
+                        }
+                        .setNegativeButton(R.string.close, null)
+                        .show()
+                    return@runOnUiThread
+                }
+                val labels = entries.map { (entry, _) ->
+                    val folder = File(entry.metadata.originalPath).parent
+                        ?: entry.metadata.originalPath
+                    "${entry.metadata.displayName}\n📁 $folder"
+                }.toTypedArray()
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("سطل بازیافت (${entries.size})")
+                    .setItems(labels) { _, which ->
+                        val (entry, root) = entries[which]
+                        showRecycleBinEntryActions(entry, root)
+                    }
+                    .setPositiveButton("بازگردانی همه") { _, _ ->
+                        ioExecutor.execute {
+                            val restored = roots.sumOf { root ->
+                                runCatching { RecycleBinManager.restoreAll(root).successCount }
+                                    .getOrDefault(0)
+                            }
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    Toast.makeText(
+                                        this,
+                                        "بازگردانی شد: $restored مورد",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                    .setNeutralButton("حذف همه") { _, _ ->
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle("سطل بازیافت")
+                            .setMessage("همه موارد برای همیشه حذف شوند؟")
+                            .setPositiveButton(android.R.string.ok) { _, _ ->
+                                ioExecutor.execute {
+                                    roots.forEach { root ->
+                                        runCatching { RecycleBinManager.deleteAllPermanently(root) }
+                                    }
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) {
+                                            Toast.makeText(
+                                                this,
+                                                "همه موارد حذف شدند",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                    .setNegativeButton(R.string.close, null)
+                    .show()
+            }
         }
+    }
 
-        val labels = trashFiles.map { it.name }.toTypedArray()
+    private fun showRecycleBinEntryActions(entry: RecycleBinEntry, root: Path) {
         MaterialAlertDialogBuilder(this)
-            .setTitle("سطل بازیافت (${trashFiles.size})")
-            .setItems(labels) { _, which ->
-                val target = trashFiles[which]
-                if (target.deleteRecursively()) {
-                    Toast.makeText(this, "حذف دائم: ${target.name}", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "خطا در حذف ${target.name}", Toast.LENGTH_SHORT).show()
+            .setTitle(entry.metadata.displayName)
+            .setMessage(entry.metadata.originalPath)
+            .setPositiveButton("بازگردانی") { _, _ ->
+                ioExecutor.execute {
+                    val ok = runCatching { RecycleBinManager.restore(entry.path, root) }.isSuccess
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        Toast.makeText(
+                            this,
+                            if (ok) {
+                                "بازگردانی شد: ${entry.metadata.displayName}"
+                            } else {
+                                "خطا در بازگردانی ${entry.metadata.displayName}"
+                            },
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        if (ok) showRecycleBinDialog()
+                    }
+                }
+            }
+            .setNeutralButton("حذف دائمی") { _, _ ->
+                ioExecutor.execute {
+                    val ok = runCatching {
+                        RecycleBinManager.deletePermanently(entry.path, root)
+                    }.isSuccess
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        Toast.makeText(
+                            this,
+                            if (ok) {
+                                "حذف شد: ${entry.metadata.displayName}"
+                            } else {
+                                "خطا در حذف ${entry.metadata.displayName}"
+                            },
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        if (ok) showRecycleBinDialog()
+                    }
                 }
             }
             .setNegativeButton(R.string.close, null)
@@ -473,13 +568,12 @@ class HomeDashboardActivity : AppCompatActivity() {
     }
 
     private fun openFileWithViewer(path: String, mimeType: String) {
+        // The app's provider is a custom DocumentsProvider-style ContentProvider,
+        // so androidx FileProvider.getUriForFile cannot mint URIs for it (it
+        // always threw here). OpenFileActivity is the app's standard opener,
+        // also used by shortcuts and the storage cleaner.
         val result = runCatching {
-            val uri = FileProvider.getUriForFile(this, BuildConfig.FILE_PROVIDER_AUTHORITY, File(path))
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mimeType)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(intent)
+            startActivity(OpenFileActivity.createIntent(Paths.get(path), MimeType(mimeType)))
         }
         if (result.isFailure) {
             Toast.makeText(this, "برنامه‌ای برای باز کردن این فایل یافت نشد", Toast.LENGTH_SHORT).show()
