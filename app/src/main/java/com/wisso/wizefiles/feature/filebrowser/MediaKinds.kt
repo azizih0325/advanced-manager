@@ -28,7 +28,8 @@ object MediaKinds {
         "mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "amr", "wma", "mid", "midi"
     )
     val docExts = setOf(
-        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md"
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv", "md",
+        "epub", "mobi", "azw", "azw3", "odt", "ods", "odp", "djvu", "xps"
     )
     val archiveExts = setOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz")
 

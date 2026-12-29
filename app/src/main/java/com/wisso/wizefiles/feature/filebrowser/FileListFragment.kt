@@ -1303,9 +1303,15 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
         val context = target.requireContext()
         val shapes = com.wisso.wizefiles.ui.FileIconShape.entries
         val labels = shapes.map { target.getString(it.titleRes) }.toTypedArray()
+        // Mark the currently selected shape with a check so it is obvious which one is active.
+        val checkedShape = com.wisso.wizefiles.ui.FileIconShape.fromStableId(
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                .getString(context.getString(R.string.pref_key_file_icon_shape), null)
+        )
+        val checkedIndex = shapes.indexOf(checkedShape).coerceAtLeast(0)
         com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
             .setTitle(R.string.settings_icon_shape_title)
-            .setItems(labels) { _, which ->
+            .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
                 // Save to the same preference the Settings screen uses, so both stay in sync and
                 // every visible icon updates through the Settings observers.
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit {
@@ -1319,6 +1325,7 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
                     "${target.getString(R.string.settings_icon_shape_title)}: ${labels[which]}",
                     android.widget.Toast.LENGTH_SHORT
                 ).show()
+                dialog.dismiss()
             }
             .setNegativeButton(R.string.close, null)
             .show()

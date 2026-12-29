@@ -127,7 +127,7 @@
 
     <item
         android:id="@+id/action_icon_shape"
-        android:orderInCategory="101"
+        android:orderInCategory="100"
         android:title="@string/settings_icon_shape_title"
         app:showAsAction="never" />
 
