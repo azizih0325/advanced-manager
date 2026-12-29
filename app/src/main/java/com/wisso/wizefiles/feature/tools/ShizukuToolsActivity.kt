@@ -4,6 +4,7 @@
 package com.wisso.wizefiles.feature.tools
 
 import android.content.ComponentName
+import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Binder
@@ -28,6 +29,9 @@ import java.io.FileOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.wisso.wizefiles.feature.filebrowser.FileListActivity
+import com.wisso.wizefiles.storage.path.LocalAppPath
+import com.wisso.wizefiles.util.extraPath
 import rikka.shizuku.Shizuku
 
 /**
@@ -320,6 +324,7 @@ class ShizukuToolsActivity : AppCompatActivity() {
             "بکاپ کامل (APK + دیتا)",
             toggleLabel,
             "پاک‌کردن دیتای برنامه",
+            "مشاهده فایل‌های دیتای برنامه",
             "لغو"
         )
         MaterialAlertDialogBuilder(this)
@@ -329,6 +334,7 @@ class ShizukuToolsActivity : AppCompatActivity() {
                     0 -> backupApp(app)
                     1 -> toggleApp(app)
                     2 -> confirmClearData(app)
+                    3 -> openAppData(app)
                 }
             }
             .show()
@@ -380,6 +386,51 @@ class ShizukuToolsActivity : AppCompatActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * Opens another app's private data folder (/data/data/<pkg>) as far as
+     * Android allows: packed with `run-as` for debuggable apps, or directly
+     * with tar when the Shizuku user service itself runs as root (Shizuku
+     * started from root). The tar lands in Download/AdvancedManager/
+     * ShizukuBackup/AppData and is opened in the file browser. Release apps
+     * without root stay sealed by the Android sandbox — there is no public
+     * API around per-app private directories.
+     */
+    private fun openAppData(app: AppEntry) {
+        if (!requireReady()) return
+        val exportDir = File(backupDir(), "AppData")
+        val destFile = File(exportDir, "${app.packageName}_data.tar")
+        val script = buildString {
+            append("rm -f /data/local/tmp/appdata_dump.tar; ")
+            append("if run-as ${app.packageName} /system/bin/sh -c 'tar -cf /data/local/tmp/appdata_dump.tar .' 2>/dev/null; then echo RUNAS_OK; ")
+            append("elif tar -cf /data/local/tmp/appdata_dump.tar -C /data/data/${app.packageName} . 2>/dev/null; then echo ROOT_OK; ")
+            append("else echo FAILED; fi; ")
+            append("mkdir -p '${exportDir.absolutePath}'; ")
+            append("cp /data/local/tmp/appdata_dump.tar '${destFile.absolutePath}' 2>/dev/null && echo COPIED_OK")
+        }
+        statusView.text = "در حال خواندن دیتای ${app.label}…"
+        lifecycleScope.launch(Dispatchers.IO) {
+            val (code, output) = runCatching { runShell(script) }
+                .getOrElse { error -> -1 to (error.message ?: "اجرا نشد") }
+            withContext(Dispatchers.Main) {
+                if (code != 0 || "COPIED_OK" !in output) {
+                    statusView.text = "خطا: دیتای «${app.label}» خوانده نشد. این برنامه debuggable نیست و سرویس Shizuku هم روت نیست؛ پوشه‌های /data/data بدون روت باز نمی‌شوند."
+                    Toast.makeText(this@ShizukuToolsActivity, "خواندن دیتا ممکن نشد", Toast.LENGTH_SHORT).show()
+                    return@withContext
+                }
+                statusView.text = "دیتای برنامه ذخیره شد:\n${destFile.absolutePath}"
+                Toast.makeText(
+                    this@ShizukuToolsActivity,
+                    "فایل دیتای ${app.label} آماده شد",
+                    Toast.LENGTH_SHORT
+                ).show()
+                startActivity(
+                    Intent(this@ShizukuToolsActivity, FileListActivity::class.java)
+                        .apply { extraPath = LocalAppPath(exportDir) }
+                )
+            }
+        }
     }
 
     private fun silentInstall(uri: Uri) {
