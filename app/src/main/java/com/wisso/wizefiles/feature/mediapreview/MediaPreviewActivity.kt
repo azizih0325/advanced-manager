@@ -507,7 +507,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
             fun panelButton(label: String, action: () -> Unit): Button =
                 Button(this@MediaPreviewActivity).apply {
                     text = label
-                    textAllCaps = false
+                    isAllCaps = false
                     layoutParams = LinearLayout.LayoutParams(
                         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
                     )

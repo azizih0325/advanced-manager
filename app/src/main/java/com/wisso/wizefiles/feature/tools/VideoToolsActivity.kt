@@ -6,6 +6,7 @@ package com.wisso.wizefiles.feature.tools
 import android.graphics.Bitmap
 import android.media.MediaCodec
 import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
@@ -116,7 +117,7 @@ class VideoToolsActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
         return Button(this).apply {
             text = label
-            textAllCaps = false
+            isAllCaps = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -299,12 +300,12 @@ class VideoToolsActivity : AppCompatActivity() {
         val extractor = MediaExtractor()
         var muxer: MediaMuxer? = null
         try {
-            extractor.setDataSource(this, input)
+            extractor.setDataSource(input)
             val selected = mutableListOf<Int>()
             var audioMime: String? = null
             var videoMime: String? = null
             for (i in 0 until extractor.trackCount) {
-                val mime = extractor.getTrackFormat(i).getString(MediaCodec.KEY_MIME).orEmpty()
+                val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME).orEmpty()
                 when {
                     mime.startsWith("video/") -> {
                         videoMime = mime
@@ -329,7 +330,7 @@ class VideoToolsActivity : AppCompatActivity() {
                 trackMap[index] = muxer!!.addTrack(extractor.getTrackFormat(index))
             }
             if (startUs > 0) {
-                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC_FRAME)
+                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             }
             muxer!!.start()
             val buffer = ByteBuffer.allocate(8 * 1024 * 1024)
@@ -736,7 +737,7 @@ class VideoToolsActivity : AppCompatActivity() {
                 }
             }
             val dictionary = HashMap<Int, Int>()
-            var nextCode: Int
+            var nextCode = endCode + 1
             fun resetDictionary() {
                 dictionary.clear()
                 nextCode = endCode + 1

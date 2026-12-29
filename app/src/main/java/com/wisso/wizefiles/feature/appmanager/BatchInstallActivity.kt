@@ -67,7 +67,7 @@ class BatchInstallActivity : AppCompatActivity() {
         })
         val pickButton = Button(this).apply {
             text = "انتخاب فایل‌های APK"
-            textAllCaps = false
+            isAllCaps = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -79,7 +79,7 @@ class BatchInstallActivity : AppCompatActivity() {
         root.addView(pickButton)
         installButton = Button(this).apply {
             text = "شروع نصب"
-            textAllCaps = false
+            isAllCaps = false
             isEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,

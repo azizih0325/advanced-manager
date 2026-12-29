@@ -99,7 +99,7 @@ class OcrActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
         return Button(this).apply {
             text = label
-            textAllCaps = false
+            isAllCaps = false
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
                 .apply {
                     if (weight == 0f) {

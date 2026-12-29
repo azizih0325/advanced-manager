@@ -52,7 +52,7 @@ class LanScannerActivity : AppCompatActivity() {
         })
         root.addView(Button(this).apply {
             text = "اسکن شبکه"
-            textAllCaps = false
+            isAllCaps = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT

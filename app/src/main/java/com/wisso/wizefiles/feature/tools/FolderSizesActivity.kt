@@ -56,7 +56,7 @@ class FolderSizesActivity : AppCompatActivity() {
         })
         root.addView(Button(this).apply {
             text = "محاسبه حجم پوشه‌ها"
-            textAllCaps = false
+            isAllCaps = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
