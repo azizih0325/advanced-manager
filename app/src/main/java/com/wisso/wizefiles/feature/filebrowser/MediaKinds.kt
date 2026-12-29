@@ -5,9 +5,6 @@ package com.wisso.wizefiles.feature.filebrowser
 
 import android.content.Context
 import android.content.Intent
-import com.wisso.wizefiles.storage.path.toAppPathOrNull
-import com.wisso.wizefiles.util.extraPath
-import java.io.File
 
 /** File extensions and the entry points of the media categories (movies, images, music, ...). */
 object MediaKinds {
@@ -43,15 +40,11 @@ object MediaKinds {
     }
 
     /**
-     * Opens the file manager directly for a category. It starts at the storage volumes root, so
-     * matching folders are found wherever they are on internal storage or on SD cards.
+     * Opens a category (images, movies, music, documents, archives) by showing the folders
+     * that belong to it: every folder on internal storage / SD cards that contains files of
+     * this category. Tapping a folder opens it in the file manager, still filtered to the
+     * category, instead of starting at the storage root.
      */
-    fun browserIntent(context: Context, kind: String): Intent {
-        val rootPath = if (File(STORAGE_ROOT).canRead()) STORAGE_ROOT else null
-        return Intent(context, FileListActivity::class.java).putExtra(EXTRA_KIND, kind).apply {
-            rootPath?.toAppPathOrNull()?.let { extraPath = it }
-        }
-    }
-
-    private const val STORAGE_ROOT = "/storage"
+    fun browserIntent(context: Context, kind: String): Intent =
+        Intent(context, MediaFoldersActivity::class.java).putExtra(EXTRA_KIND, kind)
 }

@@ -32,6 +32,13 @@ object MediaFolderHelper {
         return visible
     }
 
+    /**
+     * Every folder that directly contains files with [exts], mapped to how many such files it
+     * contains. Used by the category folders screen to list the folders of one category.
+     */
+    fun findMatchingFolderCounts(context: Context, exts: Set<String>): Map<String, Int> =
+        scanFolderCounts(context, exts)
+
     /** Internal storage plus every removable (SD card) volume the system exposes. */
     private fun storageRoots(context: Context): List<File> {
         val roots = linkedSetOf<File>()

@@ -79,16 +79,11 @@ class FileIconShapeView : DisabledAlphaImageView {
         visualStyle = VisualStyle.BUILT_IN_ICON
     }
 
-    /** Fill color of the selected shape when this view shows a folder; the tint is the glyph color. */
-    var shapeFillColor: Int? = null
-        set(value) {
-            if (field != value) {
-                field = value
-                invalidate()
-            }
-        }
-
-    /** When true, the icon is drawn as the selected shape filled with [shapeFillColor] (folders). */
+    /**
+     * When true (folders), the icon is drawn plain: no mask and no shape background at all.
+     * The folder icon is drawn exactly as itself; if the caller sets an image tint, that tint
+     * is the folder color applied to the icon itself.
+     */
     var suppressBackgroundFill: Boolean = false
         set(value) {
             if (field != value) {
@@ -135,24 +130,9 @@ class FileIconShapeView : DisabledAlphaImageView {
             VisualStyle.PLAIN -> super.onDraw(canvas)
             VisualStyle.BUILT_IN_ICON -> {
                 if (suppressBackgroundFill) {
-                    // Folders: the selected shape is filled with the folder color, and the folder
-                    // glyph is drawn inside it in a contrasting color. No frame or tile.
-                    shapePaint.color = shapeFillColor
-                        ?: imageTintList?.defaultColor
-                        ?: context.getColorByAttr(com.google.android.material.R.attr.colorPrimary)
-                    val shapeSave = canvas.save()
-                    canvas.scale(FOLDER_SHAPE_SCALE, FOLDER_SHAPE_SCALE, width / 2f, height / 2f)
-                    canvas.drawPath(maskPath, shapePaint)
-                    canvas.restoreToCount(shapeSave)
-                    val glyphSave = canvas.save()
-                    canvas.scale(
-                        BUILT_IN_ICON_CONTENT_SCALE,
-                        BUILT_IN_ICON_CONTENT_SCALE,
-                        width / 2f,
-                        height / 2f
-                    )
+                    // Folders: no mask/shape is drawn at all. The folder icon itself is drawn
+                    // plain, so changing a folder's icon or color changes the icon itself.
                     super.onDraw(canvas)
-                    canvas.restoreToCount(glyphSave)
                 } else {
                     shapePaint.color = context.getColorByAttr(
                         com.google.android.material.R.attr.colorPrimaryContainer
@@ -235,16 +215,6 @@ class FileIconShapeView : DisabledAlphaImageView {
 
     companion object {
         private const val BUILT_IN_ICON_CONTENT_SCALE = 0.6f
-        private const val FOLDER_SHAPE_SCALE = 0.9f
-
-        /** Black or white, whichever reads better on the given fill color. */
-        fun contrastingGlyphColor(fillColor: Int): Int {
-            val r = android.graphics.Color.red(fillColor)
-            val g = android.graphics.Color.green(fillColor)
-            val b = android.graphics.Color.blue(fillColor)
-            val luminance = 0.299 * r + 0.587 * g + 0.114 * b
-            return if (luminance > 150) android.graphics.Color.BLACK else android.graphics.Color.WHITE
-        }
         private const val OUTLINE_ALPHA = 41
         private const val PRIMARY_OUTLINE_STROKE_WIDTH_DP = 2f
     }

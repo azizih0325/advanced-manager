@@ -428,13 +428,10 @@ class FileListAdapter(
             isVisible = true
             setImageResource(iconRes)
             if (isDirectory) {
+                // No mask behind a folder: the folder color tints the folder icon itself.
                 val colorInt = FolderColorManager.getFolderColorInt(context, file.path.toString())
-                shapeFillColor = colorInt
-                imageTintList = android.content.res.ColorStateList.valueOf(
-                    FileIconShapeView.contrastingGlyphColor(colorInt)
-                )
+                imageTintList = android.content.res.ColorStateList.valueOf(colorInt)
             } else {
-                shapeFillColor = null
                 imageTintList = null
             }
         }
@@ -444,13 +441,10 @@ class FileListAdapter(
             setImageResource(R.drawable.ic_file_type_directory_thumbnail)
             isVisible = isDirectory
             if (isDirectory) {
+                // No mask behind a folder: the folder color tints the folder icon itself.
                 val colorInt = FolderColorManager.getFolderColorInt(context, file.path.toString())
-                shapeFillColor = colorInt
-                imageTintList = android.content.res.ColorStateList.valueOf(
-                    FileIconShapeView.contrastingGlyphColor(colorInt)
-                )
+                imageTintList = android.content.res.ColorStateList.valueOf(colorInt)
             } else {
-                shapeFillColor = null
                 imageTintList = null
             }
         }

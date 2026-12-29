@@ -1433,6 +1433,9 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="home_recycle_bin">Recycle Bin</string>
     <string name="home_downloader">Downloader</string>
     <string name="home_view_on_pc">View on PC</string>
+    <string name="media_folders_searching">Searching for folders…</string>
+    <string name="media_folders_empty">No folders found</string>
+    <string name="media_folders_count">%1$d files</string>
     <string name="home_all_tools">All Tools</string>
     <string name="folder_color_yellow">Yellow</string>
     <string name="folder_color_emerald">Emerald</string>
