@@ -11,7 +11,9 @@ import java.io.File
 class MediaMatch(
     val extensions: Set<String>,
     /** Folders that contain matching files, plus every parent up to the storage root. */
-    val visibleDirectories: Set<String>
+    val visibleDirectories: Set<String>,
+    /** Folders that directly contain matching files, mapped to their matching-file counts. */
+    val folderCounts: Map<String, Int> = emptyMap()
 )
 
 object MediaFolderHelper {
@@ -34,10 +36,20 @@ object MediaFolderHelper {
 
     /**
      * Every folder that directly contains files with [exts], mapped to how many such files it
-     * contains. Used by the category folders screen to list the folders of one category.
+     * contains. Used by the file browser's category mode to show the matching folders
+     * directly in the storage view.
      */
     fun findMatchingFolderCounts(context: Context, exts: Set<String>): Map<String, Int> =
         scanFolderCounts(context, exts)
+
+    /** [folders] plus every parent of each folder, up to the storage root. */
+    fun visibleDirectoriesFor(folders: Collection<String>): Set<String> {
+        val visible = HashSet<String>()
+        for (folder in folders) {
+            addWithAncestors(folder, visible)
+        }
+        return visible
+    }
 
     /** Internal storage plus every removable (SD card) volume the system exposes. */
     private fun storageRoots(context: Context): List<File> {

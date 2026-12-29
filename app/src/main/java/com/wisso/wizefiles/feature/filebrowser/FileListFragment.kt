@@ -8,6 +8,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.graphics.Rect
 import android.text.TextUtils
 import android.view.KeyCharacterMap
@@ -59,6 +60,7 @@ import com.wisso.wizefiles.databinding.IncludeFileListContentBinding
 import com.wisso.wizefiles.databinding.IncludeFileListBinding
 import com.wisso.wizefiles.databinding.IncludeFileListSpeedDialBinding
 import com.wisso.wizefiles.core.files.model.FileItem
+import com.wisso.wizefiles.core.files.model.loadFileItem
 import com.wisso.wizefiles.core.files.mime.MimeType
 import com.wisso.wizefiles.feature.filejobs.FileOperationService
 import com.wisso.wizefiles.feature.filejobs.DeleteOptions
@@ -82,6 +84,7 @@ import com.wisso.wizefiles.storage.EditRcloneStorageActivity
 import com.wisso.wizefiles.storage.EditRcloneStorageFragment
 import com.wisso.wizefiles.storage.path.AppPath
 import com.wisso.wizefiles.storage.path.toAppPath
+import com.wisso.wizefiles.storage.path.toAppPathOrNull
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import com.wisso.wizefiles.storagecleaner.StorageCleanerActivity
 import com.wisso.wizefiles.feature.transfer.TransferCenterActivity
@@ -1177,21 +1180,44 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
     private var mediaMatch: MediaMatch? = null
     private var mediaScanStarted = false
 
+    /** Folders containing files of the current category, shown directly at the storage root. */
+    private var mediaCategoryFolders: List<FileItem> = emptyList()
+
     private fun startMediaCategoryScan(kind: String) {
         if (mediaScanStarted) return
         mediaScanStarted = true
         val exts = MediaKinds.extensionsFor(kind) ?: return
         val appContext = requireContext().applicationContext
         Thread {
-            val dirs = runCatching {
-                MediaFolderHelper.findMatchingDirectories(appContext, exts)
-            }.getOrDefault(emptySet())
+            val counts = runCatching {
+                MediaFolderHelper.findMatchingFolderCounts(appContext, exts)
+            }.getOrDefault(emptyMap())
+            val dirs = MediaFolderHelper.visibleDirectoriesFor(counts.keys)
+            // Load the matching folders as real file items (off the UI thread) so the storage
+            // view can show them directly, with their normal folder icons and navigation.
+            val folderItems = counts.entries
+                .sortedWith(
+                    compareByDescending<Map.Entry<String, Int>> { it.value }
+                        .thenBy { it.key.lowercase() }
+                )
+                .mapNotNull { (path, _) ->
+                    runCatching { path.toAppPathOrNull()?.loadFileItem() }.getOrNull()
+                }
             requireActivity().runOnUiThread {
                 if (!isAdded) return@runOnUiThread
-                mediaMatch = MediaMatch(exts, dirs)
+                mediaMatch = MediaMatch(exts, dirs, counts)
+                mediaCategoryFolders = folderItems
                 updateAdapterFileList()
             }
         }.start()
+    }
+
+    /** True at the storage volumes root or at the internal storage root (category entry points). */
+    private fun isStorageRootPath(path: String): Boolean {
+        val normalized = path.trimEnd('/')
+        return normalized.isEmpty() ||
+            normalized == "/storage" ||
+            normalized == Environment.getExternalStorageDirectory().path.trimEnd('/')
     }
 
     private fun updateAdapterFileList() {
@@ -1203,6 +1229,13 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
             val match = mediaMatch
             files = if (match == null) {
                 emptyList()
+            } else if (isStorageRootPath(currentPath.toString())) {
+                // Category entry point: show the folders containing this category's files
+                // directly here in the storage view — no separate list screen, and no
+                // drilling down from the volumes root through emulated/self first.
+                // Opening one of them keeps browsing filtered to this category (below).
+                val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
+                mediaCategoryFolders.filter { showHidden || !it.isHidden }
             } else {
                 files.filter { item ->
                     if (item.attributes.isDirectory) {
