@@ -13,7 +13,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.wisso.wizefiles.data.recyclebin.RecycleBinManager
+import com.wisso.wizefiles.recyclebin.RecycleBinManager
 import com.wisso.wizefiles.feature.filebrowser.FileListActivity
 import com.wisso.wizefiles.storage.path.LocalAppPath
 import com.wisso.wizefiles.util.extraPath
