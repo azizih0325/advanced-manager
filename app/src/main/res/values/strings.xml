@@ -1680,5 +1680,27 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="music_settings_night_on">On</string>
     <string name="music_settings_night_auto_time">Auto by time</string>
     <string name="music_settings_night_auto_battery">Auto by battery saver</string>
+    <string name="audio_player_back">Back</string>
+    <string name="audio_player_more_options">More options</string>
+    <string name="audio_fx2_tab_vol">VOL</string>
+    <string name="audio_fx2_tab_eq">EQ</string>
+    <string name="audio_fx2_volume">VOLUME</string>
+    <string name="audio_fx2_booster">Booster</string>
+    <string name="audio_fx2_reverb">Reverb</string>
+    <string name="audio_fx2_balance">Balance</string>
+    <string name="audio_fx2_left">Left</string>
+    <string name="audio_fx2_right">Right</string>
+    <string name="audio_fx2_bass_boost">Bass Boost</string>
+    <string name="audio_fx2_virtualizer">Virtualizer</string>
+    <string name="audio_fx2_reverb_small_room">Small Room</string>
+    <string name="audio_fx2_reverb_middle_room">Middle Room</string>
+    <string name="audio_fx2_reverb_large_room">Large Room</string>
+    <string name="audio_fx2_reverb_medium_hall">Medium Hall</string>
+    <string name="audio_fx2_reverb_large_hall">Large Hall</string>
+    <string name="audio_fx2_reverb_plate">Plate</string>
+    <string name="audio_fx2_save_preset_title">Save preset</string>
+    <string name="audio_fx2_preset_name">Preset name</string>
+    <string name="audio_fx2_rename_preset_title">Rename preset</string>
+    <string name="audio_fx2_preset_saved">Preset saved</string>
 </resources>
 

@@ -1623,4 +1623,26 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="music_settings_night_on">روشن</string>
     <string name="music_settings_night_auto_time">خودکار بر اساس ساعت</string>
     <string name="music_settings_night_auto_battery">خودکار بر اساس صرفه‌جویی باتری</string>
+    <string name="audio_player_back">بازگشت</string>
+    <string name="audio_player_more_options">گزینه‌های بیشتر</string>
+    <string name="audio_fx2_tab_vol">VOL</string>
+    <string name="audio_fx2_tab_eq">EQ</string>
+    <string name="audio_fx2_volume">VOLUME</string>
+    <string name="audio_fx2_booster">تقویت کننده</string>
+    <string name="audio_fx2_reverb">ریبِرب</string>
+    <string name="audio_fx2_balance">تعادل صدا</string>
+    <string name="audio_fx2_left">چپ</string>
+    <string name="audio_fx2_right">راست</string>
+    <string name="audio_fx2_bass_boost">Bass Boost</string>
+    <string name="audio_fx2_virtualizer">مجازی‌ساز</string>
+    <string name="audio_fx2_reverb_small_room">Small Room</string>
+    <string name="audio_fx2_reverb_middle_room">Middle Room</string>
+    <string name="audio_fx2_reverb_large_room">Large Room</string>
+    <string name="audio_fx2_reverb_medium_hall">Medium Hall</string>
+    <string name="audio_fx2_reverb_large_hall">Large Hall</string>
+    <string name="audio_fx2_reverb_plate">Plate</string>
+    <string name="audio_fx2_save_preset_title">ذخیرهٔ پریست</string>
+    <string name="audio_fx2_preset_name">نام پریست</string>
+    <string name="audio_fx2_rename_preset_title">تغییر نام پریست</string>
+    <string name="audio_fx2_preset_saved">پریست ذخیره شد</string>
 </resources>

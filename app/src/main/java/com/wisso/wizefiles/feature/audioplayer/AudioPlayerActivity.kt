@@ -75,6 +75,8 @@ class AudioPlayerActivity : BaseThemedActivity() {
     }
     private var lastShakeAtMillis = 0L
     private var currentVolumeRatio = 1f
+    private val pageDots = mutableListOf<android.widget.ImageView>()
+    private var dotsInitialized = false
     private var fadeRunnable: Runnable? = null
 
     private val shakeListener = object : SensorEventListener {
@@ -184,9 +186,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
         binding = ActivityAudioPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         applySystemBarInsets()
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.setTitle(R.string.audio_player_title)
 
         artworkAdapter = AudioArtworkPagerAdapter(items)
         binding.artworkPager.adapter = artworkAdapter
@@ -206,6 +205,13 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 }
             }
         )
+
+        binding.backButton.setOnClickListener { finish() }
+        binding.moreButton.setOnClickListener { showMoreDialog() }
+        binding.headphonesButton.setOnClickListener { showAudioFx() }
+        binding.speedButton.setOnClickListener { showPlaybackSpeedDialog() }
+        setupPageDots()
+        sizeArtworkContainer()
 
         binding.previousButton.setOnClickListener { playbackController.previous() }
         binding.playPauseButton.setOnClickListener {
@@ -235,10 +241,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
             val stepMs = MusicPlayerSettingsStore.seekStepSeconds(this) * 1000L
             playbackController.seekBy(stepMs)
         }
-        binding.shuffleButton.setOnClickListener {
-            playbackController.setShuffleEnabled(!playbackController.isShuffleEnabled())
-            updateTransportModesUi()
-        }
         binding.repeatButton.setOnClickListener {
             val nextMode = when (playbackController.repeatMode()) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -257,9 +259,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 )
             )
         }
-        binding.effectsButton.setOnClickListener {
-            AudioFxDialog.show(this) { playbackController.applyAudioFx() }
-        }
+        binding.effectsButton.setOnClickListener { showAudioFx() }
         binding.queueButton.setOnClickListener { showQueueDialog() }
         binding.favoriteButton.setOnClickListener { toggleFavorite() }
         binding.seekBar.setOnSeekBarChangeListener(
@@ -410,6 +410,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
     private fun selectSource(sourceIndex: Int) {
         if (sourceIndex !in items.indices) return
         currentIndex = sourceIndex
+        updateDots()
         currentPathString()?.let { RecentTracksStore.record(this, it) }
         if (binding.artworkPager.currentItem != sourceIndex) {
             binding.artworkPager.setCurrentItem(sourceIndex, true)
@@ -451,14 +452,21 @@ class AudioPlayerActivity : BaseThemedActivity() {
             ?: currentItem.userFacingName
         val artist = metadata?.artist?.toString()?.takeIf(String::isNotBlank)
         val album = metadata?.albumTitle?.toString()?.takeIf(String::isNotBlank)
-        binding.titleText.text = title
-        binding.artistText.text = artist ?: getString(R.string.audio_player_unknown_artist)
-        binding.albumText.text = album
-        binding.albumText.isVisible = album != null
+        binding.titleText.text = listOfNotNull(
+            artist,
+            title.takeIf { it.isNotBlank() }
+        ).joinToString(" - ").ifBlank { currentItem.userFacingName }
+        binding.artistText.text = listOfNotNull(
+            artist,
+            album?.takeIf { it.isNotBlank() }
+        ).joinToString(" - ")
+            .ifBlank { getString(R.string.audio_player_unknown_artist) }
+        binding.albumText.isVisible = false
         artworkAdapter.setArtwork(currentIndex, metadata?.artworkData)
     }
 
     private fun updateItemFallbackUi() {
+        updateDots()
         binding.titleText.text = currentItem.userFacingName
         binding.artistText.setText(R.string.audio_player_unknown_artist)
         binding.albumText.isVisible = false
@@ -495,40 +503,147 @@ class AudioPlayerActivity : BaseThemedActivity() {
         MaterialColors.getColor(binding.root, attrRes)
     }.getOrDefault(fallback)
 
+    private fun showAudioFx() {
+        AudioFxDialog.show(
+            activity = this,
+            getVolume = { playbackController.volumeRatio() },
+            setVolume = { volume -> playbackController.setVolumeRatio(volume) },
+            onSettingsChanged = { playbackController.applyAudioFx() }
+        )
+    }
+
+    private fun showMoreDialog() {
+        val shuffleState = if (playbackController.isShuffleEnabled()) {
+            getString(R.string.music_settings_on)
+        } else {
+            getString(R.string.music_settings_off)
+        }
+        val items = arrayOf(
+            getString(R.string.audio_player_shuffle) + ": " + shuffleState,
+            getString(R.string.audio_player_share),
+            getString(R.string.audio_player_speed),
+            getString(R.string.audio_player_set_ringtone),
+            getString(R.string.audio_player_properties),
+            getString(R.string.audio_player_open_with),
+            getString(R.string.audio_player_stop),
+            getString(R.string.music_library_title),
+            getString(R.string.audio_player_sleep_timer),
+            getString(R.string.audio_player_ab_loop)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> {
+                        playbackController.setShuffleEnabled(
+                            !playbackController.isShuffleEnabled()
+                        )
+                        updateTransportModesUi()
+                    }
+
+                    1 -> shareCurrent()
+                    2 -> showPlaybackSpeedDialog()
+                    3 -> startActivity(
+                        SetRingtoneActivity.createIntent(
+                            this,
+                            currentItem.path,
+                            currentItem.mimeType,
+                            currentItem.userFacingName
+                        )
+                    )
+
+                    4 -> showProperties()
+                    5 -> openExternally()
+                    6 -> {
+                        playbackController.stopPlayback(::handleControllerError)
+                        finish()
+                    }
+
+                    7 -> startActivity(Intent(this, MusicLibraryActivity::class.java))
+                    8 -> showSleepTimerDialog()
+                    else -> showAbLoopDialog()
+                }
+            }
+            .show()
+    }
+
+    private fun setupPageDots() {
+        if (dotsInitialized) return
+        dotsInitialized = true
+        val density = resources.displayMetrics.density
+        repeat(3) {
+            val dot = android.widget.ImageView(this).apply {
+                setImageResource(R.drawable.ic_player_dot_24dp)
+                scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+            }
+            binding.dotsContainer.addView(
+                dot,
+                android.widget.LinearLayout.LayoutParams(
+                    (10 * density).toInt(),
+                    (10 * density).toInt()
+                ).apply {
+                    marginStart = (4 * density).toInt()
+                    marginEnd = (4 * density).toInt()
+                }
+            )
+            pageDots += dot
+        }
+        updateDots()
+    }
+
+    private fun updateDots() {
+        if (!dotsInitialized || pageDots.isEmpty()) return
+        val total = items.size
+        pageDots.forEachIndexed { index, dot ->
+            val visible = when {
+                total <= 1 -> index == 0
+                total == 2 -> index < 2
+                else -> true
+            }
+            dot.isVisible = visible
+            val highlighted = when {
+                total <= 1 -> index == 0
+                total == 2 -> index == currentIndex.coerceIn(0, 1)
+                else -> index == 1
+            }
+            dot.alpha = if (highlighted) 1f else 0.35f
+        }
+    }
+
+    private fun sizeArtworkContainer() {
+        val metrics = resources.displayMetrics
+        val horizontalMarginsPx = (56 * metrics.density).toInt()
+        val widthSize = metrics.widthPixels - horizontalMarginsPx
+        val maxHeight = (metrics.heightPixels * 0.42f).toInt()
+        val size = minOf(widthSize, maxHeight)
+            .coerceAtLeast((160 * metrics.density).toInt())
+        binding.artworkContainer.layoutParams =
+            binding.artworkContainer.layoutParams.apply { height = size }
+    }
+
     private fun updateTransportModesUi() {
         if (!::binding.isInitialized) return
-        val activeColor = themeColor(
-            com.google.android.material.R.attr.colorPrimary,
-            android.graphics.Color.parseColor("#6750A4")
-        )
-        val inactiveColor = themeColor(
-            com.google.android.material.R.attr.colorOnSurfaceVariant,
-            android.graphics.Color.parseColor("#49454F")
-        )
-        val onSurfaceColor = themeColor(
-            com.google.android.material.R.attr.colorOnSurface,
-            android.graphics.Color.parseColor("#1D1B20")
-        )
-        val shuffleActive = controllerReady && playbackController.isShuffleEnabled()
-        binding.shuffleButton.setColorFilter(if (shuffleActive) activeColor else inactiveColor)
+        val white = android.graphics.Color.WHITE
+        val dimWhite = 0x61FFFFFF.toInt()
         val repeatMode = if (controllerReady) {
             playbackController.repeatMode()
         } else {
             Player.REPEAT_MODE_OFF
         }
         binding.repeatButton.setColorFilter(
-            if (repeatMode == Player.REPEAT_MODE_OFF) inactiveColor else activeColor
+            if (repeatMode == Player.REPEAT_MODE_OFF) dimWhite else white
         )
-        binding.effectsButton.setColorFilter(onSurfaceColor)
-        binding.queueButton.setColorFilter(onSurfaceColor)
+        binding.effectsButton.setColorFilter(white)
+        binding.queueButton.setColorFilter(white)
+        binding.headphonesButton.setColorFilter(white)
         val isFavorite = currentPathString()?.let { FavoritesStore.contains(this, it) } == true
         binding.favoriteButton.setImageResource(
             if (isFavorite) R.drawable.ic_audio_favorite_24dp
             else R.drawable.ic_audio_favorite_border_24dp
         )
-        binding.favoriteButton.setColorFilter(if (isFavorite) activeColor else inactiveColor)
+        binding.favoriteButton.setColorFilter(
+            if (isFavorite) android.graphics.Color.parseColor("#FF4081") else white
+        )
     }
-
     private fun toggleFavorite() {
         val path = currentPathString() ?: run {
             showToast(R.string.audio_player_unavailable)

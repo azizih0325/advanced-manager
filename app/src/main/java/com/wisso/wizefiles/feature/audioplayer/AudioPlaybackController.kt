@@ -93,6 +93,8 @@ class AudioPlaybackController(context: Context) {
         controller?.volume = volume.coerceIn(0f, 1f)
     }
 
+    fun volumeRatio(): Float = controller?.volume ?: 1f
+
     fun mediaItemCount(): Int = controller?.mediaItemCount ?: 0
 
     /** Inserts a media item into the playing queue (settings: add to playlist). */
