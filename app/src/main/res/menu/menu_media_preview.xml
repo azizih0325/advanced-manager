@@ -43,4 +43,13 @@
         android:checked="true"
         android:title="@string/media_preview_auto_next"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_media_audio_fx"
+        android:title="@string/media_preview_audio_fx"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_media_pip"
+        android:title="@string/media_preview_pip"
+        app:showAsAction="never" />
 </menu>

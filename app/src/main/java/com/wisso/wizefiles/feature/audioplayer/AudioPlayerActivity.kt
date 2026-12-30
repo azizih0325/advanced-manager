@@ -3,6 +3,7 @@
 
 package com.wisso.wizefiles.feature.audioplayer
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,6 +23,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.app.BaseThemedActivity
@@ -30,6 +32,7 @@ import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
 import com.wisso.wizefiles.databinding.ActivityAudioPlayerBinding
 import com.wisso.wizefiles.feature.details.FilePropertiesDialogFragment
 import com.wisso.wizefiles.feature.filebrowser.EXTRA_EXTERNAL_DISPLAY_NAME
+import com.wisso.wizefiles.feature.playback.AudioFxDialog
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import com.wisso.wizefiles.util.createSendStreamIntent
 import com.wisso.wizefiles.util.createViewIntent
@@ -55,6 +58,11 @@ class AudioPlayerActivity : BaseThemedActivity() {
     private var controllerReady = false
     private var userSeeking = false
     private val progressHandler = Handler(Looper.getMainLooper())
+    private val sleepTimerRunnable = Runnable {
+        playbackController.pause()
+        if (!isFinishing) showToast(R.string.audio_player_sleep_done)
+    }
+    private var sleepTimerEndAtMillis = 0L
 
     private val progressTicker = object : Runnable {
         override fun run() {
@@ -129,6 +137,33 @@ class AudioPlayerActivity : BaseThemedActivity() {
         binding.previousButton.setOnClickListener { playbackController.previous() }
         binding.playPauseButton.setOnClickListener { playbackController.togglePlayPause() }
         binding.nextButton.setOnClickListener { playbackController.next() }
+        binding.shuffleButton.setOnClickListener {
+            playbackController.setShuffleEnabled(!playbackController.isShuffleEnabled())
+            updateTransportModesUi()
+        }
+        binding.repeatButton.setOnClickListener {
+            val nextMode = when (playbackController.repeatMode()) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+            playbackController.setRepeatMode(nextMode)
+            updateTransportModesUi()
+            showToast(
+                getString(
+                    when (nextMode) {
+                        Player.REPEAT_MODE_ALL -> R.string.audio_player_repeat_all
+                        Player.REPEAT_MODE_ONE -> R.string.audio_player_repeat_one
+                        else -> R.string.audio_player_repeat_off
+                    }
+                )
+            )
+        }
+        binding.effectsButton.setOnClickListener {
+            AudioFxDialog.show(this) { playbackController.applyAudioFx() }
+        }
+        binding.queueButton.setOnClickListener { showQueueDialog() }
+        binding.favoriteButton.setOnClickListener { toggleFavorite() }
         binding.seekBar.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -173,6 +208,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
 
     override fun onDestroy() {
         progressHandler.removeCallbacks(progressTicker)
+        progressHandler.removeCallbacks(sleepTimerRunnable)
         if (::playbackController.isInitialized) {
             playbackController.removeListener(playerListener)
             playbackController.release()
@@ -224,6 +260,14 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 openExternally()
                 true
             }
+            R.id.action_audio_library -> {
+                startActivity(Intent(this, MusicLibraryActivity::class.java))
+                true
+            }
+            R.id.action_audio_sleep_timer -> {
+                showSleepTimerDialog()
+                true
+            }
             R.id.action_audio_stop -> {
                 playbackController.stopPlayback(::handleControllerError)
                 finish()
@@ -252,6 +296,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
     private fun selectSource(sourceIndex: Int) {
         if (sourceIndex !in items.indices) return
         currentIndex = sourceIndex
+        currentPathString()?.let { RecentTracksStore.record(this, it) }
         if (binding.artworkPager.currentItem != sourceIndex) {
             binding.artworkPager.setCurrentItem(sourceIndex, true)
         }
@@ -278,6 +323,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         }
         updateMetadata(playbackController.currentMediaMetadata())
         updateProgress()
+        updateTransportModesUi()
     }
 
     private fun updateMetadata(metadata: MediaMetadata?) {
@@ -319,6 +365,109 @@ class AudioPlayerActivity : BaseThemedActivity() {
             binding.elapsedText.text = formatDuration(position)
         }
         binding.durationText.text = formatDuration(duration)
+    }
+
+    private fun currentPathString(): String? =
+        try {
+            currentItem.path.toLegacyPathOrNull()?.toString()
+        } catch (_: RuntimeException) {
+            null
+        }
+
+    private fun themeColor(attrRes: Int, fallback: Int): Int = runCatching {
+        MaterialColors.getColor(binding.root, attrRes)
+    }.getOrDefault(fallback)
+
+    private fun updateTransportModesUi() {
+        if (!::binding.isInitialized) return
+        val activeColor = themeColor(
+            com.google.android.material.R.attr.colorPrimary,
+            android.graphics.Color.parseColor("#6750A4")
+        )
+        val inactiveColor = themeColor(
+            com.google.android.material.R.attr.colorOnSurfaceVariant,
+            android.graphics.Color.parseColor("#49454F")
+        )
+        val onSurfaceColor = themeColor(
+            com.google.android.material.R.attr.colorOnSurface,
+            android.graphics.Color.parseColor("#1D1B20")
+        )
+        val shuffleActive = controllerReady && playbackController.isShuffleEnabled()
+        binding.shuffleButton.setColorFilter(if (shuffleActive) activeColor else inactiveColor)
+        val repeatMode = if (controllerReady) {
+            playbackController.repeatMode()
+        } else {
+            Player.REPEAT_MODE_OFF
+        }
+        binding.repeatButton.setColorFilter(
+            if (repeatMode == Player.REPEAT_MODE_OFF) inactiveColor else activeColor
+        )
+        binding.effectsButton.setColorFilter(onSurfaceColor)
+        binding.queueButton.setColorFilter(onSurfaceColor)
+        val isFavorite = currentPathString()?.let { FavoritesStore.contains(this, it) } == true
+        binding.favoriteButton.setImageResource(
+            if (isFavorite) R.drawable.ic_audio_favorite_24dp
+            else R.drawable.ic_audio_favorite_border_24dp
+        )
+        binding.favoriteButton.setColorFilter(if (isFavorite) activeColor else inactiveColor)
+    }
+
+    private fun toggleFavorite() {
+        val path = currentPathString() ?: run {
+            showToast(R.string.audio_player_unavailable)
+            return
+        }
+        val added = FavoritesStore.toggle(this, path)
+        showToast(
+            getString(
+                if (added) R.string.audio_player_favorite_add
+                else R.string.audio_player_favorite_remove
+            )
+        )
+        updateTransportModesUi()
+    }
+
+    private fun showQueueDialog() {
+        val labels = items.mapIndexed { index, item ->
+            val marker = if (index == currentIndex) "▶ " else ""
+            marker + item.userFacingName
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.audio_player_queue)
+            .setItems(labels) { dialog, which ->
+                if (which in items.indices) playbackController.playSourceIndex(which)
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun showSleepTimerDialog() {
+        val options = intArrayOf(0, 5, 10, 15, 30, 45, 60)
+        val labels = options.map { minutes ->
+            if (minutes == 0) getString(R.string.audio_player_sleep_off) else "$minutes min"
+        }.toTypedArray()
+        val remainingMinutes = if (sleepTimerEndAtMillis > System.currentTimeMillis()) {
+            ((sleepTimerEndAtMillis - System.currentTimeMillis()) / 60_000L).toInt()
+        } else {
+            0
+        }
+        val checked = options.indices.minByOrNull { abs(options[it] - remainingMinutes) } ?: 0
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.audio_player_sleep_timer)
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                val minutes = options[which]
+                progressHandler.removeCallbacks(sleepTimerRunnable)
+                if (minutes > 0) {
+                    sleepTimerEndAtMillis = System.currentTimeMillis() + minutes * 60_000L
+                    progressHandler.postDelayed(sleepTimerRunnable, minutes * 60_000L)
+                    showToast(getString(R.string.audio_player_sleep_set, minutes))
+                } else {
+                    sleepTimerEndAtMillis = 0L
+                    showToast(R.string.audio_player_sleep_off)
+                }
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun showPlaybackSpeedDialog() {

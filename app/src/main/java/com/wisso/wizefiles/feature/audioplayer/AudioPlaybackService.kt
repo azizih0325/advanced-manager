@@ -6,6 +6,7 @@ package com.wisso.wizefiles.feature.audioplayer
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
+import android.media.MediaMetadataRetriever
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -19,6 +20,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
+import com.wisso.wizefiles.feature.playback.AudioFxEngine
 import com.wisso.wizefiles.feature.playback.FallbackMediaPlayer
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 
@@ -27,6 +29,7 @@ class AudioPlaybackService : MediaSessionService() {
     private lateinit var player: FallbackMediaPlayer
     private var mediaSession: MediaSession? = null
     private var activeSessionId: String? = null
+    private val audioFxEngine by lazy { AudioFxEngine(applicationContext) }
 
     private val sessionCallback = object : MediaSession.Callback {
         override fun onConnect(
@@ -46,6 +49,7 @@ class AudioPlaybackService : MediaSessionService() {
                 commandsBuilder
                     .add(SessionCommand(COMMAND_LOAD_SESSION, Bundle.EMPTY))
                     .add(SessionCommand(COMMAND_STOP_PLAYBACK, Bundle.EMPTY))
+                    .add(SessionCommand(COMMAND_APPLY_AUDIO_FX, Bundle.EMPTY))
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commandsBuilder.build())
@@ -74,6 +78,10 @@ class AudioPlaybackService : MediaSessionService() {
                     stopPlaybackAndService()
                     SessionResult.RESULT_SUCCESS
                 }
+                COMMAND_APPLY_AUDIO_FX -> {
+                    audioFxEngine.applyFromPrefs(player)
+                    SessionResult.RESULT_SUCCESS
+                }
                 else -> SessionResult.RESULT_ERROR_NOT_SUPPORTED
             }
             return Futures.immediateFuture(SessionResult(result))
@@ -83,6 +91,7 @@ class AudioPlaybackService : MediaSessionService() {
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) player.pause()
+            if (playbackState == Player.STATE_READY) audioFxEngine.applyFromPrefs(player)
         }
     }
 
@@ -132,6 +141,7 @@ class AudioPlaybackService : MediaSessionService() {
         AudioPlaybackSessionStore.remove(sessionId)
         mediaSession?.release()
         mediaSession = null
+        audioFxEngine.release()
         player.release()
         super.onDestroy()
     }
@@ -153,10 +163,46 @@ class AudioPlaybackService : MediaSessionService() {
         if (previousSessionId != null && previousSessionId != sessionId) {
             AudioPlaybackSessionStore.remove(previousSessionId)
         }
-        player.setMediaItems(mediaItems, playerIndex, 0L)
+        player.setMediaItems(enrichInitialItem(mediaItems, playerIndex, playbackSession), playerIndex, 0L)
         player.prepare()
         player.play()
         return true
+    }
+
+    private fun enrichInitialItem(
+        mediaItems: List<MediaItem>,
+        playerIndex: Int,
+        playbackSession: AudioPlaybackSession
+    ): List<MediaItem> {
+        val target = mediaItems.getOrNull(playerIndex) ?: return mediaItems
+        val sourceIndex = target.mediaId.toIntOrNull() ?: return mediaItems
+        val sourceItem = playbackSession.items.getOrNull(sourceIndex) ?: return mediaItems
+        val legacyPath = try {
+            sourceItem.path.toLegacyPathOrNull()
+        } catch (_: RuntimeException) {
+            null
+        } ?: return mediaItems
+        val enriched = runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(this, legacyPath.fileProviderUri)
+                val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                val album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                val artwork = runCatching { retriever.embeddedPicture }.getOrNull()
+                val metadataBuilder = MediaMetadata.Builder()
+                if (!title.isNullOrBlank()) metadataBuilder.setTitle(title)
+                if (!artist.isNullOrBlank()) metadataBuilder.setArtist(artist)
+                if (!album.isNullOrBlank()) metadataBuilder.setAlbumTitle(album)
+                if (artwork != null && artwork.isNotEmpty()) {
+                    metadataBuilder.setArtworkData(artwork)
+                }
+                target.buildUpon().setMediaMetadata(metadataBuilder.build()).build()
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }.getOrNull() ?: return mediaItems
+        return mediaItems.toMutableList().apply { set(playerIndex, enriched) }
     }
 
     private fun AudioPlaybackItem.toMediaItem(sourceIndex: Int): MediaItem? {
@@ -198,6 +244,8 @@ class AudioPlaybackService : MediaSessionService() {
             "com.wisso.wizefiles.command.LOAD_AUDIO_PLAYBACK_SESSION"
         internal const val COMMAND_STOP_PLAYBACK =
             "com.wisso.wizefiles.command.STOP_AUDIO_PLAYBACK"
+        internal const val COMMAND_APPLY_AUDIO_FX =
+            "com.wisso.wizefiles.command.APPLY_AUDIO_FX"
         internal const val ARG_SESSION_ID =
             "com.wisso.wizefiles.argument.AUDIO_PLAYBACK_SESSION_ID"
     }

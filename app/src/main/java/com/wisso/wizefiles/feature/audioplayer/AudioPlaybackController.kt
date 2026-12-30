@@ -85,6 +85,22 @@ class AudioPlaybackController(context: Context) {
         controller?.setPlaybackSpeed(speed.coerceIn(MIN_SPEED, MAX_SPEED))
     }
 
+    fun setShuffleEnabled(enabled: Boolean) {
+        controller?.shuffleModeEnabled = enabled
+    }
+
+    fun isShuffleEnabled(): Boolean = controller?.shuffleModeEnabled == true
+
+    fun setRepeatMode(mode: Int) {
+        controller?.repeatMode = mode
+    }
+
+    fun repeatMode(): Int = controller?.repeatMode ?: Player.REPEAT_MODE_OFF
+
+    fun applyAudioFx(onError: (Throwable) -> Unit = {}) {
+        sendCommand(AudioPlaybackService.COMMAND_APPLY_AUDIO_FX, Bundle.EMPTY, onError)
+    }
+
     fun loadSession(sessionId: String, onError: (Throwable) -> Unit) {
         sendCommand(
             AudioPlaybackService.COMMAND_LOAD_SESSION,

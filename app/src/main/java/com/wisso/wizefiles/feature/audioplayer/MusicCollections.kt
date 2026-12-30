@@ -1,0 +1,122 @@
+// Copyright (C) 2026 Advanced Manager (Hamid Azizi)
+// SPDX-License-Identifier: GPL-3.0-only
+
+package com.wisso.wizefiles.feature.audioplayer
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * Persistent music collections for the music library (additive feature):
+ * favorites, recently played tracks and user playlists. Tracks are keyed by
+ * absolute file path, matching both MediaStore DATA values and legacy local
+ * paths used by the audio player.
+ */
+object MusicCollectionsPrefs {
+    const val PREFS = "music_collections"
+
+    fun preferences(context: Context): SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun readJoined(context: Context, key: String): List<String> =
+        preferences(context).getString(key, null).orEmpty()
+            .split('\n')
+            .filter { it.isNotBlank() }
+
+    fun writeJoined(context: Context, key: String, values: List<String>) {
+        preferences(context).edit().putString(key, values.joinToString("\n")).apply()
+    }
+}
+
+/** Starred tracks toggled from the player and the library. */
+object FavoritesStore {
+    private const val KEY = "favorite_paths"
+
+    fun paths(context: Context): Set<String> =
+        MusicCollectionsPrefs.readJoined(context, KEY).toSet()
+
+    fun contains(context: Context, path: String): Boolean = path in paths(context)
+
+    /** @return true when the track is a favorite after toggling. */
+    fun toggle(context: Context, path: String): Boolean {
+        val current = MusicCollectionsPrefs.readJoined(context, KEY).toMutableSet()
+        val added = if (path in current) {
+            current.remove(path)
+            false
+        } else {
+            current.add(path)
+            true
+        }
+        MusicCollectionsPrefs.writeJoined(context, KEY, current.toList())
+        return added
+    }
+}
+
+/** Most-recently-played tracks, newest first, capped at [MAX_RECENT]. */
+object RecentTracksStore {
+    private const val KEY = "recent_paths"
+    const val MAX_RECENT = 100
+
+    fun paths(context: Context): List<String> = MusicCollectionsPrefs.readJoined(context, KEY)
+
+    fun record(context: Context, path: String) {
+        if (path.isBlank()) return
+        val updated = paths(context).toMutableList()
+        updated.remove(path)
+        updated.add(0, path)
+        MusicCollectionsPrefs.writeJoined(context, KEY, updated.take(MAX_RECENT))
+    }
+}
+
+/** User-created playlists with ordered track paths. */
+object PlaylistStore {
+    private const val KEY_NAMES = "playlist_names"
+    private const val KEY_PREFIX = "playlist:"
+
+    fun names(context: Context): List<String> = MusicCollectionsPrefs.readJoined(context, KEY_NAMES)
+
+    fun create(context: Context, rawName: String): Boolean {
+        val name = rawName.trim()
+        if (name.isBlank() || name.startsWith("__")) return false
+        val names = names(context).toMutableList()
+        if (name in names) return false
+        names += name
+        MusicCollectionsPrefs.writeJoined(context, KEY_NAMES, names)
+        return true
+    }
+
+    fun delete(context: Context, name: String) {
+        MusicCollectionsPrefs.writeJoined(
+            context,
+            KEY_NAMES,
+            names(context).filterNot { it == name }
+        )
+        MusicCollectionsPrefs.preferences(context).edit()
+            .remove(KEY_PREFIX + name)
+            .apply()
+    }
+
+    fun trackPaths(context: Context, name: String): List<String> =
+        MusicCollectionsPrefs.readJoined(context, KEY_PREFIX + name)
+
+    fun contains(context: Context, name: String, path: String): Boolean =
+        path in trackPaths(context, name)
+
+    /** @return false when the playlist does not exist or already contains the track. */
+    fun addTrack(context: Context, name: String, path: String): Boolean {
+        if (name !in names(context)) return false
+        val tracks = trackPaths(context, name).toMutableList()
+        if (path in tracks) return false
+        tracks += path
+        MusicCollectionsPrefs.writeJoined(context, KEY_PREFIX + name, tracks)
+        return true
+    }
+
+    fun removeTrack(context: Context, name: String, path: String) {
+        MusicCollectionsPrefs.writeJoined(
+            context,
+            KEY_PREFIX + name,
+            trackPaths(context, name).filterNot { it == path }
+        )
+    }
+}

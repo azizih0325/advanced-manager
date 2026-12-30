@@ -36,4 +36,13 @@
         android:id="@+id/action_audio_stop"
         android:title="@string/audio_player_stop"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_audio_library"
+        android:title="@string/music_library_title"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_audio_sleep_timer"
+        android:title="@string/audio_player_sleep_timer"
+        app:showAsAction="never" />
 </menu>

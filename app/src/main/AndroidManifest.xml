@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
@@ -281,6 +283,7 @@
             android:name="com.wisso.wizefiles.feature.mediapreview.MediaPreviewActivity"
             android:exported="false"
             android:label="@string/media_preview_title"
+            android:supportsPictureInPicture="true"
             android:theme="@style/Theme.WizeFiles" />
 
         <activity
@@ -305,6 +308,12 @@
             android:name="com.wisso.wizefiles.feature.audioplayer.AudioPlayerActivity"
             android:exported="false"
             android:label="@string/audio_player_title"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
+            android:name="com.wisso.wizefiles.feature.audioplayer.MusicLibraryActivity"
+            android:exported="false"
+            android:label="@string/music_library_title"
             android:theme="@style/Theme.WizeFiles" />
 
         <activity

@@ -5,6 +5,13 @@ package com.wisso.wizefiles.feature.mediapreview
 
 import com.wisso.wizefiles.core.files.mime.isImage
 import android.content.pm.ActivityInfo
+import android.app.PictureInPictureParams
+import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.os.Build
+import android.os.SystemClock
+import android.util.Rational
+import android.view.MotionEvent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -42,6 +49,8 @@ import com.wisso.wizefiles.databinding.ActivityMediaPreviewBinding
 import com.wisso.wizefiles.feature.details.FilePropertiesDialogFragment
 import com.wisso.wizefiles.feature.filebrowser.EXTRA_EXTERNAL_DISPLAY_NAME
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
+import com.wisso.wizefiles.feature.playback.AudioFxDialog
+import com.wisso.wizefiles.feature.playback.AudioFxEngine
 import com.wisso.wizefiles.feature.playback.FallbackMediaPlayer
 import com.wisso.wizefiles.provider.archive.isArchivePath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
@@ -72,6 +81,28 @@ class MediaPreviewActivity : BaseThemedActivity() {
     private val externalSubtitles = mutableMapOf<Int, android.net.Uri>()
     private val embeddedSubtitleLanguages = mutableMapOf<Int, String>()
     private var autoPlayNextVideo = true
+    private val audioFxEngineDelegate = lazy { AudioFxEngine(applicationContext) }
+    private val audioFxEngine: AudioFxEngine
+        get() = audioFxEngineDelegate.value
+    private var gestureMode = 0
+    private var gestureDownX = 0f
+    private var gestureDownY = 0f
+    private var gestureStartVolume = 0
+    private var gestureMaxVolume = 1
+    private var gestureStartBrightness = 0.5f
+    private var lastTapUpTimeMs = 0L
+    private var lastTapPositionX = 0f
+    private var longPressActive = false
+    private var longPressSpeedBefore: Float? = null
+    private val longPressRunnable = Runnable {
+        val activePlayer = player ?: return@Runnable
+        if (gestureMode != 0) return@Runnable
+        longPressSpeedBefore = activePlayer.playbackParameters.speed
+        activePlayer.setPlaybackSpeed(2f)
+        longPressActive = true
+        showGestureOverlay("2×")
+    }
+    private val hideGestureOverlayRunnable = Runnable { hideGestureOverlay() }
     private var pendingEditBitmap: android.graphics.Bitmap? = null
     private var pendingEditBytes: ByteArray? = null
     private val pendingEditLabels = mutableListOf<String>()
@@ -179,8 +210,24 @@ class MediaPreviewActivity : BaseThemedActivity() {
     }
 
     override fun onStop() {
-        releasePlayer()
+        if (!isInPictureInPictureMode) releasePlayer()
         super.onStop()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (
+            currentTarget() == InternalOpenPolicy.Target.VIDEO_PREVIEW &&
+            player?.isPlaying == true
+        ) {
+            enterPictureInPicture()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode)
+        binding.toolbar.isVisible = !isInPictureInPictureMode && !isFullscreen
+        if (!isInPictureInPictureMode) invalidateOptionsMenu()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -199,6 +246,8 @@ class MediaPreviewActivity : BaseThemedActivity() {
             isVisible = isVideo
             isChecked = autoPlayNextVideo
         }
+        menu.findItem(R.id.action_media_audio_fx)?.isVisible = isVideo
+        menu.findItem(R.id.action_media_pip)?.isVisible = isVideo
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -230,6 +279,16 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 item.isChecked = autoPlayNextVideo
                 true
             }
+            R.id.action_media_audio_fx -> {
+                AudioFxDialog.show(this) {
+                    player?.let { audioFxEngine.applyFromPrefs(it) }
+                }
+                true
+            }
+            R.id.action_media_pip -> {
+                enterPictureInPicture()
+                true
+            }
             R.id.action_media_properties -> {
                 showProperties()
                 true
@@ -256,6 +315,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
     }
 
     override fun onDestroy() {
+        if (audioFxEngineDelegate.isInitialized()) audioFxEngineDelegate.value.release()
         releasePlayer()
         if (::binding.isInitialized) {
             binding.mediaPager.adapter = null
@@ -701,6 +761,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
             activeVideoIndex = preparingIndex
             page.playerView.setFullscreenButtonClickListener(::setFullscreen)
             page.playerView.player = fallbackPlayer
+            installGestureControls(page.playerView)
             fallbackPlayer.addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
                     if (player === fallbackPlayer && currentIndex == preparingIndex) {
@@ -722,6 +783,9 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (player === fallbackPlayer && currentIndex == preparingIndex) {
                         page.setLoading(playbackState == Player.STATE_BUFFERING)
+                        if (playbackState == Player.STATE_READY) {
+                            audioFxEngine.applyFromPrefs(fallbackPlayer)
+                        }
                         if (playbackState == Player.STATE_ENDED && autoPlayNextVideo) {
                             advanceToNextVideo()
                         }
@@ -876,6 +940,198 @@ class MediaPreviewActivity : BaseThemedActivity() {
             .show()
     }
 
+    private fun installGestureControls(playerView: View) {
+        playerView.setOnTouchListener { view, event ->
+            onPlayerGestureTouched(view, event)
+        }
+    }
+
+    private fun onPlayerGestureTouched(view: View, event: MotionEvent): Boolean {
+        val activePlayer = player ?: return false
+        val density = resources.displayMetrics.density
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                gestureDownX = event.x
+                gestureDownY = event.y
+                gestureMode = 0
+                view.removeCallbacks(longPressRunnable)
+                view.postDelayed(longPressRunnable, LONG_PRESS_DELAY_MS)
+                return false
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - gestureDownX
+                val dy = event.y - gestureDownY
+                val threshold = 24 * density
+                if (
+                    gestureMode == 0 &&
+                    kotlin.math.abs(dy) > threshold &&
+                    kotlin.math.abs(dy) > kotlin.math.abs(dx) &&
+                    !longPressActive
+                ) {
+                    view.removeCallbacks(longPressRunnable)
+                    gestureMode = if (event.x < view.width / 2f) {
+                        GESTURE_MODE_BRIGHTNESS
+                    } else {
+                        GESTURE_MODE_VOLUME
+                    }
+                    if (gestureMode == GESTURE_MODE_VOLUME) {
+                        getSystemService(AudioManager::class.java)?.let { audioManager ->
+                            gestureStartVolume =
+                                audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                            gestureMaxVolume =
+                                audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        }
+                    } else {
+                        gestureStartBrightness =
+                            window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+                    }
+                }
+                if (gestureMode == GESTURE_MODE_VOLUME) {
+                    val audioManager = getSystemService(AudioManager::class.java) ?: return false
+                    val maxVolume = gestureMaxVolume.coerceAtLeast(1)
+                    val delta = (-dy / view.height.coerceAtLeast(1) * maxVolume).toInt()
+                    val newVolume = (gestureStartVolume + delta).coerceIn(0, maxVolume)
+                    audioManager.setStreamVolume(
+                        AudioManager.STREAM_MUSIC,
+                        newVolume,
+                        0
+                    )
+                    showGestureOverlay(
+                        getString(
+                            R.string.media_preview_gesture_volume_value,
+                            newVolume * 100 / maxVolume
+                        )
+                    )
+                    return true
+                }
+                if (gestureMode == GESTURE_MODE_BRIGHTNESS) {
+                    val delta = -dy / view.height.coerceAtLeast(1)
+                    val newBrightness =
+                        (gestureStartBrightness + delta).coerceIn(0.05f, 1f)
+                    val attributes = window.attributes
+                    attributes.screenBrightness = newBrightness
+                    window.attributes = attributes
+                    showGestureOverlay(
+                        getString(
+                            R.string.media_preview_gesture_brightness_value,
+                            (newBrightness * 100).toInt()
+                        )
+                    )
+                    return true
+                }
+                return false
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                view.removeCallbacks(longPressRunnable)
+                if (longPressActive) {
+                    longPressSpeedBefore?.let(activePlayer::setPlaybackSpeed)
+                    longPressActive = false
+                    longPressSpeedBefore = null
+                    scheduleHideGestureOverlay(view)
+                    return true
+                }
+                val activeMode = gestureMode
+                gestureMode = 0
+                if (activeMode != 0) {
+                    scheduleHideGestureOverlay(view)
+                    return true
+                }
+                val now = SystemClock.uptimeMillis()
+                val isDoubleTap = now - lastTapUpTimeMs < DOUBLE_TAP_TIMEOUT_MS &&
+                    kotlin.math.abs(event.x - lastTapPositionX) < 80 * density
+                lastTapUpTimeMs = now
+                lastTapPositionX = event.x
+                if (isDoubleTap) {
+                    val forward = event.x >= view.width / 2f
+                    val targetPosition = activePlayer.currentPosition +
+                        if (forward) DOUBLE_TAP_SEEK_MS else -DOUBLE_TAP_SEEK_MS
+                    activePlayer.seekTo(
+                        targetPosition.coerceIn(
+                            0L,
+                            activePlayer.duration.coerceAtLeast(0L)
+                        )
+                    )
+                    showGestureOverlay(if (forward) "+10s" else "-10s")
+                    scheduleHideGestureOverlay(view)
+                    lastTapUpTimeMs = 0L
+                    return true
+                }
+                return false
+            }
+        }
+        return false
+    }
+
+    private fun showGestureOverlay(text: String) {
+        val page = pagerAdapter.pageAt(currentIndex) ?: return
+        var overlay = page.playerView.findViewWithTag<TextView>(GESTURE_OVERLAY_TAG)
+        if (overlay == null) {
+            overlay = TextView(this).apply {
+                tag = GESTURE_OVERLAY_TAG
+                textSize = 18f
+                gravity = Gravity.CENTER
+                setTextColor(android.graphics.Color.WHITE)
+                setPadding(gestureDp(20), gestureDp(10), gestureDp(20), gestureDp(10))
+                background = GradientDrawable().apply {
+                    cornerRadius = gestureDp(24).toFloat()
+                    setColor(0x99000000.toInt())
+                }
+            }
+            page.playerView.addView(
+                overlay,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
+            )
+        }
+        overlay.text = text
+        overlay.visibility = View.VISIBLE
+        overlay.bringToFront()
+    }
+
+    private fun hideGestureOverlay() {
+        val page = pagerAdapter.pageAt(currentIndex) ?: return
+        page.playerView.findViewWithTag<TextView>(GESTURE_OVERLAY_TAG)
+            ?.visibility = View.GONE
+    }
+
+    private fun scheduleHideGestureOverlay(view: View) {
+        view.removeCallbacks(hideGestureOverlayRunnable)
+        view.postDelayed(hideGestureOverlayRunnable, GESTURE_OVERLAY_HIDE_DELAY_MS)
+    }
+
+    private fun gestureDp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun enterPictureInPicture() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val activePlayer = player ?: run {
+            showToast(R.string.media_preview_pip_unavailable)
+            return
+        }
+        val ratio = runCatching {
+            val videoSize = activePlayer.videoSize
+            if (videoSize.width > 0 && videoSize.height > 0) {
+                val value = (videoSize.width.toFloat() / videoSize.height.toFloat())
+                    .coerceIn(0.42f, 2.39f)
+                Rational((value * 100).toInt().coerceAtLeast(1), 100)
+            } else {
+                Rational(16, 9)
+            }
+        }.getOrDefault(Rational(16, 9))
+        runCatching {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder().setAspectRatio(ratio).build()
+            )
+        }.onFailure {
+            showToast(R.string.media_preview_pip_unavailable)
+        }
+    }
+
     private fun showPlaybackSpeedDialog() {
         val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
         val labels = speeds.map {
@@ -1018,5 +1274,12 @@ class MediaPreviewActivity : BaseThemedActivity() {
         private const val STATE_PLAY_WHEN_READY = "media_preview.play_when_ready"
         private const val STATE_PLAYBACK_SPEED = "media_preview.playback_speed"
         private const val STATE_FULLSCREEN = "media_preview.fullscreen"
+        private const val GESTURE_OVERLAY_TAG = "media_gesture_overlay"
+        private const val GESTURE_MODE_VOLUME = 1
+        private const val GESTURE_MODE_BRIGHTNESS = 2
+        private const val LONG_PRESS_DELAY_MS = 550L
+        private const val DOUBLE_TAP_TIMEOUT_MS = 300L
+        private const val DOUBLE_TAP_SEEK_MS = 10_000L
+        private const val GESTURE_OVERLAY_HIDE_DELAY_MS = 700L
     }
 }

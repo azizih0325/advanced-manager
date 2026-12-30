@@ -25,7 +25,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.atomic.AtomicBoolean
@@ -45,7 +48,8 @@ class FallbackMediaPlayer private constructor(
     private val appContext: Context,
     private val media3Player: ExoPlayer,
     private val errorBridge: Media3ErrorBridge,
-    private var fallbackAudioAttributes: AudioAttributes
+    private var fallbackAudioAttributes: AudioAttributes,
+    private val stereoBalanceProcessor: StereoBalanceAudioProcessor
 ) : ForwardingSimpleBasePlayer(media3Player) {
     private var libVlcEngine: LibVlcEngine? = null
     private var fallbackActive = false
@@ -88,6 +92,14 @@ class FallbackMediaPlayer private constructor(
 
     init {
         errorBridge.onError = ::onMedia3Error
+    }
+
+    /** Current native audio session id, or C.AUDIO_SESSION_ID_UNSET while the sink is not ready. */
+    fun audioSessionId(): Int = media3Player.audioSessionId
+
+    /** Sets the software stereo balance (-1f left .. 1f right) applied in the audio sink chain. */
+    fun setStereoBalance(balance: Float) {
+        stereoBalanceProcessor.balance = balance
     }
 
     override fun getState(): State {
@@ -447,7 +459,29 @@ class FallbackMediaPlayer private constructor(
             audioAttributes: AudioAttributes
         ): FallbackMediaPlayer {
             val bridge = Media3ErrorBridge()
-            val media3Player = ExoPlayer.Builder(context).build().apply {
+            val balanceProcessor = StereoBalanceAudioProcessor()
+            val renderersFactory = object : DefaultRenderersFactory(context.applicationContext) {
+                override fun buildAudioSink(
+                    context: Context,
+                    enableFloatOutput: Boolean,
+                    enableAudioTrackPlaybackParams: Boolean,
+                    enableOffload: Boolean
+                ): AudioSink {
+                    return DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .setOffloadMode(
+                            if (enableOffload) {
+                                DefaultAudioSink.OFFLOAD_MODE_ENABLED_GAPLESS_REQUIRED
+                            } else {
+                                DefaultAudioSink.OFFLOAD_MODE_DISABLED
+                            }
+                        )
+                        .setAudioProcessors(arrayOf(balanceProcessor))
+                        .build()
+                }
+            }
+            val media3Player = ExoPlayer.Builder(context, renderersFactory).build().apply {
                 setAudioAttributes(audioAttributes, true)
                 setHandleAudioBecomingNoisy(true)
                 addListener(bridge)
@@ -456,7 +490,8 @@ class FallbackMediaPlayer private constructor(
                 context.applicationContext,
                 media3Player,
                 bridge,
-                audioAttributes
+                audioAttributes,
+                balanceProcessor
             )
         }
     }

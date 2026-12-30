@@ -155,5 +155,59 @@
                 android:src="@drawable/ic_audio_next_24dp"
                 android:tint="?attr/colorOnSurface" />
         </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal"
+            android:paddingTop="4dp">
+
+            <ImageButton
+                android:id="@+id/shuffleButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/audio_player_shuffle"
+                android:padding="12dp"
+                android:src="@drawable/ic_audio_shuffle_24dp" />
+
+            <ImageButton
+                android:id="@+id/repeatButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/audio_player_repeat"
+                android:padding="12dp"
+                android:src="@drawable/ic_audio_repeat_24dp" />
+
+            <ImageButton
+                android:id="@+id/effectsButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/audio_player_effects"
+                android:padding="12dp"
+                android:src="@drawable/ic_audio_equalizer_24dp" />
+
+            <ImageButton
+                android:id="@+id/queueButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/audio_player_queue"
+                android:padding="12dp"
+                android:src="@drawable/ic_audio_queue_24dp" />
+
+            <ImageButton
+                android:id="@+id/favoriteButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/audio_player_favorite"
+                android:padding="12dp"
+                android:src="@drawable/ic_audio_favorite_border_24dp" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>
