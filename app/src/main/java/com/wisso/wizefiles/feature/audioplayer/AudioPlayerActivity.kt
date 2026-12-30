@@ -6,6 +6,10 @@ package com.wisso.wizefiles.feature.audioplayer
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Looper
 import android.text.format.DateUtils
 import android.view.Menu
@@ -65,6 +69,71 @@ class AudioPlayerActivity : BaseThemedActivity() {
     private var sleepTimerEndAtMillis = 0L
     private var abStartMs = -1L
     private var abEndMs = -1L
+
+    private val sensorManager: SensorManager by lazy {
+        getSystemService(SENSOR_SERVICE) as SensorManager
+    }
+    private var lastShakeAtMillis = 0L
+    private var currentVolumeRatio = 1f
+    private var fadeRunnable: Runnable? = null
+
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            if (!MusicPlayerSettingsStore.shakeToNext(this@AudioPlayerActivity)) return
+            val now = System.currentTimeMillis()
+            if (now - lastShakeAtMillis < 1500L) return
+            val x = event.values[0]
+            val y = event.values[1]
+            val z = event.values[2]
+            val acceleration = kotlin.math.sqrt(x * x + y * y + z * z)
+            val sensitivity =
+                MusicPlayerSettingsStore.shakeSensitivity(this@AudioPlayerActivity)
+            if (acceleration > 30f - sensitivity * 1.2f) {
+                lastShakeAtMillis = now
+                playbackController.next()
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
+
+    private fun fadeVolumeTo(target: Float, onDone: () -> Unit) {
+        fadeRunnable?.let { progressHandler.removeCallbacks(it) }
+        val from = currentVolumeRatio
+        var step = 0
+        val steps = 12
+        val runnable = object : Runnable {
+            override fun run() {
+                step++
+                val value = from + (target - from) * (step.toFloat() / steps)
+                currentVolumeRatio = value
+                playbackController.setVolumeRatio(value)
+                if (step < steps) {
+                    progressHandler.postDelayed(this, 50L)
+                } else {
+                    currentVolumeRatio = target
+                    onDone()
+                }
+            }
+        }
+        fadeRunnable = runnable
+        progressHandler.post(runnable)
+    }
+
+    private fun lockClockSuffix(): String = when (
+        MusicPlayerSettingsStore.lockTimeFormat(this)
+    ) {
+        1 -> " • " + java.text.DateFormat.getTimeInstance(
+            java.text.DateFormat.SHORT
+        ).format(java.util.Date())
+
+        2 -> " • " + java.text.SimpleDateFormat(
+            "HH:mm",
+            java.util.Locale.getDefault()
+        ).format(java.util.Date())
+
+        else -> ""
+    }
 
     private val progressTicker = object : Runnable {
         override fun run() {
@@ -139,8 +208,33 @@ class AudioPlayerActivity : BaseThemedActivity() {
         )
 
         binding.previousButton.setOnClickListener { playbackController.previous() }
-        binding.playPauseButton.setOnClickListener { playbackController.togglePlayPause() }
+        binding.playPauseButton.setOnClickListener {
+            if (MusicPlayerSettingsStore.fadeOnPlayPause(this)) {
+                if (playbackController.isPlaying()) {
+                    fadeVolumeTo(0f) {
+                        playbackController.pause()
+                        currentVolumeRatio = 1f
+                        playbackController.setVolumeRatio(1f)
+                    }
+                } else {
+                    currentVolumeRatio = 0f
+                    playbackController.setVolumeRatio(0f)
+                    playbackController.play()
+                    fadeVolumeTo(1f) {}
+                }
+            } else {
+                playbackController.togglePlayPause()
+            }
+        }
         binding.nextButton.setOnClickListener { playbackController.next() }
+        binding.seekBackwardButton.setOnClickListener {
+            val stepMs = MusicPlayerSettingsStore.seekStepSeconds(this) * 1000L
+            playbackController.seekBy(-stepMs)
+        }
+        binding.seekForwardButton.setOnClickListener {
+            val stepMs = MusicPlayerSettingsStore.seekStepSeconds(this) * 1000L
+            playbackController.seekBy(stepMs)
+        }
         binding.shuffleButton.setOnClickListener {
             playbackController.setShuffleEnabled(!playbackController.isShuffleEnabled())
             updateTransportModesUi()
@@ -193,6 +287,9 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 controllerReady = true
                 playbackController.addListener(playerListener)
                 playbackController.loadSession(sessionId, ::handleControllerError)
+                if (MusicPlayerSettingsStore.repeatByDefault(this)) {
+                    playbackController.setRepeatMode(Player.REPEAT_MODE_ALL)
+                }
                 updatePlaybackUi()
             },
             onError = ::handleControllerError
@@ -203,16 +300,25 @@ class AudioPlayerActivity : BaseThemedActivity() {
         super.onStart()
         progressHandler.removeCallbacks(progressTicker)
         progressHandler.post(progressTicker)
+        sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensor ->
+            sensorManager.registerListener(
+                shakeListener,
+                sensor,
+                SensorManager.SENSOR_DELAY_GAME
+            )
+        }
     }
 
     override fun onStop() {
         progressHandler.removeCallbacks(progressTicker)
+        sensorManager.unregisterListener(shakeListener)
         super.onStop()
     }
 
     override fun onDestroy() {
         progressHandler.removeCallbacks(progressTicker)
         progressHandler.removeCallbacks(sleepTimerRunnable)
+        fadeRunnable?.let { progressHandler.removeCallbacks(it) }
         if (::playbackController.isInitialized) {
             playbackController.removeListener(playerListener)
             playbackController.release()
@@ -323,6 +429,9 @@ class AudioPlayerActivity : BaseThemedActivity() {
             if (isPlaying) R.string.audio_player_pause else R.string.audio_player_play
         )
         binding.previousButton.isEnabled = playbackController.hasPrevious()
+        val showSkipButtons = MusicPlayerSettingsStore.showSkipButtons(this)
+        binding.seekBackwardButton.isVisible = showSkipButtons
+        binding.seekForwardButton.isVisible = showSkipButtons
         binding.nextButton.isEnabled = playbackController.hasNext()
         binding.bufferingProgress.isVisible =
             playbackController.playbackState() == Player.STATE_BUFFERING
@@ -370,7 +479,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         if (!userSeeking) {
             binding.seekBar.progress =
                 (position / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            binding.elapsedText.text = formatDuration(position)
+            binding.elapsedText.text = formatDuration(position) + lockClockSuffix()
         }
         binding.durationText.text = formatDuration(duration)
     }

@@ -49,7 +49,8 @@ class FallbackMediaPlayer private constructor(
     private val media3Player: ExoPlayer,
     private val errorBridge: Media3ErrorBridge,
     private var fallbackAudioAttributes: AudioAttributes,
-    private val stereoBalanceProcessor: StereoBalanceAudioProcessor
+    private val stereoBalanceProcessor: StereoBalanceAudioProcessor,
+    private val handleAudioFocus: Boolean = true
 ) : ForwardingSimpleBasePlayer(media3Player) {
     private var libVlcEngine: LibVlcEngine? = null
     private var fallbackActive = false
@@ -332,7 +333,7 @@ class FallbackMediaPlayer private constructor(
             }
             pendingFxSettings?.let(engine::applyEqualizer)
             engine.setVideoOutput(videoOutput)
-            if (resumeWhenReady) {
+            if (handleAudioFocus && resumeWhenReady) {
                 if (!audioFocus.request()) fallbackPlayWhenReady = false
             }
             engine.open(uri, resumePosition, resumeSpeed)
@@ -470,7 +471,8 @@ class FallbackMediaPlayer private constructor(
     companion object {
         fun create(
             context: Context,
-            audioAttributes: AudioAttributes
+            audioAttributes: AudioAttributes,
+            handleAudioFocus: Boolean = true
         ): FallbackMediaPlayer {
             val bridge = Media3ErrorBridge()
             val balanceProcessor = StereoBalanceAudioProcessor()
@@ -496,7 +498,7 @@ class FallbackMediaPlayer private constructor(
                 }
             }
             val media3Player = ExoPlayer.Builder(context, renderersFactory).build().apply {
-                setAudioAttributes(audioAttributes, true)
+                setAudioAttributes(audioAttributes, handleAudioFocus)
                 setHandleAudioBecomingNoisy(true)
                 addListener(bridge)
             }
@@ -505,7 +507,8 @@ class FallbackMediaPlayer private constructor(
                 media3Player,
                 bridge,
                 audioAttributes,
-                balanceProcessor
+                balanceProcessor,
+                handleAudioFocus
             )
         }
     }

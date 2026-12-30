@@ -318,6 +318,12 @@
             android:theme="@style/Theme.WizeFiles" />
 
         <activity
+            android:name="com.wisso.wizefiles.feature.audioplayer.MusicSettingsActivity"
+            android:exported="false"
+            android:label="@string/music_settings_title"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
             android:name="com.wisso.wizefiles.feature.audioplayer.SetRingtoneActivity"
             android:exported="false"
             android:theme="@style/Theme.WizeFiles.Translucent" />

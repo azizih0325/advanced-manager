@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 package com.wisso.wizefiles.feature.playback
+import com.wisso.wizefiles.feature.audioplayer.MusicPlayerSettingsStore
 
 import android.content.Context
 import android.media.audiofx.BassBoost
@@ -223,7 +224,13 @@ class AudioFxEngine(context: Context) {
 
     @Synchronized
     fun applyFromPrefs(player: FallbackMediaPlayer) {
-        apply(player, AudioFxSettingsStore.load(appContext))
+        val loaded = AudioFxSettingsStore.load(appContext)
+        val effective = if (MusicPlayerSettingsStore.equalizer10Band(appContext)) {
+            loaded
+        } else {
+            loaded.copy(enabled = false)
+        }
+        apply(player, effective)
     }
 
     @Synchronized

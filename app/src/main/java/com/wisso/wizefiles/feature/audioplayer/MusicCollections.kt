@@ -55,6 +55,7 @@ object FavoritesStore {
 /** Most-recently-played tracks, newest first, capped at [MAX_RECENT]. */
 object RecentTracksStore {
     private const val KEY = "recent_paths"
+    private const val KEY_TIMES = "recent_times"
     const val MAX_RECENT = 100
 
     fun paths(context: Context): List<String> = MusicCollectionsPrefs.readJoined(context, KEY)
@@ -64,8 +65,37 @@ object RecentTracksStore {
         val updated = paths(context).toMutableList()
         updated.remove(path)
         updated.add(0, path)
-        MusicCollectionsPrefs.writeJoined(context, KEY, updated.take(MAX_RECENT))
+        val retained = updated.take(MAX_RECENT)
+        MusicCollectionsPrefs.writeJoined(context, KEY, retained)
+        val times = times(context).toMutableMap()
+        times.keys.retainAll(retained.toSet())
+        times[path] = System.currentTimeMillis()
+        MusicCollectionsPrefs.writeJoined(
+            context,
+            KEY_TIMES,
+            times.entries.map { entry -> entry.key + "\t" + entry.value }
+        )
     }
+
+    /**
+     * Paths played at or after [cutoffMillis]. Legacy entries recorded
+     * before timestamps existed are kept (their age is unknown).
+     */
+    fun pathsWithin(context: Context, cutoffMillis: Long): Set<String> {
+        val times = times(context)
+        return paths(context).filter { path ->
+            val playedAt = times[path]
+            playedAt == null || playedAt >= cutoffMillis
+        }.toSet()
+    }
+
+    private fun times(context: Context): Map<String, Long> =
+        MusicCollectionsPrefs.readJoined(context, KEY_TIMES).mapNotNull { line ->
+            val parts = line.split('\t')
+            if (parts.size != 2) return@mapNotNull null
+            val millis = parts[1].toLongOrNull() ?: return@mapNotNull null
+            parts[0] to millis
+        }.toMap()
 }
 
 /** User-created playlists with ordered track paths. */

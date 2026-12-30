@@ -124,6 +124,17 @@
             android:paddingTop="8dp">
 
             <ImageButton
+                android:id="@+id/seekBackwardButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/audio_player_seek_back"
+                android:padding="12dp"
+                android:src="@drawable/ic_audio_seek_back_24dp"
+                android:tint="?attr/colorOnSurface"
+                android:visibility="gone" />
+
+            <ImageButton
                 android:id="@+id/previousButton"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
@@ -144,6 +155,17 @@
                 android:padding="16dp"
                 android:src="@drawable/ic_audio_play_24dp"
                 android:tint="?attr/colorPrimary" />
+
+            <ImageButton
+                android:id="@+id/seekForwardButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/audio_player_seek_forward"
+                android:padding="12dp"
+                android:src="@drawable/ic_audio_seek_forward_24dp"
+                android:tint="?attr/colorOnSurface"
+                android:visibility="gone" />
 
             <ImageButton
                 android:id="@+id/nextButton"

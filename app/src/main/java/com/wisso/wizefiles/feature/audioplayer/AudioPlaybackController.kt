@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
@@ -79,6 +80,28 @@ class AudioPlaybackController(context: Context) {
 
     fun seekTo(positionMs: Long) {
         controller?.seekTo(positionMs.coerceAtLeast(0L))
+    }
+
+    /** Seeks relative to the current position (skip forward/back buttons). */
+    fun seekBy(deltaMs: Long) {
+        val activeController = controller ?: return
+        activeController.seekTo((activeController.currentPosition + deltaMs).coerceAtLeast(0L))
+    }
+
+    /** Sets the playback volume ratio (0..1), used by fade in/out. */
+    fun setVolumeRatio(volume: Float) {
+        controller?.volume = volume.coerceIn(0f, 1f)
+    }
+
+    fun mediaItemCount(): Int = controller?.mediaItemCount ?: 0
+
+    /** Inserts a media item into the playing queue (settings: add to playlist). */
+    fun addMediaItemAt(index: Int, mediaItem: MediaItem) {
+        val activeController = controller ?: return
+        activeController.addMediaItem(
+            index.coerceIn(0, activeController.mediaItemCount),
+            mediaItem
+        )
     }
 
     fun setPlaybackSpeed(speed: Float) {

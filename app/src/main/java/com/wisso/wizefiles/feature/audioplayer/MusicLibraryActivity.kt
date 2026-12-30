@@ -4,6 +4,7 @@
 package com.wisso.wizefiles.feature.audioplayer
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -14,7 +15,11 @@ import android.os.Handler
 import android.os.Looper
 import android.database.ContentObserver
 import android.provider.MediaStore
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.text.TextUtils
 import android.text.format.DateUtils
 import android.view.Gravity
@@ -40,6 +45,8 @@ import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.files.mime.MimeType
 import com.wisso.wizefiles.feature.mediapreview.MediaPreviewIntents
 import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
+import com.wisso.wizefiles.util.extraPath
+import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
 import com.wisso.wizefiles.storage.path.LocalAppPath
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +101,10 @@ class MusicLibraryActivity : AppCompatActivity() {
     private var allTracks: List<LibraryTrack> = emptyList()
     private var tracksByPath: Map<String, LibraryTrack> = emptyMap()
     private var videos: List<LibraryVideo> = emptyList()
+    private lateinit var searchEditText: EditText
+    private var searchQuery: String = ""
+    private lateinit var shuffleAllButton: Button
+    private lateinit var musicController: AudioPlaybackController
 
     // Auto-rescan: MediaStore changes (added/removed music files) reload the
     // library while this screen is visible, debounced to avoid query storms.
@@ -173,6 +184,27 @@ class MusicLibraryActivity : AppCompatActivity() {
             )
         )
 
+        searchEditText = EditText(this).apply {
+            hint = getString(R.string.music_library_search_hint)
+            setSingleLine(true)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(text: Editable?) {
+                    searchQuery = text?.toString().orEmpty().trim()
+                    updateContent()
+                }
+            })
+        }
+        root.addView(
+            searchEditText,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
         val headerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -223,6 +255,26 @@ class MusicLibraryActivity : AppCompatActivity() {
             ).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) }
         )
 
+        shuffleAllButton = Button(this).apply {
+            text = getString(R.string.music_library_shuffle_all)
+            isAllCaps = false
+            isVisible = false
+            setOnClickListener {
+                val pool = searchedTracks()
+                if (pool.isNotEmpty()) {
+                    val shuffled = pool.shuffled()
+                    playSongs(shuffled, shuffled.first())
+                }
+            }
+        }
+        root.addView(
+            shuffleAllButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(16), dp(4), dp(16), dp(8)) }
+        )
+
         adapter = LibraryAdapter()
         val recyclerView = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@MusicLibraryActivity)
@@ -239,6 +291,9 @@ class MusicLibraryActivity : AppCompatActivity() {
 
         setContentView(root)
         refreshChips()
+        musicController = AudioPlaybackController(this).also { controller ->
+            controller.connect({}, {})
+        }
     }
 
     override fun onResume() {
@@ -248,6 +303,11 @@ class MusicLibraryActivity : AppCompatActivity() {
         if (audioPermitted) loadTracks()
         if (videoPermitted) loadVideos()
         if (!audioPermitted && !videoPermitted) updateContent()
+    }
+
+    override fun onDestroy() {
+        if (::musicController.isInitialized) musicController.release()
+        super.onDestroy()
     }
 
     override fun onStart() {
@@ -297,6 +357,10 @@ class MusicLibraryActivity : AppCompatActivity() {
             if (!audioPermitted && !videoPermitted) updateContent()
             true
         }
+        R.id.action_music_player_settings -> {
+            startActivity(Intent(this, MusicSettingsActivity::class.java))
+            true
+        }
         else -> super.onOptionsItemSelected(item)
     }
 
@@ -334,10 +398,15 @@ class MusicLibraryActivity : AppCompatActivity() {
     }
 
     private fun refreshChips() {
-        val primary = themeColor(
-            com.google.android.material.R.attr.colorPrimary,
-            Color.parseColor("#6750A4")
-        )
+        val storedAccent = MusicPlayerSettingsStore.accentColor(this)
+        val primary = if (storedAccent != 0) {
+            storedAccent
+        } else {
+            themeColor(
+                com.google.android.material.R.attr.colorPrimary,
+                Color.parseColor("#6750A4")
+            )
+        }
         val onPrimary = themeColor(
             com.google.android.material.R.attr.colorOnPrimary,
             Color.WHITE
@@ -376,6 +445,11 @@ class MusicLibraryActivity : AppCompatActivity() {
         val videoPermitted = hasVideoPermission()
         grantButton.isVisible =
             if (mode == LibraryMode.VIDEOS) !videoPermitted else !permitted
+        if (::shuffleAllButton.isInitialized) {
+            shuffleAllButton.isVisible =
+                MusicPlayerSettingsStore.customShuffleButton(this) &&
+                    permitted && mode != LibraryMode.VIDEOS && tracks.isNotEmpty()
+        }
         backView.isVisible = groupFilterKey != null
         headerView.text = currentHeaderText()
         if (mode == LibraryMode.VIDEOS) {
@@ -465,6 +539,37 @@ class MusicLibraryActivity : AppCompatActivity() {
         else -> key
     }
 
+    /** Tracks visible under the current search text (settings: queue after search). */
+    private fun searchedTracks(): List<LibraryTrack> {
+        val query = searchQuery
+        if (query.isBlank()) return tracks
+        val needle = query.lowercase()
+        return tracks.filter { track ->
+            track.title.lowercase().contains(needle) ||
+                artistKey(track).lowercase().contains(needle) ||
+                albumKey(track).lowercase().contains(needle)
+        }
+    }
+
+    /** Library order chosen in the player settings (default: title). */
+    private fun trackComparator(): Comparator<LibraryTrack> =
+        when (MusicPlayerSettingsStore.librarySort(this)) {
+            MusicPlayerSettingsStore.LibrarySort.ARTIST ->
+                compareBy<LibraryTrack> { artistKey(it).lowercase() }
+                    .thenBy { it.title.lowercase() }
+
+            MusicPlayerSettingsStore.LibrarySort.ALBUM ->
+                compareBy<LibraryTrack> { albumKey(it).lowercase() }
+                    .thenBy { it.title.lowercase() }
+
+            MusicPlayerSettingsStore.LibrarySort.DURATION ->
+                compareBy<LibraryTrack> { it.durationMs }
+                    .thenBy { it.title.lowercase() }
+
+            MusicPlayerSettingsStore.LibrarySort.TITLE ->
+                compareBy<LibraryTrack> { it.title.lowercase() }
+        }
+
     private fun buildRows(): List<LibraryRow> {
         val filter = groupFilterKey
         if (filter != null) {
@@ -474,23 +579,23 @@ class MusicLibraryActivity : AppCompatActivity() {
                     .map { LibraryRow.Video(it) }
             } else {
                 filteredSongs(filter)
-                    .sortedBy { it.title.lowercase() }
+                    .sortedWith(trackComparator())
                     .map { LibraryRow.Song(it) }
             }
         }
         return when (mode) {
-            LibraryMode.TRACKS -> tracks
-                .sortedBy { it.title.lowercase() }
+            LibraryMode.TRACKS -> searchedTracks()
+                .sortedWith(trackComparator())
                 .map { LibraryRow.Song(it) }
 
             LibraryMode.FOLDERS -> folderRows()
 
             LibraryMode.ALBUMS -> groupRows(
-                tracks.groupBy { albumKey(it) }
+                searchedTracks().groupBy { albumKey(it) }
             ) { it }
 
             LibraryMode.ARTISTS -> groupRows(
-                tracks.groupBy { artistKey(it) }
+                searchedTracks().groupBy { artistKey(it) }
             ) { it }
 
             LibraryMode.PLAYLISTS -> playlistRows()
@@ -506,7 +611,7 @@ class MusicLibraryActivity : AppCompatActivity() {
      */
     private fun folderRows(): List<LibraryRow> {
         val songFolders = groupRows(
-            tracks.groupBy { File(it.filePath).parent.orEmpty() }
+            searchedTracks().groupBy { File(it.filePath).parent.orEmpty() }
         ) { path -> File(path).name.ifBlank { path } }
         return songFolders + videoFolderRows()
     }
@@ -553,9 +658,11 @@ class MusicLibraryActivity : AppCompatActivity() {
     }
 
     private fun filteredSongs(key: String): List<LibraryTrack> = when (mode) {
-        LibraryMode.FOLDERS -> tracks.filter { File(it.filePath).parent.orEmpty() == key }
-        LibraryMode.ALBUMS -> tracks.filter { albumKey(it) == key }
-        LibraryMode.ARTISTS -> tracks.filter { artistKey(it) == key }
+        LibraryMode.FOLDERS -> searchedTracks()
+            .filter { File(it.filePath).parent.orEmpty() == key }
+
+        LibraryMode.ALBUMS -> searchedTracks().filter { albumKey(it) == key }
+        LibraryMode.ARTISTS -> searchedTracks().filter { artistKey(it) == key }
         LibraryMode.PLAYLISTS -> playlistSongs(key)
         LibraryMode.TRACKS -> emptyList()
         LibraryMode.VIDEOS -> emptyList()
@@ -597,10 +704,20 @@ class MusicLibraryActivity : AppCompatActivity() {
     private fun playlistSongs(key: String): List<LibraryTrack> {
         val paths = when (key) {
             FAVORITES_KEY -> FavoritesStore.paths(this)
-            RECENT_KEY -> RecentTracksStore.paths(this).toSet()
+            RECENT_KEY -> {
+                val months = MusicPlayerSettingsStore.recentLimitMonths(this)
+                if (months <= 0) {
+                    RecentTracksStore.paths(this).toSet()
+                } else {
+                    val cutoff = System.currentTimeMillis() -
+                        months.toLong() * 30L * 24L * 60L * 60L * 1000L
+                    RecentTracksStore.pathsWithin(this, cutoff)
+                }
+            }
+
             else -> PlaylistStore.trackPaths(this, key)
         }
-        return tracks.filter { it.filePath in paths }
+        return searchedTracks().filter { it.filePath in paths }
     }
 
     private fun albumKey(track: LibraryTrack): String =
@@ -662,6 +779,19 @@ class MusicLibraryActivity : AppCompatActivity() {
 
     private fun playSongs(songs: List<LibraryTrack>, startTrack: LibraryTrack) {
         if (songs.isEmpty()) return
+        RecentTracksStore.record(this, startTrack.filePath)
+
+        // Settings: replay the song when clicking the currently playing track.
+        if (
+            MusicPlayerSettingsStore.replayCurrentOnClick(this) &&
+            isCurrentlyPlaying(startTrack)
+        ) {
+            musicController.seekTo(0L)
+            musicController.play()
+            if (MusicPlayerSettingsStore.openNowPlayingOnPlay(this)) openCurrentPlayer()
+            return
+        }
+
         val mediaItems = songs.map { track ->
             MediaPreviewItem(
                 path = LocalAppPath(File(track.filePath)),
@@ -672,13 +802,83 @@ class MusicLibraryActivity : AppCompatActivity() {
         val current = mediaItems.firstOrNull {
             it.path == LocalAppPath(File(startTrack.filePath))
         } ?: mediaItems.firstOrNull() ?: return
-        RecentTracksStore.record(this, startTrack.filePath)
+
+        // Settings: queue-only modes add to the playing queue (end or top)
+        // instead of replacing it and opening the player.
+        val queueOnly = MusicPlayerSettingsStore.clickAddsToQueueOnly(this) ||
+            (searchQuery.isNotBlank() &&
+                MusicPlayerSettingsStore.queueAfterSearch(this) ==
+                    MusicPlayerSettingsStore.QueueAfterSearch.ADD_TO_QUEUE)
+        if (
+            queueOnly && ::musicController.isInitialized &&
+            musicController.mediaItemCount() > 0
+        ) {
+            val index = if (MusicPlayerSettingsStore.addToQueueTop(this)) {
+                0
+            } else {
+                musicController.mediaItemCount()
+            }
+            musicController.addMediaItemAt(index, trackMediaItem(startTrack))
+            Toast.makeText(
+                this,
+                R.string.music_library_added_to_queue,
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
         val intent = AudioPlayerIntents.create(this, current, mediaItems)
         if (intent == null) {
             Toast.makeText(this, R.string.audio_player_unavailable, Toast.LENGTH_SHORT).show()
             return
         }
-        startActivity(intent)
+        if (MusicPlayerSettingsStore.openNowPlayingOnPlay(this)) {
+            startActivity(intent)
+            return
+        }
+        val sessionId = intent.getStringExtra(AudioPlayerIntents.EXTRA_SESSION_ID)
+        if (sessionId == null || !::musicController.isInitialized) {
+            startActivity(intent)
+            return
+        }
+        musicController.loadSession(sessionId) {
+            Toast.makeText(this, R.string.audio_player_unavailable, Toast.LENGTH_SHORT).show()
+        }
+        Toast.makeText(this, R.string.music_library_added_to_queue, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun trackMediaItem(track: LibraryTrack): MediaItem =
+        MediaItem.Builder()
+            .setUri(File(track.filePath).toPath().fileProviderUri)
+            .setMimeType(track.mimeType.ifBlank { "audio/*" })
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setDisplayTitle(track.title.ifBlank { File(track.filePath).name })
+                    .build()
+            )
+            .build()
+
+    private fun isCurrentlyPlaying(track: LibraryTrack): Boolean {
+        if (!::musicController.isInitialized) return false
+        if (musicController.mediaItemCount() == 0) return false
+        val sessionId = AudioPlaybackRuntimeStore.activeSessionId() ?: return false
+        val session = AudioPlaybackSessionStore.get(sessionId) ?: return false
+        val currentPath = session.items
+            .getOrNull(musicController.currentSourceIndex())
+            ?.path?.rawPath ?: return false
+        return currentPath == track.filePath
+    }
+
+    private fun openCurrentPlayer() {
+        val sessionId = AudioPlaybackRuntimeStore.activeSessionId() ?: return
+        val session = AudioPlaybackSessionStore.get(sessionId) ?: return
+        val current = session.items[session.initialIndex.coerceIn(session.items.indices)]
+        startActivity(
+            Intent(this, AudioPlayerActivity::class.java)
+                .setType(current.mimeType.value)
+                .putExtra(AudioPlayerIntents.EXTRA_SESSION_ID, sessionId)
+                .apply { extraPath = current.path }
+        )
     }
 
     private fun showTrackOptions(track: LibraryTrack) {
@@ -840,6 +1040,10 @@ class MusicLibraryActivity : AppCompatActivity() {
         }
     }
 
+    /** True when any path segment is a hidden (dot) folder or file name. */
+    private fun String.isInHiddenSegment(): Boolean =
+        split('/').any { segment -> segment.length > 1 && segment.startsWith(".") }
+
     private fun queryTracks(): List<LibraryTrack> {
         if (!hasAudioPermission()) return emptyList()
         val result = mutableListOf<LibraryTrack>()
@@ -868,6 +1072,12 @@ class MusicLibraryActivity : AppCompatActivity() {
                 while (cursor.moveToNext()) {
                     val path = cursor.getString(dataColumn).orEmpty()
                     if (path.isBlank()) continue
+                    if (
+                        MusicPlayerSettingsStore.hideHiddenFolders(this) &&
+                        path.isInHiddenSegment()
+                    ) {
+                        continue
+                    }
                     result += LibraryTrack(
                         title = cursor.getString(titleColumn).orEmpty()
                             .ifBlank { File(path).name },
@@ -879,6 +1089,16 @@ class MusicLibraryActivity : AppCompatActivity() {
                     )
                 }
             }
+        }
+        if (
+            MusicPlayerSettingsStore.replayGainMode(this) !=
+            MusicPlayerSettingsStore.ReplayGainMode.NONE
+        ) {
+            val cached = ReplayGainStore.all(this)
+            val parsed = result
+                .filter { track -> track.filePath !in cached }
+                .associate { track -> track.filePath to ReplayGainParser.parse(File(track.filePath)) }
+            if (parsed.isNotEmpty()) ReplayGainStore.save(this, parsed)
         }
         return result
     }

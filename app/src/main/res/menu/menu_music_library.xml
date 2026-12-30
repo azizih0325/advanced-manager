@@ -17,4 +17,9 @@
         android:id="@+id/action_music_library_rescan"
         android:title="@string/music_library_rescan"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_music_player_settings"
+        android:title="@string/music_settings_title"
+        app:icon="@drawable/ic_music_settings_palette_24dp"
+        app:showAsAction="never" />
 </menu>
