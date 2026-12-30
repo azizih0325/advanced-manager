@@ -1,0 +1,22 @@
+Advanced Manager brings your files, music and videos together in one fast, private, offline-first app.
+
+FILES
+• Browse folders, storage and recent files with a clean, modern interface
+• Open, share, rename, hide and delete files without leaving the app
+
+MUSIC PLAYER
+• Synced lyrics (sidecar .lrc/.srt files next to your songs) shown karaoke-style on the playback screen
+• 18 selectable playback-screen effects: spinning vinyl artwork, live visualizer and waveform, blurred artwork background, pulse rings, animated gradient, floating particles, artwork reflection, glowing frame, light sweep, dynamic colors from the cover and more — pick your favourites from the three-dot menu
+• 10-band equalizer and audio effects, volume boost up to 200%
+• Pro audio: ReplayGain normalization and adjustable crossfade between tracks
+• Smart library sorts: most played, recently played, duration, artist and more, with automatic play tracking
+• Playlists, favourites, queue reordering, sleep timer, shake-to-skip with cooldown
+• Full track details: format, codec, bitrate, sample rate and channels
+
+VIDEO PLAYER
+• Smooth playback for your local videos with playback speed and pitch control
+• Folder playback, resume and lock-screen controls
+
+PRIVATE BY DESIGN
+• No account, no ads, no tracking. Your library, playlists and listening history stay on your device.
+• Works fully offline for local files, in English and Persian (فارسی).

@@ -29,7 +29,7 @@ import dev.anilbeesetti.nextplayer.core.database.entities.PlaylistItemEntity
         AudioPlaylistItemEntity::class,
         AudioFavoriteEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class MediaDatabase : RoomDatabase() {
@@ -426,6 +426,18 @@ abstract class MediaDatabase : RoomDatabase() {
                 db.execSQL(sql = "ALTER TABLE `media_state_new` RENAME TO `media_state`")
                 db.execSQL(
                     sql = "CREATE UNIQUE INDEX `index_media_state_uri` ON `media_state` (`uri`)",
+                )
+            }
+        }
+
+        val MIGRATION_14_15 = object : Migration(
+            14,
+            15,
+        ) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    sql = "ALTER TABLE `media_state` ADD COLUMN `play_count` " +
+                        "INTEGER NOT NULL DEFAULT 0",
                 )
             }
         }

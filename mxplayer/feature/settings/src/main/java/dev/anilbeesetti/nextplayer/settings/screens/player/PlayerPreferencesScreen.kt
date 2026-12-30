@@ -265,6 +265,30 @@ private fun PlayerPreferencesScreenContent(
                     )
                 }
                 PreferenceSwitch(
+                    title = stringResource(id = R.string.replay_gain),
+                    description = stringResource(id = R.string.replay_gain_description),
+                    icon = NextIcons.VolumeUp,
+                    isChecked = state.preferences.replayGainEnabled,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleReplayGain) },
+                )
+                PreferenceSlider(
+                    title = stringResource(id = R.string.crossfade),
+                    description = stringResource(
+                        id = R.string.crossfade_description,
+                        state.preferences.crossfadeSeconds,
+                    ),
+                    value = state.preferences.crossfadeSeconds.toFloat(),
+                    valueRange = 0f..12f,
+                    steps = 11,
+                    onValueChange = { seconds ->
+                        onAction(
+                            PlayerPreferencesUiEvent.UpdateCrossfadeSeconds(
+                                value = seconds.roundToInt(),
+                            ),
+                        )
+                    },
+                )
+                PreferenceSwitch(
                     title = stringResource(id = R.string.remember_brightness_level),
                     description = stringResource(
                         id = R.string.remember_brightness_level_description,

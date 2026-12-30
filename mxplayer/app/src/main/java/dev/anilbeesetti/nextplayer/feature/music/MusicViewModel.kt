@@ -10,6 +10,7 @@ import dev.anilbeesetti.nextplayer.core.common.Utils
 import dev.anilbeesetti.nextplayer.core.common.audioStoragePermission
 import dev.anilbeesetti.nextplayer.core.data.repository.AudioPlaylistRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.AudioRepository
+import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackManager
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackState
 import dev.anilbeesetti.nextplayer.core.data.repository.VaultRepository
@@ -23,6 +24,7 @@ import dev.anilbeesetti.nextplayer.core.model.AudioPlaylistSummary
 import dev.anilbeesetti.nextplayer.core.model.AudioSort
 import dev.anilbeesetti.nextplayer.core.model.AudioTrack
 import dev.anilbeesetti.nextplayer.core.model.AudioTrackDetails
+import dev.anilbeesetti.nextplayer.core.model.AudioPlayStat
 import dev.anilbeesetti.nextplayer.core.model.Video
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.base.DataState
@@ -62,6 +64,7 @@ data class MusicUiState(
     val selectedPlaylist: AudioPlaylist? = null,
     val playlists: List<AudioPlaylistSummary> = emptyList(),
     val favoriteUris: Set<String> = emptySet(),
+    val playStats: Map<String, AudioPlayStat> = emptyMap(),
     val selectedTrackUris: Set<String> = emptySet(),
     val playbackState: MusicPlaybackState = MusicPlaybackState(),
     val addToPlaylistTargetUris: List<String>? = null,
@@ -119,6 +122,7 @@ class MusicViewModel(
     private val audioRepository: AudioRepository,
     private val audioPlaylistRepository: AudioPlaylistRepository,
     private val musicPlaybackManager: MusicPlaybackManager,
+    private val mediaRepository: MediaRepository,
     private val mediaOperationsService: MediaOperationsService,
     private val vaultRepository: VaultRepository,
     private val context: Context,
@@ -153,6 +157,11 @@ class MusicViewModel(
         viewModelScope.launch {
             audioPlaylistRepository.observeFavoriteUris().collect { favoriteUris ->
                 stateInternal.update { it.copy(favoriteUris = favoriteUris) }
+            }
+        }
+        viewModelScope.launch {
+            mediaRepository.observePlayStats().collect { playStats ->
+                stateInternal.update { it.copy(playStats = playStats) }
             }
         }
         viewModelScope.launch {
@@ -549,7 +558,11 @@ class MusicViewModel(
     }
 }
 
-internal fun sortAudioTracks(tracks: List<AudioTrack>, sort: AudioSort): List<AudioTrack> =
+internal fun sortAudioTracks(
+    tracks: List<AudioTrack>,
+    sort: AudioSort,
+    playStats: Map<String, AudioPlayStat> = emptyMap(),
+): List<AudioTrack> =
     when (sort) {
         AudioSort.TITLE -> tracks.sortedBy { it.title.lowercase() }
 
@@ -561,6 +574,14 @@ internal fun sortAudioTracks(tracks: List<AudioTrack>, sort: AudioSort): List<Au
             compareBy<AudioTrack> { it.artist.lowercase() }
                 .thenBy { it.title.lowercase() },
         )
+
+        AudioSort.MOST_PLAYED -> tracks.sortedByDescending { track ->
+            playStats[track.uriString]?.playCount ?: 0
+        }
+
+        AudioSort.RECENTLY_PLAYED -> tracks.sortedByDescending { track ->
+            playStats[track.uriString]?.lastPlayedTime ?: 0L
+        }
     }
 
 private fun AudioTrack.toVaultVideo(): Video = Video(

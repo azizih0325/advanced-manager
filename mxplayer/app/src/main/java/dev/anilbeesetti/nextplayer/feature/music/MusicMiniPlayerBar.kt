@@ -120,6 +120,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
@@ -319,6 +320,16 @@ fun MusicMiniPlayerBar(
             extractedAccentColors
         } else {
             MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.secondary
+        }
+        var lyrics by remember(track.uriString, playerPreferences.nowPlayingLyricsEnabled) {
+            mutableStateOf(emptyList<LyricLine>())
+        }
+        LaunchedEffect(track.uriString, playerPreferences.nowPlayingLyricsEnabled) {
+            lyrics = if (playerPreferences.nowPlayingLyricsEnabled) {
+                loadSidecarLyrics(track)
+            } else {
+                emptyList()
+            }
         }
         ModalBottomSheet(
             onDismissRequest = { showNowPlayingSheet = false },
@@ -643,6 +654,19 @@ fun MusicMiniPlayerBar(
                                     }
                                 },
                             )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_lyrics),
+                                icon = NextIcons.Caption,
+                                selected = playerPreferences.nowPlayingLyricsEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingLyricsEnabled =
+                                                !preferences.nowPlayingLyricsEnabled,
+                                        )
+                                    }
+                                },
+                            )
                             HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.album)) },
@@ -957,6 +981,36 @@ fun MusicMiniPlayerBar(
                             .height(54.dp)
                             .padding(horizontal = 10.dp),
                     )
+                }
+
+                if (playerPreferences.nowPlayingLyricsEnabled && lyrics.isNotEmpty()) {
+                    val lyricIndex = lyrics.indexAt(playbackState.currentPositionMs)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (lyricIndex in lyrics.indices) {
+                            Text(
+                                text = lyrics[lyricIndex].text,
+                                color = accentColors.first,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (lyricIndex + 1 in lyrics.indices) {
+                            Text(
+                                text = lyrics[lyricIndex + 1].text,
+                                color = Color.White.copy(alpha = 0.45f),
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
 
                 if (playbackState.queue.size > 1 && playbackState.currentIndex >= 0 &&

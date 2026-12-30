@@ -26,6 +26,8 @@ data class MediumStateEntity(
     val subtitleTrackIndex: Int? = null,
     @ColumnInfo(name = "last_played_time")
     val lastPlayedTime: Long? = null,
+    @ColumnInfo(name = "play_count", defaultValue = "0")
+    val playCount: Int = 0,
     @ColumnInfo(name = "duration")
     val duration: Long? = null,
     @ColumnInfo(name = "external_subs")

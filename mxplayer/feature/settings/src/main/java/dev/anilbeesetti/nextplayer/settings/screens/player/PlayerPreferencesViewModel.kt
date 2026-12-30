@@ -63,6 +63,11 @@ class PlayerPreferencesViewModel(
             is PlayerPreferencesUiEvent.UpdateShakeToSkipCooldown ->
                 updateShakeToSkipCooldown(seconds = action.value)
 
+            is PlayerPreferencesUiEvent.ToggleReplayGain -> toggleReplayGain()
+
+            is PlayerPreferencesUiEvent.UpdateCrossfadeSeconds ->
+                updateCrossfadeSeconds(seconds = action.value)
+
             is PlayerPreferencesUiEvent.ToggleRememberBrightnessLevel ->
                 toggleRememberBrightnessLevel()
 
@@ -158,6 +163,22 @@ class PlayerPreferencesViewModel(
         }
     }
 
+    private fun toggleReplayGain() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(replayGainEnabled = !it.replayGainEnabled)
+            }
+        }
+    }
+
+    private fun updateCrossfadeSeconds(seconds: Int) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(crossfadeSeconds = seconds.coerceIn(0, 12))
+            }
+        }
+    }
+
     private fun toggleRememberBrightnessLevel() {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
@@ -239,6 +260,8 @@ sealed interface PlayerPreferencesUiEvent {
     data object ToggleVibrateOnTrackChange : PlayerPreferencesUiEvent
     data object ToggleShakeToSkip : PlayerPreferencesUiEvent
     data class UpdateShakeToSkipCooldown(val value: Int) : PlayerPreferencesUiEvent
+    data object ToggleReplayGain : PlayerPreferencesUiEvent
+    data class UpdateCrossfadeSeconds(val value: Int) : PlayerPreferencesUiEvent
     data object ToggleRememberBrightnessLevel : PlayerPreferencesUiEvent
     data object ToggleRememberSelections : PlayerPreferencesUiEvent
     data class UpdatePreferredPlayerOrientation(val value: ScreenOrientation) :

@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.core.data.repository
 import android.net.Uri
 import dev.anilbeesetti.nextplayer.core.data.models.VideoState
 import dev.anilbeesetti.nextplayer.core.model.Folder
+import dev.anilbeesetti.nextplayer.core.model.AudioPlayStat
 import dev.anilbeesetti.nextplayer.core.model.MediaInfo
 import dev.anilbeesetti.nextplayer.core.model.Video
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +60,12 @@ interface MediaRepository {
         lastPlayedTime: Long,
         duration: Long? = null,
     )
+    suspend fun recordMediaPlay(
+        uri: String,
+        duration: Long? = null,
+    )
+
+    fun observePlayStats(): Flow<Map<String, AudioPlayStat>>
     suspend fun updateMediumPosition(uri: String, position: Long)
     suspend fun updateMediumAudioTrack(uri: String, audioTrackIndex: Int)
     suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackIndex: Int)

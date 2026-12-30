@@ -33,6 +33,10 @@ import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.extractor.metadata.Metadata
+import androidx.media3.extractor.metadata.id3.Id3Frame
+import androidx.media3.extractor.metadata.vorbis.VorbisComment
+import kotlin.math.roundToInt
 import androidx.media3.session.CommandButton
 import androidx.media3.session.CommandButton.ICON_UNDEFINED
 import androidx.media3.session.MediaSession
@@ -146,7 +150,9 @@ class PlayerService : MediaSessionService() {
     private var exoPlayer: ExoPlayer? = null
     private val musicAudioFxController = MusicAudioEffectsController()
     private var currentVolumeGain: Int = 0
+    private var currentReplayGainMillibels: Int = 0
     private var fadeJob: Job? = null
+    private var crossfadeJob: Job? = null
 
     private lateinit var decoderManager: DecoderManager
     private lateinit var trackSelector: DefaultTrackSelector
@@ -515,7 +521,23 @@ class PlayerService : MediaSessionService() {
                 return
             }
             val currentMediaItem = player.currentMediaItem ?: return
-            if (currentMediaItem.isMusicItem) return
+            if (currentMediaItem.isMusicItem) {
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                    val mediaDuration = player.duration.validDurationOrNull()
+                    serviceScope.launch {
+                        mediaRepository.recordMediaPlay(
+                            uri = currentMediaItem.mediaId,
+                            duration = mediaDuration,
+                        )
+                    }
+                    scheduleMusicCrossfadeFadeOut(mediaId = currentMediaItem.mediaId)
+                    val crossfadeMs = playerPreferences.crossfadeSeconds * 1000L
+                    if (crossfadeMs > 0) {
+                        triggerAudioFadeIn(durationMs = crossfadeMs)
+                    }
+                }
+                return
+            }
             val duration = player.duration.validDurationOrNull()
             // Update the media metadata duration so that it will be used later in position discontinuity handling
             player.replaceMediaItem(
@@ -538,6 +560,7 @@ class PlayerService : MediaSessionService() {
                 triggerAudioFadeIn()
             } else if (!isPlaying) {
                 fadeJob?.cancel()
+                crossfadeJob?.cancel()
                 mediaSession?.player?.volume = 1f
             }
             mediaSession?.run {
@@ -569,6 +592,38 @@ class PlayerService : MediaSessionService() {
             }
         }
 
+        override fun onMetadata(metadata: Metadata) {
+            super.onMetadata(metadata)
+            var replayGainDb: Float? = null
+            for (index in 0 until metadata.length()) {
+                when (val frame = metadata.get(index)) {
+                    is VorbisComment -> {
+                        if (frame.key.equals("REPLAYGAIN_TRACK_GAIN", ignoreCase = true)) {
+                            replayGainDb = frame.values.firstOrNull()?.let(::parseReplayGainDb)
+                        }
+                    }
+
+                    is Id3Frame -> {
+                        val value = frame.value.orEmpty()
+                        if (frame.id == "TXXX" &&
+                            value.contains("REPLAYGAIN_TRACK_GAIN", ignoreCase = true)
+                        ) {
+                            replayGainDb = parseReplayGainDb(value)
+                        }
+                    }
+
+                    else -> Unit
+                }
+            }
+            val millibels = replayGainDb
+                ?.let { (it * 100).roundToInt().coerceIn(-3000, 2000) }
+                ?: 0
+            if (millibels != currentReplayGainMillibels) {
+                currentReplayGainMillibels = millibels
+                refreshMusicGain()
+            }
+        }
+
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             super.onAudioSessionIdChanged(audioSessionId)
             musicAudioFxController.attach(audioSessionId)
@@ -576,12 +631,7 @@ class PlayerService : MediaSessionService() {
             try {
                 loudnessEnhancer?.release()
                 loudnessEnhancer = LoudnessEnhancer(audioSessionId)
-                val gain = volumeBoostPercentToMillibels(
-                    percent = playerPreferences.volumeBoostPercent,
-                )
-                if (gain > 0) {
-                    setEnhancerTargetGain(gain = gain)
-                }
+                refreshMusicGain()
             } catch (e: Exception) {
                 e.printStackTrace()
                 loudnessEnhancer = null
@@ -589,8 +639,29 @@ class PlayerService : MediaSessionService() {
         }
     }
 
+    private fun refreshMusicGain() {
+        val boostGain = volumeBoostPercentToMillibels(
+            percent = playerPreferences.volumeBoostPercent,
+        )
+        val replayGain = if (playerPreferences.replayGainEnabled) {
+            currentReplayGainMillibels
+        } else {
+            0
+        }
+        setEnhancerTargetGain(
+            gain = (boostGain + replayGain).coerceIn(-3500, 2500),
+        )
+    }
+
+    private fun parseReplayGainDb(value: String): Float? =
+        Regex("-?\\d+(?:\\.\\d+)?")
+            .findAll(value)
+            .lastOrNull()
+            ?.value
+            ?.toFloatOrNull()
+
     private fun setEnhancerTargetGain(gain: Int) {
-        if (loudnessEnhancer == null && gain > 0) {
+        if (loudnessEnhancer == null && gain != 0) {
             val sessionId = exoPlayer?.audioSessionId ?: return
             if (sessionId == C.AUDIO_SESSION_ID_UNSET) return
             loudnessEnhancer = runCatching { LoudnessEnhancer(sessionId) }.getOrNull() ?: return
@@ -599,7 +670,7 @@ class PlayerService : MediaSessionService() {
 
         try {
             enhancer.setTargetGain(gain)
-            enhancer.enabled = gain > 0
+            enhancer.enabled = gain != 0
             currentVolumeGain = enhancer.targetGain.toInt()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -814,7 +885,14 @@ class PlayerService : MediaSessionService() {
                         CustomCommands.LOUDNESS_GAIN_KEY,
                         0,
                     )
-                    setEnhancerTargetGain(gain = gain)
+                    val replayGain = if (playerPreferences.replayGainEnabled) {
+                        currentReplayGainMillibels
+                    } else {
+                        0
+                    }
+                    setEnhancerTargetGain(
+                        gain = (gain + replayGain).coerceIn(-3500, 2500),
+                    )
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 
@@ -1165,12 +1243,10 @@ class PlayerService : MediaSessionService() {
                 if (prefs === prev) return@collect
                 previousPrefs = prefs
 
-                if (prefs.volumeBoostPercent != prev.volumeBoostPercent) {
-                    setEnhancerTargetGain(
-                        gain = volumeBoostPercentToMillibels(
-                            percent = prefs.volumeBoostPercent,
-                        ),
-                    )
+                if (prefs.volumeBoostPercent != prev.volumeBoostPercent ||
+                    prefs.replayGainEnabled != prev.replayGainEnabled
+                ) {
+                    refreshMusicGain()
                 }
 
                 if (prefs.requireAudioFocus != prev.requireAudioFocus) {
@@ -1213,19 +1289,40 @@ class PlayerService : MediaSessionService() {
         }
     }
 
-    private fun triggerAudioFadeIn() {
+    private fun triggerAudioFadeIn(durationMs: Long = 300L) {
         val exoPlayer = this.exoPlayer ?: return
         fadeJob?.cancel()
         fadeJob = serviceScope.launch {
             val steps = 12
+            val stepDelayMs = (durationMs / steps).coerceAtLeast(1L)
             for (step in 0..steps) {
                 exoPlayer.volume = (step.toFloat() / steps).coerceIn(
                     minimumValue = 0.05f,
                     maximumValue = 1f,
                 )
-                if (step < steps) delay(25)
+                if (step < steps) delay(stepDelayMs)
             }
             exoPlayer.volume = 1f
+        }
+    }
+
+    private fun scheduleMusicCrossfadeFadeOut(mediaId: String) {
+        crossfadeJob?.cancel()
+        val fadeMs = playerPreferences.crossfadeSeconds * 1000L
+        if (fadeMs <= 0) return
+        crossfadeJob = serviceScope.launch {
+            while (true) {
+                val player = exoPlayer ?: return@launch
+                val item = player.currentMediaItem ?: return@launch
+                if (item.mediaId != mediaId || !item.isMusicItem) return@launch
+                val duration = player.duration.validDurationOrNull() ?: return@launch
+                val remainingMs = duration - player.currentPosition
+                if (remainingMs <= 0) return@launch
+                if (remainingMs <= fadeMs) {
+                    player.volume = (remainingMs.toFloat() / fadeMs).coerceIn(0.05f, 1f)
+                }
+                delay(100)
+            }
         }
     }
 
@@ -1269,6 +1366,7 @@ class PlayerService : MediaSessionService() {
         cancelPendingMediaItems()
         super.onDestroy()
         fadeJob?.cancel()
+        crossfadeJob?.cancel()
         artworkLoadJob?.cancel()
         loudnessEnhancer?.release()
         loudnessEnhancer = null

@@ -806,6 +806,7 @@ private fun resolveVisibleTracks(library: AudioLibrary, state: MusicUiState): Li
         sortAudioTracks(
             base,
             state.sortBy,
+            state.playStats,
         )
     }
     if (query.isEmpty()) return sorted
@@ -838,6 +839,8 @@ private fun MusicSortDropdownMenu(
             AudioSort.RECENTLY_ADDED to R.string.sort_recently_added,
             AudioSort.DURATION to R.string.sort_duration,
             AudioSort.ARTIST to R.string.sort_artist,
+            AudioSort.MOST_PLAYED to R.string.sort_most_played,
+            AudioSort.RECENTLY_PLAYED to R.string.sort_recently_played,
         )
     }
     DropdownMenu(

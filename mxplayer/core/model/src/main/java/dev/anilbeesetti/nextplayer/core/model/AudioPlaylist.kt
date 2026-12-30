@@ -24,11 +24,19 @@ data class AudioTrackDetails(
     val channelLayout: String? = null,
 )
 
+data class AudioPlayStat(
+    val uriString: String,
+    val playCount: Int = 0,
+    val lastPlayedTime: Long? = null,
+)
+
 enum class AudioSort {
     TITLE,
     RECENTLY_ADDED,
     DURATION,
     ARTIST,
+    MOST_PLAYED,
+    RECENTLY_PLAYED,
 }
 
 enum class AudioRepeatMode {

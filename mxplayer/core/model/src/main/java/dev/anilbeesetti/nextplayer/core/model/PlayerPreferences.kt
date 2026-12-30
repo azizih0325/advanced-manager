@@ -54,6 +54,8 @@ data class PlayerPreferences(
     val vibrateOnTrackChange: Boolean = false,
     val shakeToSkipEnabled: Boolean = false,
     val shakeToSkipCooldownSeconds: Int = 2,
+    val replayGainEnabled: Boolean = false,
+    val crossfadeSeconds: Int = 0,
 
     // Now Playing appearance (selectable from the playback screen menu)
     val nowPlayingBlurredBackdropEnabled: Boolean = true,
@@ -73,6 +75,7 @@ data class PlayerPreferences(
     val nowPlayingCoverLightSweepEnabled: Boolean = true,
     val nowPlayingTitleGlowEnabled: Boolean = true,
     val nowPlayingTrackTransitionEnabled: Boolean = true,
+    val nowPlayingLyricsEnabled: Boolean = true,
     val fadeOnStartOrSeek: Boolean = false,
 
     // Subtitle Preferences

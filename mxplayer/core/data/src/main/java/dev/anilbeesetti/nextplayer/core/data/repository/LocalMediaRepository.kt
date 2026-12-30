@@ -19,6 +19,7 @@ import dev.anilbeesetti.nextplayer.core.datastore.datasource.AppPreferencesDataS
 import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
 import dev.anilbeesetti.nextplayer.core.media.services.MediaService
 import dev.anilbeesetti.nextplayer.core.model.Folder
+import dev.anilbeesetti.nextplayer.core.model.AudioPlayStat
 import dev.anilbeesetti.nextplayer.core.model.MediaInfo
 import dev.anilbeesetti.nextplayer.core.model.Video
 import io.github.anilbeesetti.nextlib.mediainfo.MediaInfoBuilder
@@ -147,6 +148,40 @@ class LocalMediaRepository(
             )
         }
     }
+
+    override suspend fun recordMediaPlay(uri: String, duration: Long?) {
+        val preferences = appPreferencesDataSource.preferences.first()
+        val mediaUri = uri.toUri()
+        val recordHistory = !preferences.isHistoryPaused &&
+            !mediaUri.isVaultUri() &&
+            (
+                preferences.includeNetworkWatchHistory ||
+                    !NetworkUri.isNetworkUri(uri = mediaUri) ||
+                    NetworkUri.connectionIdOf(uri = mediaUri) == null
+                )
+        mediumStateDao.update(uri = uri) { state ->
+            state.copy(
+                lastPlayedTime = if (recordHistory) {
+                    System.currentTimeMillis()
+                } else {
+                    state.lastPlayedTime
+                },
+                duration = duration ?: state.duration,
+                playCount = if (recordHistory) state.playCount + 1 else state.playCount,
+            )
+        }
+    }
+
+    override fun observePlayStats(): Flow<Map<String, AudioPlayStat>> =
+        mediumStateDao.getAll().map { states ->
+            states.associate { state ->
+                state.uriString to AudioPlayStat(
+                    uriString = state.uriString,
+                    playCount = state.playCount,
+                    lastPlayedTime = state.lastPlayedTime,
+                )
+            }
+        }
 
     override suspend fun updateMediumPosition(uri: String, position: Long) {
         mediumStateDao.update(uri = uri) { it.copy(playbackPosition = position) }

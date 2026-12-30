@@ -4,10 +4,12 @@ import android.net.Uri
 import dev.anilbeesetti.nextplayer.core.data.models.VideoState
 import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.model.Folder
+import dev.anilbeesetti.nextplayer.core.model.AudioPlayStat
 import dev.anilbeesetti.nextplayer.core.model.MediaInfo
 import dev.anilbeesetti.nextplayer.core.model.Video
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 class FakeMediaRepository : MediaRepository {
@@ -57,6 +59,11 @@ class FakeMediaRepository : MediaRepository {
         duration: Long?,
     ) {
     }
+
+    override suspend fun recordMediaPlay(uri: String, duration: Long?) {
+    }
+
+    override fun observePlayStats(): Flow<Map<String, AudioPlayStat>> = flowOf(emptyMap())
 
     override suspend fun updateMediumPosition(uri: String, position: Long) {
     }
