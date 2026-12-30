@@ -20,6 +20,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -30,10 +31,13 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
@@ -290,6 +294,67 @@ class AudioPlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * Default Media3 notification with the queue position ("3 of 25") shown in
+     * the subtitle. The position is recomputed from the player every time the
+     * notification is rebuilt, so it stays correct after skips, shuffle and
+     * queue edits. MediaMetadata.subtitle carries the same text (set when the
+     * session is loaded) for the system lock-screen media controls, without
+     * polluting the artist/album fields used by the player screen.
+     *
+     * Transport order is standardized to previous / play-pause / next. In RTL
+     * locales the system mirrors the notification action row, but Media3's
+     * skip icons are not auto-mirrored, so the incoming button list is
+     * reversed here to keep Previous on the left and Next on the right (with
+     * their icons pointing left/right) in both English and Persian.
+     */
+    private inner class TrackPositionNotificationProvider(context: Context) :
+        DefaultMediaNotificationProvider(context) {
+
+        override fun getNotificationContentTitle(metadata: MediaMetadata): CharSequence? =
+            super.getNotificationContentTitle(metadata) ?: metadata.displayTitle
+
+        override fun getNotificationContentText(metadata: MediaMetadata): CharSequence? {
+            val position = currentTrackPositionText()
+            val parts = mutableListOf<String>()
+            metadata.artist?.toString()?.takeIf { it.isNotBlank() }?.let { artist ->
+                if (artist != position && artist !in parts) parts += artist
+            }
+            if (position.isNullOrBlank()) {
+                metadata.subtitle?.toString()?.takeIf { it.isNotBlank() }?.let { subtitle ->
+                    if (subtitle !in parts) parts += subtitle
+                }
+            } else if (position !in parts) {
+                parts += position
+            }
+            return parts.joinToString(" \u2022 ").takeIf { it.isNotBlank() }
+                ?: super.getNotificationContentText(metadata)
+        }
+
+        override fun getMediaButtons(
+            session: MediaSession,
+            playerCommands: Player.Commands,
+            mediaButtonPreferences: ImmutableList<CommandButton>,
+            showPauseButton: Boolean
+        ): ImmutableList<CommandButton> {
+            val buttons = super.getMediaButtons(
+                session,
+                playerCommands,
+                mediaButtonPreferences,
+                showPauseButton
+            )
+            return if (isLayoutRtl()) {
+                ImmutableList.copyOf(buttons.reversed())
+            } else {
+                buttons
+            }
+        }
+
+        private fun isLayoutRtl(): Boolean =
+            this@AudioPlaybackService.resources.configuration.layoutDirection ==
+                View.LAYOUT_DIRECTION_RTL
+    }
+
     /** Stores the A-B range; the loop becomes active once point B is after point A. */
     private fun setAbLoop(startMs: Long, endMs: Long) {
         abStartMs = startMs
@@ -432,6 +497,7 @@ class AudioPlaybackService : MediaSessionService() {
             shuffleModeEnabled = false
             addListener(playerListener)
         }
+        setMediaNotificationProvider(TrackPositionNotificationProvider(this))
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(sessionCallback)
             .setSessionActivity(
@@ -498,8 +564,23 @@ class AudioPlaybackService : MediaSessionService() {
         if (sessionId == activeSessionId && player.mediaItemCount > 0) return true
         val playbackSession = AudioPlaybackSessionStore.get(sessionId) ?: return false
         activeItems = playbackSession.items
-        val mediaItems = playbackSession.items.mapIndexedNotNull { sourceIndex, item ->
+        val builtItems = playbackSession.items.mapIndexedNotNull { sourceIndex, item ->
             item.toMediaItem(sourceIndex)
+        }
+        // Bake the 1-based queue position into every item's subtitle so the
+        // lock-screen media controls (which read MediaMetadata directly) show
+        // "current track of total" as well as the notification shade.
+        val mediaItems = builtItems.mapIndexed { queueIndex, item ->
+            val positionText = trackPositionText(queueIndex + 1, builtItems.size)
+            if (positionText == null) {
+                item
+            } else {
+                val metadata = item.mediaMetadata?.buildUpon()
+                    ?.setSubtitle(positionText)
+                    ?.build()
+                    ?: MediaMetadata.Builder().setSubtitle(positionText).build()
+                item.buildUpon().setMediaMetadata(metadata).build()
+            }
         }
         if (mediaItems.isEmpty()) return false
         val requestedSourceIndex = playbackSession.initialIndex
@@ -569,6 +650,8 @@ class AudioPlaybackService : MediaSessionService() {
                     metadataBuilder.setArtist(artist)
                 }
                 if (!album.isNullOrBlank()) metadataBuilder.setAlbumTitle(album)
+                val positionText = trackPositionText(playerIndex + 1, mediaItems.size)
+                if (positionText != null) metadataBuilder.setSubtitle(positionText)
                 val includeArtwork =
                     MusicPlayerSettingsStore.coloredNotification(this@AudioPlaybackService) &&
                         MusicPlayerSettingsStore.lockArtwork(this@AudioPlaybackService) !=
@@ -582,6 +665,25 @@ class AudioPlaybackService : MediaSessionService() {
             }
         }.getOrNull() ?: return mediaItems
         return mediaItems.toMutableList().apply { set(playerIndex, enriched) }
+    }
+
+    private fun trackPositionText(oneBasedIndex: Int, totalCount: Int): String? {
+        if (totalCount <= 0 || oneBasedIndex !in 1..totalCount) return null
+        return getString(R.string.audio_player_position, oneBasedIndex, totalCount)
+    }
+
+    /** Live position text for the current item, or null when nothing is loaded. */
+    private fun currentTrackPositionText(): String? {
+        if (!::player.isInitialized) return null
+        val totalCount = player.mediaItemCount
+        if (totalCount <= 0) return null
+        val sourceIndex = player.currentMediaItem?.mediaId?.toIntOrNull()
+        val oneBasedIndex = if (sourceIndex != null && sourceIndex in 0 until totalCount) {
+            sourceIndex + 1
+        } else {
+            player.currentMediaItemIndex + 1
+        }
+        return trackPositionText(oneBasedIndex, totalCount)
     }
 
     private fun AudioPlaybackItem.toMediaItem(sourceIndex: Int): MediaItem? {

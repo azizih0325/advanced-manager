@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -92,6 +93,9 @@ class DriveModeActivity : BaseThemedActivity() {
         val buttonsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            // Transport controls stay previous-left / next-right in every
+            // locale; without this, RTL mirrors the row in Persian.
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         buttonsRow.addView(
             bigButton(R.drawable.ic_audio_previous_24dp, R.string.audio_player_previous) {
