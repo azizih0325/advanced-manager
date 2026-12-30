@@ -64,3 +64,12 @@
 # Pdfium Android native bridge used by the internal PDF reader.
 -keep class com.shockwave.** { *; }
 
+
+# AGP 9 / R8 full mode may strip library R fields that app code reads directly
+# (e.g. com.google.android.material.R.attr.colorPrimary in BreadcrumbLayout,
+# androidx.appcompat.R.attr.* in adapters), causing NoSuchFieldError at runtime
+# when XML layouts are inflated. Keep all R inner-class int/array fields.
+-keepclassmembers class **.R$* {
+    public static final int *;
+    public static final int[] *;
+}
