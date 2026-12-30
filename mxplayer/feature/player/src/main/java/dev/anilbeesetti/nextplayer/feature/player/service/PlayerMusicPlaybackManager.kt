@@ -2,9 +2,13 @@ package dev.anilbeesetti.nextplayer.feature.player.service
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -12,6 +16,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import dev.anilbeesetti.nextplayer.core.common.di.DiQualifiers
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackManager
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackState
+import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
+import dev.anilbeesetti.nextplayer.core.model.AudioFxState
 import dev.anilbeesetti.nextplayer.core.model.AudioRepeatMode
 import dev.anilbeesetti.nextplayer.core.model.AudioTrack
 import dev.anilbeesetti.nextplayer.core.model.SleepTimerMode
@@ -35,10 +41,54 @@ import org.koin.core.annotation.Single
 class PlayerMusicPlaybackManager(
     private val context: Context,
     @Named(DiQualifiers.APPLICATION_SCOPE) private val applicationScope: CoroutineScope,
+    private val preferencesRepository: PreferencesRepository,
 ) : MusicPlaybackManager {
 
     private val _state = MutableStateFlow(MusicPlaybackState())
     override val state: StateFlow<MusicPlaybackState> = _state.asStateFlow()
+
+    private val _audioFxState = MutableStateFlow(AudioFxState())
+    override val audioFxState: StateFlow<AudioFxState> = _audioFxState.asStateFlow()
+
+    private var trackChangeVibrationArmed = false
+
+    init {
+        applicationScope.launch {
+            preferencesRepository.playerPreferences.collect { prefs ->
+                _audioFxState.update {
+                    it.copy(volumeBoostEnabled = prefs.enableVolumeBoost)
+                }
+            }
+        }
+    }
+
+    override fun updateAudioFx(audioFxState: AudioFxState) {
+        _audioFxState.value = audioFxState
+        applicationScope.launch(Dispatchers.Main) {
+            val controller = getOrCreateController() ?: return@launch
+            controller.setMusicAudioFx(audioFxState)
+            controller.playbackParameters = PlaybackParameters(
+                audioFxState.playbackSpeed,
+                audioFxState.pitch,
+            )
+        }
+    }
+
+    override fun setVolumeBoostEnabled(enabled: Boolean) {
+        applicationScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(enableVolumeBoost = enabled)
+            }
+        }
+    }
+
+    private fun vibrateOnTrackChange() {
+        if (!preferencesRepository.playerPreferences.value.vibrateOnTrackChange) return
+        val vibrator = context.getSystemService(Vibrator::class.java) ?: return
+        vibrator.vibrate(
+            VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE),
+        )
+    }
 
     private val controllerMutex = Mutex()
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -59,6 +109,12 @@ class PlayerMusicPlaybackManager(
             ) {
                 triggerSleepTimerPause(seekToStart = true)
                 return
+            }
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+            ) {
+                if (trackChangeVibrationArmed) vibrateOnTrackChange()
+                trackChangeVibrationArmed = true
             }
             mediaController?.let(::syncFromPlayer)
         }
@@ -118,7 +174,9 @@ class PlayerMusicPlaybackManager(
 
         applicationScope.launch(Dispatchers.Main) {
             val controller = getOrCreateController() ?: return@launch
-            val mediaItems = uniqueTracks.map { it.toMediaItem() }
+            val mediaItems = uniqueTracks.mapIndexed { index, track ->
+                track.toMediaItem(index = index, total = uniqueTracks.size)
+            }
             controller.shuffleModeEnabled = shuffle
             controller.setMediaItems(
                 mediaItems,
@@ -660,15 +718,21 @@ class PlayerMusicPlaybackManager(
         }
     }
 
-    private fun AudioTrack.toMediaItem(): MediaItem {
+    private fun AudioTrack.toMediaItem(index: Int = -1, total: Int = 0): MediaItem {
         val artworkUri = albumArtUriString.takeIf { it.isNotBlank() }?.toUri()
+        // The default Media3 notification (and lock-screen media controls)
+        // show the artist field, so append the queue position ("3/12") there
+        // to make the current track / total count visible everywhere.
+        val positionSuffix = if (index >= 0 && total > 0) " • ${index + 1}/$total" else ""
+        val artistWithPosition = (artist + positionSuffix).ifBlank { null }
         return MediaItem.Builder()
             .setMediaId(uriString)
             .setUri(uriString)
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)
-                    .setArtist(artist.ifBlank { null })
+                    .setArtist(artistWithPosition)
+                    .setDisplaySubtitle(artistWithPosition)
                     .setAlbumTitle(album.ifBlank { null })
                     .setArtworkUri(artworkUri)
                     .setDurationMs(duration)

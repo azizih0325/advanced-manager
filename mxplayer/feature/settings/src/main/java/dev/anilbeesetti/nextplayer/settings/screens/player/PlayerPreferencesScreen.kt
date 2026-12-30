@@ -229,6 +229,15 @@ private fun PlayerPreferencesScreenContent(
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay) },
                 )
                 PreferenceSwitch(
+                    title = stringResource(id = R.string.vibrate_on_track_change),
+                    description = stringResource(
+                        id = R.string.vibrate_on_track_change_description,
+                    ),
+                    icon = NextIcons.Tap,
+                    isChecked = state.preferences.vibrateOnTrackChange,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleVibrateOnTrackChange) },
+                )
+                PreferenceSwitch(
                     title = stringResource(id = R.string.remember_brightness_level),
                     description = stringResource(
                         id = R.string.remember_brightness_level_description,

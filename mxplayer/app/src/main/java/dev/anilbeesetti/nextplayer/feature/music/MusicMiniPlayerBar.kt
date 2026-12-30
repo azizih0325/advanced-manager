@@ -1,5 +1,30 @@
 package dev.anilbeesetti.nextplayer.feature.music
 
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Dialog
+import dev.anilbeesetti.nextplayer.core.model.AudioFxEffect
+import dev.anilbeesetti.nextplayer.core.model.AudioFxState
+import dev.anilbeesetti.nextplayer.core.model.AudioPlaylistSummary
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +61,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -52,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -60,6 +88,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import dev.anilbeesetti.nextplayer.core.common.Utils
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackState
@@ -94,11 +123,38 @@ fun MusicMiniPlayerBar(
     onRemoveFromQueue: (Int) -> Unit = {},
     onMoveQueueItem: (Int, Int) -> Unit = { _, _ -> },
     onStop: () -> Unit,
+    audioFxState: AudioFxState = AudioFxState(),
+    playlists: List<AudioPlaylistSummary> = emptyList(),
+    onUpdateAudioFx: (AudioFxState) -> Unit = {},
+    onSetVolumeBoost: (Boolean) -> Unit = {},
+    onAddToPlaylist: (Long, String) -> Unit = { _, _ -> },
+    onCreatePlaylist: (String, String) -> Unit = { _, _ -> },
+    onDeleteTrack: (AudioTrack) -> Unit = {},
+    onHideTrack: (AudioTrack) -> Unit = {},
+    onPlayTracks: (List<AudioTrack>) -> Unit = {},
+    onLoadCollectionTracks: suspend (AudioTrack, Boolean) -> List<AudioTrack> =
+        { _, _ -> emptyList() },
     modifier: Modifier = Modifier,
 ) {
     var showNowPlayingSheet by rememberSaveable { mutableStateOf(false) }
     var showSleepTimerSheet by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
+    var showMenu by rememberSaveable { mutableStateOf(false) }
+    var showFxSheet by rememberSaveable { mutableStateOf(false) }
+    var showSoundSheet by rememberSaveable { mutableStateOf(false) }
+    var showArtworkDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var showAddPlaylistSheet by rememberSaveable { mutableStateOf(false) }
+    var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var collectionByAlbum by rememberSaveable { mutableStateOf(true) }
+    var showCollectionDialog by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    // The music playback UI always uses a left-to-right layout, including
+    // when the app locale is right-to-left (e.g. Persian).
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Ltr,
+    ) {
 
     AnimatedVisibility(
         visible = playbackState.shouldShowMiniPlayer,
@@ -225,11 +281,15 @@ fun MusicMiniPlayerBar(
             onDismissRequest = { showNowPlayingSheet = false },
             sheetState = sheetState,
             containerColor = MxAmoledBlack,
+            dragHandle = null,
+            modifier = Modifier.fillMaxHeight(),
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
+                    .padding(top = 16.dp)
                     .padding(bottom = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -239,10 +299,10 @@ fun MusicMiniPlayerBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    IconButton(onClick = { showQueueSheet = true }) {
+                    IconButton(onClick = { showNowPlayingSheet = false }) {
                         Icon(
-                            imageVector = NextIcons.QueueMusic,
-                            contentDescription = stringResource(R.string.queue),
+                            imageVector = NextIcons.Close,
+                            contentDescription = stringResource(R.string.close_player),
                             tint = Color.White,
                         )
                     }
@@ -272,16 +332,139 @@ fun MusicMiniPlayerBar(
                             )
                         }
                     }
-                    IconButton(onClick = { showSleepTimerSheet = true }) {
-                        Icon(
-                            imageVector = NextIcons.Bedtime,
-                            contentDescription = stringResource(R.string.sleep_timer),
-                            tint = if (playbackState.sleepTimerMode != SleepTimerMode.OFF) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.White
-                            },
-                        )
+                    Box {
+                        IconButton(onClick = { showMenu = true }) {
+                            Icon(
+                                imageVector = NextIcons.MoreVert,
+                                contentDescription = stringResource(R.string.more),
+                                tint = Color.White,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.view_artwork)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Image,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showArtworkDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.album)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Album,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    collectionByAlbum = true
+                                    showCollectionDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.artist)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.MusicNote,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    collectionByAlbum = false
+                                    showCollectionDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.add_to_playlist)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.PlaylistAdd,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showAddPlaylistSheet = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Share,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    shareAudioTrack(context = context, track = track)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.set_as_ringtone)) },
+                                onClick = {
+                                    showMenu = false
+                                    when (setAsRingtone(context = context, track = track)) {
+                                        RINGTONE_RESULT_SET -> Toast.makeText(
+                                            context,
+                                            R.string.ringtone_set,
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+
+                                        RINGTONE_RESULT_PERMISSION -> Toast.makeText(
+                                            context,
+                                            R.string.ringtone_permission_needed,
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+
+                                        else -> Unit
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.hide)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.HideSource,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onHideTrack(track)
+                                    showNowPlayingSheet = false
+                                    Toast.makeText(
+                                        context,
+                                        R.string.moved_to_private_folder,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Delete,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showDeleteConfirm = true
+                                },
+                            )
+                        }
                     }
                 }
 
@@ -325,9 +508,17 @@ fun MusicMiniPlayerBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val positionText = if (playbackState.queue.isNotEmpty() &&
+                            playbackState.currentIndex >= 0
+                        ) {
+                            "${playbackState.currentIndex + 1}/${playbackState.queue.size}"
+                        } else {
+                            null
+                        }
                         val artistAlbum = listOfNotNull(
                             track.artist.takeIf { it.isNotBlank() },
                             track.album.takeIf { it.isNotBlank() },
+                            positionText,
                         ).joinToString(separator = " • ")
                         Text(
                             text = artistAlbum.ifBlank { stringResource(R.string.unknown_artist) },
@@ -487,6 +678,80 @@ fun MusicMiniPlayerBar(
                         )
                     }
                 }
+                val audioManager = remember {
+                    context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                }
+                val maxVolume = remember {
+                    audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                }
+                var volumeLevel by remember {
+                    mutableStateOf(
+                        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat(),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = NextIcons.VolumeUp,
+                        contentDescription = stringResource(R.string.volume),
+                        tint = MxMutedText,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Slider(
+                        value = volumeLevel,
+                        onValueChange = { newVolume ->
+                            volumeLevel = newVolume
+                            audioManager.setStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                newVolume.toInt(),
+                                0,
+                            )
+                        },
+                        valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = NextIcons.VolumeUp,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    NowPlayingActionButton(
+                        icon = NextIcons.QueueMusic,
+                        label = stringResource(R.string.queue),
+                        onClick = { showQueueSheet = true },
+                    )
+                    NowPlayingActionButton(
+                        icon = NextIcons.GraphicEq,
+                        label = stringResource(R.string.equalizer),
+                        onClick = { showFxSheet = true },
+                    )
+                    NowPlayingActionButton(
+                        icon = NextIcons.VolumeUp,
+                        label = stringResource(R.string.sound_settings),
+                        onClick = { showSoundSheet = true },
+                    )
+                    NowPlayingActionButton(
+                        icon = NextIcons.Bedtime,
+                        label = stringResource(R.string.sleep_timer),
+                        tint = if (playbackState.sleepTimerMode != SleepTimerMode.OFF) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.White
+                        },
+                        onClick = { showSleepTimerSheet = true },
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
             }
         }
@@ -512,6 +777,109 @@ fun MusicMiniPlayerBar(
             onMoveTrack = onMoveQueueItem,
             onDismiss = { showQueueSheet = false },
         )
+    }
+
+    if (showFxSheet) {
+        MusicAudioFxBottomSheet(
+            audioFxState = audioFxState,
+            onUpdate = onUpdateAudioFx,
+            onDismiss = { showFxSheet = false },
+        )
+    }
+
+    if (showSoundSheet) {
+        MusicSoundSettingsBottomSheet(
+            audioFxState = audioFxState,
+            onUpdate = onUpdateAudioFx,
+            onSetVolumeBoost = onSetVolumeBoost,
+            onDismiss = { showSoundSheet = false },
+        )
+    }
+
+    val dialogTrack = playbackState.currentTrack
+
+    if (showArtworkDialog && dialogTrack != null) {
+        MusicArtworkDialog(
+            track = dialogTrack,
+            onDismiss = { showArtworkDialog = false },
+        )
+    }
+
+    if (showDeleteConfirm && dialogTrack != null) {
+        DeleteTracksDialog(
+            count = 1,
+            onConfirm = {
+                showDeleteConfirm = false
+                onDeleteTrack(dialogTrack)
+                showNowPlayingSheet = false
+                Toast.makeText(
+                    context,
+                    R.string.track_deleted,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+            onDismiss = { showDeleteConfirm = false },
+        )
+    }
+
+    if (showAddPlaylistSheet && dialogTrack != null) {
+        AddToPlaylistBottomSheet(
+            playlists = playlists,
+            onSelectPlaylist = { playlistId ->
+                onAddToPlaylist(playlistId, dialogTrack.uriString)
+                showAddPlaylistSheet = false
+                Toast.makeText(
+                    context,
+                    context.resources.getQuantityString(
+                        R.plurals.added_tracks_to_playlist,
+                        1,
+                        1,
+                    ),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+            onCreateNewClick = {
+                showAddPlaylistSheet = false
+                showCreatePlaylistDialog = true
+            },
+            onDismiss = { showAddPlaylistSheet = false },
+        )
+    }
+
+    if (showCreatePlaylistDialog && dialogTrack != null) {
+        PlaylistNameDialog(
+            title = stringResource(R.string.create_playlist),
+            confirmLabel = stringResource(R.string.create_playlist),
+            onConfirm = { name ->
+                onCreatePlaylist(name, dialogTrack.uriString)
+                showCreatePlaylistDialog = false
+                Toast.makeText(
+                    context,
+                    context.resources.getQuantityString(
+                        R.plurals.added_tracks_to_playlist,
+                        1,
+                        1,
+                    ),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+            onDismiss = { showCreatePlaylistDialog = false },
+        )
+    }
+
+    if (showCollectionDialog && dialogTrack != null) {
+        MusicCollectionDialog(
+            track = dialogTrack,
+            byAlbum = collectionByAlbum,
+            onLoadTracks = onLoadCollectionTracks,
+            onPlayTracks = { tracks ->
+                onPlayTracks(tracks)
+                showCollectionDialog = false
+                showNowPlayingSheet = false
+            },
+            onDismiss = { showCollectionDialog = false },
+        )
+    }
     }
 }
 
@@ -783,6 +1151,465 @@ private fun ReorderableCollectionItemScope.QueueTrackRow(
                     tint = MxMutedText,
                     modifier = Modifier.size(18.dp),
                 )
+            }
+        }
+    }
+}
+
+private const val RINGTONE_RESULT_FAILED = 0
+private const val RINGTONE_RESULT_SET = 1
+private const val RINGTONE_RESULT_PERMISSION = 2
+
+private fun shareAudioTrack(context: Context, track: AudioTrack) {
+    val mimeType = track.mimeType.takeIf { it.contains('/') } ?: "audio/*"
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_STREAM, track.uriString.toUri())
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, track.title))
+}
+
+private fun setAsRingtone(context: Context, track: AudioTrack): Int = try {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+        !Settings.System.canWrite(context)
+    ) {
+        val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+        RINGTONE_RESULT_PERMISSION
+    } else {
+        val success = RingtoneManager.setActualDefaultRingtoneUri(
+            context,
+            RingtoneManager.TYPE_RINGTONE,
+            track.uriString.toUri(),
+        )
+        if (success) RINGTONE_RESULT_SET else RINGTONE_RESULT_FAILED
+    }
+} catch (e: Exception) {
+    RINGTONE_RESULT_FAILED
+}
+
+@Composable
+private fun NowPlayingActionButton(
+    icon: ImageVector,
+    label: String,
+    tint: Color = Color.White,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MxMutedText,
+            maxLines = 1,
+        )
+    }
+}
+
+private fun fxPreviewBands(effect: AudioFxEffect, current: List<Float>): List<Float> =
+    when (effect) {
+        AudioFxEffect.NONE, AudioFxEffect.ROTATE_3D -> current
+        AudioFxEffect.TUBE -> listOf(5f, 4f, 3f, 1f, 0f, -1f, -2f, -3f, -4f, -5f)
+        AudioFxEffect.BASS_TONE -> listOf(7f, 6f, 4f, 1f, 0f, 0f, 0f, 0f, -1f, -2f)
+        AudioFxEffect.SURROUND -> List(AudioFxState.EQ_BAND_COUNT) { 0f }
+        AudioFxEffect.MAGIC -> listOf(3f, 2f, 0f, -1f, 0f, -1f, 0f, 2f, 3f, 4f)
+        AudioFxEffect.LIVE_TREBLE -> listOf(-2f, -1f, 0f, 0f, 1f, 2f, 3f, 4f, 6f, 7f)
+    }
+
+private fun fxPreviewBass(effect: AudioFxEffect, current: Int): Int = when (effect) {
+    AudioFxEffect.NONE, AudioFxEffect.ROTATE_3D -> current
+    AudioFxEffect.TUBE -> 45
+    AudioFxEffect.BASS_TONE -> 85
+    AudioFxEffect.SURROUND -> 20
+    AudioFxEffect.MAGIC -> 30
+    AudioFxEffect.LIVE_TREBLE -> 10
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicAudioFxBottomSheet(
+    audioFxState: AudioFxState,
+    onUpdate: (AudioFxState) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val effects = listOf(
+        AudioFxEffect.NONE to R.string.effect_default,
+        AudioFxEffect.TUBE to R.string.effect_tube,
+        AudioFxEffect.ROTATE_3D to R.string.effect_rotate_3d,
+        AudioFxEffect.BASS_TONE to R.string.effect_bass_tone,
+        AudioFxEffect.SURROUND to R.string.effect_surround,
+        AudioFxEffect.MAGIC to R.string.effect_magic,
+        AudioFxEffect.LIVE_TREBLE to R.string.effect_live_treble,
+    )
+    val displayBands = fxPreviewBands(audioFxState.effect, audioFxState.eqBandsDb)
+    val displayBass = fxPreviewBass(audioFxState.effect, audioFxState.bassBoost)
+    val bandLabels = listOf(
+        "31Hz", "62Hz", "125Hz", "250Hz", "500Hz",
+        "1KHz", "2KHz", "4KHz", "8KHz", "16KHz",
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MxCardSurface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.audio_effects),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+            effects.chunked(3).forEach { rowEffects ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowEffects.forEach { (effect, labelRes) ->
+                        FilterChip(
+                            selected = audioFxState.effect == effect,
+                            onClick = {
+                                onUpdate(audioFxState.copy(effect = effect))
+                            },
+                            label = { Text(stringResource(labelRes)) },
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = MxElevatedCard)
+            Text(
+                text = stringResource(R.string.equalizer),
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.White,
+            )
+            bandLabels.forEachIndexed { index, label ->
+                val bandDb = displayBands.getOrElse(index) { 0f }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MxMutedText,
+                        modifier = Modifier.width(52.dp),
+                    )
+                    Slider(
+                        value = bandDb,
+                        onValueChange = { newValue ->
+                            val newBands = displayBands.toMutableList().apply {
+                                if (index <= lastIndex) this[index] = newValue
+                            }
+                            onUpdate(
+                                audioFxState.copy(
+                                    eqEnabled = true,
+                                    effect = AudioFxEffect.NONE,
+                                    eqBandsDb = newBands,
+                                ),
+                            )
+                        },
+                        valueRange = AudioFxState.EQ_MIN_DB..AudioFxState.EQ_MAX_DB,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "${bandDb.toInt()}dB",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        modifier = Modifier.width(44.dp),
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.bass_boost),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MxMutedText,
+                    modifier = Modifier.width(52.dp),
+                )
+                Slider(
+                    value = displayBass.toFloat(),
+                    onValueChange = { newValue ->
+                        onUpdate(
+                            audioFxState.copy(
+                                effect = AudioFxEffect.NONE,
+                                bassBoost = newValue.toInt(),
+                            ),
+                        )
+                    },
+                    valueRange = 0f..100f,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "$displayBass%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White,
+                    modifier = Modifier.width(44.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicSoundSettingsBottomSheet(
+    audioFxState: AudioFxState,
+    onUpdate: (AudioFxState) -> Unit,
+    onSetVolumeBoost: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MxCardSurface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.sound_settings),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.volume_boost),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White,
+                    )
+                    Text(
+                        text = stringResource(R.string.volume_boost_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MxMutedText,
+                    )
+                }
+                Switch(
+                    checked = audioFxState.volumeBoostEnabled,
+                    onCheckedChange = onSetVolumeBoost,
+                )
+            }
+            HorizontalDivider(color = MxElevatedCard)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.speed),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    modifier = Modifier.width(64.dp),
+                )
+                Slider(
+                    value = audioFxState.playbackSpeed,
+                    onValueChange = { newValue ->
+                        onUpdate(audioFxState.copy(playbackSpeed = newValue))
+                    },
+                    valueRange = 0.5f..2f,
+                    steps = 14,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "%.1f×".format(audioFxState.playbackSpeed),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    modifier = Modifier.width(48.dp),
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.pitch),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    modifier = Modifier.width(64.dp),
+                )
+                Slider(
+                    value = audioFxState.pitch,
+                    onValueChange = { newValue ->
+                        onUpdate(audioFxState.copy(pitch = newValue))
+                    },
+                    valueRange = 0.5f..1.5f,
+                    steps = 19,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "%.2f×".format(audioFxState.pitch),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    modifier = Modifier.width(48.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicArtworkDialog(track: AudioTrack, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MxCardSurface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(320.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = NextIcons.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(96.dp),
+                )
+                if (track.albumArtUriString.isNotBlank()) {
+                    AsyncImage(
+                        model = track.albumArtUriString,
+                        contentDescription = track.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MusicCollectionDialog(
+    track: AudioTrack,
+    byAlbum: Boolean,
+    onLoadTracks: suspend (AudioTrack, Boolean) -> List<AudioTrack>,
+    onPlayTracks: (List<AudioTrack>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var tracks by remember(track.uriString, byAlbum) {
+        mutableStateOf(emptyList<AudioTrack>())
+    }
+    LaunchedEffect(track.uriString, byAlbum) {
+        tracks = onLoadTracks(track, byAlbum)
+    }
+    val title = if (byAlbum) {
+        track.album.ifBlank { stringResource(R.string.album) }
+    } else {
+        track.artist.ifBlank { stringResource(R.string.unknown_artist) }
+    }
+    val subtitle = if (byAlbum) {
+        track.artist.ifBlank { stringResource(R.string.unknown_artist) }
+    } else {
+        track.album
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MxCardSurface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MxElevatedCard),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = NextIcons.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp),
+                        )
+                        if (track.albumArtUriString.isNotBlank()) {
+                            AsyncImage(
+                                model = track.albumArtUriString,
+                                contentDescription = title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MxMutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.tracks_count,
+                                tracks.size,
+                                tracks.size,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    Button(
+                        onClick = { onPlayTracks(tracks) },
+                        enabled = tracks.isNotEmpty(),
+                    ) {
+                        Text(stringResource(R.string.play))
+                    }
+                }
             }
         }
     }

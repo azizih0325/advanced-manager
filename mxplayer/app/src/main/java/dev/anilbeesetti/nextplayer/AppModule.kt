@@ -9,8 +9,11 @@ import coil3.request.crossfade
 import dev.anilbeesetti.nextplayer.core.common.di.DispatchersModule
 import dev.anilbeesetti.nextplayer.core.data.DataModule
 import dev.anilbeesetti.nextplayer.core.data.repository.AudioPlaylistRepository
+import dev.anilbeesetti.nextplayer.core.data.repository.AudioRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackManager
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
+import dev.anilbeesetti.nextplayer.core.data.repository.VaultRepository
+import dev.anilbeesetti.nextplayer.core.media.services.MediaOperationsService
 import dev.anilbeesetti.nextplayer.core.model.ThumbnailGenerationStrategy
 import dev.anilbeesetti.nextplayer.feature.music.MusicModule
 import dev.anilbeesetti.nextplayer.feature.network.NetworkModule
@@ -46,10 +49,16 @@ class AppModule {
         preferencesRepository: PreferencesRepository,
         musicPlaybackManager: MusicPlaybackManager,
         audioPlaylistRepository: AudioPlaylistRepository,
+        audioRepository: AudioRepository,
+        vaultRepository: VaultRepository,
+        mediaOperationsService: MediaOperationsService,
     ) = MainViewModel(
         preferencesRepository = preferencesRepository,
         musicPlaybackManager = musicPlaybackManager,
         audioPlaylistRepository = audioPlaylistRepository,
+        audioRepository = audioRepository,
+        vaultRepository = vaultRepository,
+        mediaOperationsService = mediaOperationsService,
     )
 
     @Single

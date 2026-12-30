@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.core.data.repository
 
+import dev.anilbeesetti.nextplayer.core.model.AudioFxState
 import dev.anilbeesetti.nextplayer.core.model.AudioRepeatMode
 import dev.anilbeesetti.nextplayer.core.model.AudioTrack
 import dev.anilbeesetti.nextplayer.core.model.SleepTimerMode
@@ -31,6 +32,12 @@ data class MusicPlaybackState(
 
 interface MusicPlaybackManager {
     val state: StateFlow<MusicPlaybackState>
+
+    val audioFxState: StateFlow<AudioFxState>
+
+    fun updateAudioFx(audioFxState: AudioFxState)
+
+    fun setVolumeBoostEnabled(enabled: Boolean)
 
     fun playTracks(tracks: List<AudioTrack>, startIndex: Int = 0, shuffle: Boolean = false)
 

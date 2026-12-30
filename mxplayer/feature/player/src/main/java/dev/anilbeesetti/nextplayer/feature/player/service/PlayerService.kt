@@ -142,6 +142,7 @@ class PlayerService : MediaSessionService() {
     private var pendingAudioSelection: Pair<String, Uri>? = null
 
     private var loudnessEnhancer: LoudnessEnhancer? = null
+    private val musicAudioFxController = MusicAudioEffectsController()
     private var currentVolumeGain: Int = 0
     private var fadeJob: Job? = null
 
@@ -568,6 +569,7 @@ class PlayerService : MediaSessionService() {
 
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             super.onAudioSessionIdChanged(audioSessionId)
+            musicAudioFxController.attach(audioSessionId)
             if (!playerPreferences.enableVolumeBoost) return
             if (audioSessionId == C.AUDIO_SESSION_ID_UNSET) return
             try {
@@ -817,6 +819,11 @@ class PlayerService : MediaSessionService() {
                             )
                         },
                     )
+                }
+
+                CustomCommands.SET_MUSIC_AUDIO_FX -> {
+                    musicAudioFxController.update(args.toAudioFxState())
+                    return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 
                 CustomCommands.SET_VIDEO_DECODER_MODE -> {
@@ -1247,6 +1254,7 @@ class PlayerService : MediaSessionService() {
         artworkLoadJob?.cancel()
         loudnessEnhancer?.release()
         loudnessEnhancer = null
+        musicAudioFxController.release()
         mediaSession?.run {
             player.clearMediaItems()
             player.stop()

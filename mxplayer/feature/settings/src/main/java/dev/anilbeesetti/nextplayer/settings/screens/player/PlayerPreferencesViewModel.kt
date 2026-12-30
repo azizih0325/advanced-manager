@@ -55,6 +55,8 @@ class PlayerPreferencesViewModel(
             is PlayerPreferencesUiEvent.ToggleAutoPip -> toggleAutoPip()
 
             is PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay -> toggleAutoBackgroundPlay()
+            is PlayerPreferencesUiEvent.ToggleVibrateOnTrackChange ->
+                toggleVibrateOnTrackChange()
 
             is PlayerPreferencesUiEvent.ToggleRememberBrightnessLevel ->
                 toggleRememberBrightnessLevel()
@@ -123,6 +125,14 @@ class PlayerPreferencesViewModel(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(autoBackgroundPlay = !it.autoBackgroundPlay)
+            }
+        }
+    }
+
+    private fun toggleVibrateOnTrackChange() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(vibrateOnTrackChange = !it.vibrateOnTrackChange)
             }
         }
     }
@@ -205,6 +215,7 @@ sealed interface PlayerPreferencesUiEvent {
     data object ToggleTunneledPlayback : PlayerPreferencesUiEvent
     data object ToggleAutoPip : PlayerPreferencesUiEvent
     data object ToggleAutoBackgroundPlay : PlayerPreferencesUiEvent
+    data object ToggleVibrateOnTrackChange : PlayerPreferencesUiEvent
     data object ToggleRememberBrightnessLevel : PlayerPreferencesUiEvent
     data object ToggleRememberSelections : PlayerPreferencesUiEvent
     data class UpdatePreferredPlayerOrientation(val value: ScreenOrientation) :

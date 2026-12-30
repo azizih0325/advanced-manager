@@ -145,6 +145,8 @@ class MainActivity : FragmentActivity() {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val musicPlaybackState by viewModel.musicPlaybackState.collectAsStateWithLifecycle()
             val favoriteAudioUris by viewModel.favoriteAudioUris.collectAsStateWithLifecycle()
+            val musicAudioFxState by viewModel.musicAudioFxState.collectAsStateWithLifecycle()
+            val musicPlaylists by viewModel.musicPlaylists.collectAsStateWithLifecycle()
             val shouldUseDarkTheme = shouldUseDarkTheme(state = state)
 
             LaunchedEffect(key1 = shouldUseDarkTheme) {
@@ -253,6 +255,16 @@ class MainActivity : FragmentActivity() {
                                 onRemoveFromQueue = viewModel::removeFromMusicQueue,
                                 onMoveQueueItem = viewModel::moveMusicQueueItem,
                                 onStop = viewModel::stopMusic,
+                                audioFxState = musicAudioFxState,
+                                playlists = musicPlaylists,
+                                onUpdateAudioFx = viewModel::updateMusicAudioFx,
+                                onSetVolumeBoost = viewModel::setMusicVolumeBoost,
+                                onAddToPlaylist = viewModel::addMusicTrackToPlaylist,
+                                onCreatePlaylist = viewModel::createMusicPlaylist,
+                                onDeleteTrack = viewModel::deleteMusicTrack,
+                                onHideTrack = viewModel::hideMusicTrack,
+                                onPlayTracks = viewModel::playMusicTracks,
+                                onLoadCollectionTracks = viewModel::musicCollectionTracks,
                             )
                         },
                     ) { layoutPaddingValues ->

@@ -15,7 +15,7 @@ data class PlayerPreferences(
     val autoplay: Boolean = true,
     val enableTunneledPlayback: Boolean = false,
     val autoPip: Boolean = true,
-    val autoBackgroundPlay: Boolean = false,
+    val autoBackgroundPlay: Boolean = true,
     val loopMode: LoopMode = LoopMode.OFF,
 
     // Controls (Gestures)
@@ -50,6 +50,7 @@ data class PlayerPreferences(
     val requireAudioFocus: Boolean = true,
     val showSystemVolumePanel: Boolean = true,
     val enableVolumeBoost: Boolean = false,
+    val vibrateOnTrackChange: Boolean = false,
     val fadeOnStartOrSeek: Boolean = false,
 
     // Subtitle Preferences

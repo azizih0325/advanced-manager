@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -99,10 +102,15 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.MxRedBadge
 fun MusicScreen(viewModel: MusicViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    MusicScreenContent(
-        state = state,
-        onAction = viewModel::onAction,
-    )
+    // The music library uses a left-to-right layout even in RTL locales.
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Ltr,
+    ) {
+        MusicScreenContent(
+            state = state,
+            onAction = viewModel::onAction,
+        )
+    }
 }
 
 @OptIn(
@@ -418,6 +426,21 @@ internal fun MusicScreenContent(state: MusicUiState, onAction: (MusicAction) -> 
                             16.dp
 
                     Column(modifier = Modifier.fillMaxSize()) {
+                        if (!isSubViewOpen && !state.isSearchActive) {
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.tracks_count,
+                                    libraryState.value.tracks.size,
+                                    libraryState.value.tracks.size,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MxMutedText,
+                                modifier = Modifier.padding(
+                                    horizontal = 16.dp,
+                                    vertical = 4.dp,
+                                ),
+                            )
+                        }
                         if (!isSubViewOpen) {
                             MusicTabSelector(
                                 selectedTab = state.selectedTab,

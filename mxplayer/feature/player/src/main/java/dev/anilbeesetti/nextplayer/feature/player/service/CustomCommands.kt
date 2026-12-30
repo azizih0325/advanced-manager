@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import dev.anilbeesetti.nextplayer.core.model.AudioFxEffect
+import dev.anilbeesetti.nextplayer.core.model.AudioFxState
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderRecoveryState
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderRecoveryStatus
@@ -30,6 +32,7 @@ enum class CustomCommands(val customAction: String) {
     SET_VIDEO_DECODER_MODE(customAction = "SET_VIDEO_DECODER_MODE"),
     SET_AUDIO_DECODER_MODE(customAction = "SET_AUDIO_DECODER_MODE"),
     TRY_DECODER_FALLBACK(customAction = "TRY_DECODER_FALLBACK"),
+    SET_MUSIC_AUDIO_FX(customAction = "SET_MUSIC_AUDIO_FX"),
     ;
 
     val sessionCommand = SessionCommand(
@@ -63,6 +66,10 @@ enum class CustomCommands(val customAction: String) {
         const val DECODER_RECOVERY_STATUS_KEY = "decoder_recovery_status"
         const val DECODER_RECOVERY_TRACK_TYPE_KEY = "decoder_recovery_track_type"
         const val UNSUPPORTED_DECODER_MODE_KEY = "unsupported_decoder_mode"
+        const val MUSIC_FX_EQ_ENABLED_KEY = "music_fx_eq_enabled"
+        const val MUSIC_FX_EQ_BANDS_KEY = "music_fx_eq_bands"
+        const val MUSIC_FX_BASS_KEY = "music_fx_bass"
+        const val MUSIC_FX_EFFECT_KEY = "music_fx_effect"
     }
 }
 
@@ -273,6 +280,34 @@ suspend fun MediaController.tryDecoderFallback(): Boolean {
     ).await()
     return result.resultCode == SessionResult.RESULT_SUCCESS
 }
+
+suspend fun MediaController.setMusicAudioFx(audioFxState: AudioFxState): Boolean {
+    val args = Bundle().apply {
+        putBoolean(CustomCommands.MUSIC_FX_EQ_ENABLED_KEY, audioFxState.eqEnabled)
+        putFloatArray(
+            CustomCommands.MUSIC_FX_EQ_BANDS_KEY,
+            audioFxState.eqBandsDb.toFloatArray(),
+        )
+        putInt(CustomCommands.MUSIC_FX_BASS_KEY, audioFxState.bassBoost)
+        putString(CustomCommands.MUSIC_FX_EFFECT_KEY, audioFxState.effect.name)
+    }
+    return sendCustomCommand(
+        CustomCommands.SET_MUSIC_AUDIO_FX.sessionCommand,
+        args,
+    ).await().resultCode == SessionResult.RESULT_SUCCESS
+}
+
+internal fun Bundle.toAudioFxState(): AudioFxState = AudioFxState(
+    eqEnabled = getBoolean(CustomCommands.MUSIC_FX_EQ_ENABLED_KEY),
+    eqBandsDb = getFloatArray(CustomCommands.MUSIC_FX_EQ_BANDS_KEY)
+        ?.toList()
+        ?.takeIf { it.isNotEmpty() }
+        ?: AudioFxState.DEFAULT_EQ_BANDS,
+    bassBoost = getInt(CustomCommands.MUSIC_FX_BASS_KEY),
+    effect = AudioFxEffect.entries.find {
+        it.name == getString(CustomCommands.MUSIC_FX_EFFECT_KEY)
+    } ?: AudioFxEffect.NONE,
+)
 
 internal fun Bundle.decoderMode(key: String): DecoderMode? {
     val value = getString(key) ?: return null
