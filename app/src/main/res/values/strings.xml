@@ -1730,5 +1730,32 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="music_themes_title">Backgrounds</string>
     <string name="music_themes_gallery">Gallery</string>
     <string name="music_themes_applied">Background applied</string>
+    <string name="audio_pitch_value">Pitch: %1$d</string>
+    <string name="audio_speed_value">Speed: x%1$s</string>
+    <string name="audio_speed_slow">Slow</string>
+    <string name="audio_speed_normal">Normal</string>
+    <string name="audio_speed_fast">Fast</string>
+    <string name="audio_more_add_to">Add to</string>
+    <string name="audio_more_artwork">Artwork</string>
+    <string name="audio_more_ringtone">Ringtone</string>
+    <string name="audio_more_hide">Hide</string>
+    <string name="audio_more_hidden">Track hidden</string>
+    <string name="audio_more_deleted">Deleted</string>
+    <string name="music_settings_hidden_tracks">Hidden tracks</string>
+    <string name="music_settings_hidden_tracks_empty">No hidden tracks</string>
+    <string name="sound_effects_page_title">Sound Effect</string>
+    <string name="sound_effects_in_use">In use</string>
+    <string name="sound_effects_not_used">Not in use</string>
+    <string name="sound_effects_volume">Volume</string>
+    <string name="sound_effects_section">Audio effects</string>
+    <string name="sound_effects_effect_label">Effect:</string>
+    <string name="sound_effects_none">None</string>
+    <string name="sound_effects_use">USE</string>
+    <string name="sound_effect_electronic_tube">Electronic tube</string>
+    <string name="sound_effect_3d_rotate">3D rotate</string>
+    <string name="sound_effect_tone_low">Tone low</string>
+    <string name="sound_effect_surround">Surround sound</string>
+    <string name="sound_effect_magic">Magic sound</string>
+    <string name="sound_effect_live_treble">Live treble</string>
 </resources>
 

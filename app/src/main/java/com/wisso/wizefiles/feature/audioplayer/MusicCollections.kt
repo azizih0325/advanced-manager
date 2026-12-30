@@ -242,3 +242,24 @@ object LibraryFoldersStore {
         }
     }
 }
+
+
+/**** Tracks hidden from the library via the player more-options sheet. */
+object HiddenTracksStore {
+    private const val KEY = "hidden_tracks"
+
+    fun paths(context: Context): Set<String> =
+        MusicCollectionsPrefs.readJoined(context, KEY).toSet()
+
+    fun isHidden(context: Context, path: String): Boolean =
+        path.isNotBlank() && path in paths(context)
+
+    fun hide(context: Context, path: String) {
+        if (path.isBlank()) return
+        MusicCollectionsPrefs.writeJoined(context, KEY, (paths(context) + path).toList())
+    }
+
+    fun unhide(context: Context, path: String) {
+        MusicCollectionsPrefs.writeJoined(context, KEY, (paths(context) - path).toList())
+    }
+}

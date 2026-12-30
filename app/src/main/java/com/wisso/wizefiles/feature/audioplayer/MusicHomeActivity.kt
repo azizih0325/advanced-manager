@@ -254,9 +254,11 @@ class MusicHomeActivity : BaseThemedActivity() {
                     )
                     val folderSet = mutableSetOf<String>()
                     val hideHidden = MusicPlayerSettingsStore.hideHiddenFolders(this)
+                    val hiddenTracks = HiddenTracksStore.paths(this)
                     while (cursor.moveToNext()) {
                         val path = cursor.getString(dataColumn).orEmpty()
                         if (path.isBlank()) continue
+                        if (path in hiddenTracks) continue
                         if (
                             hideHidden &&
                             path.split('/').any { segment ->
@@ -441,7 +443,7 @@ class MusicHomeActivity : BaseThemedActivity() {
         }
         binding.drawerEqualizer.setOnClickListener {
             closeDrawer()
-            showAudioFx()
+            startActivity(Intent(this, SoundEffectsActivity::class.java))
         }
         binding.drawerOrder.setOnClickListener {
             closeDrawer()
@@ -511,20 +513,6 @@ class MusicHomeActivity : BaseThemedActivity() {
             .show()
     }
 
-    private fun showAudioFx() {
-        AudioFxDialog.show(
-            activity = this,
-            getVolume = {
-                if (::controller.isInitialized) controller.volumeRatio() else 1f
-            },
-            setVolume = { volume ->
-                if (::controller.isInitialized) controller.setVolumeRatio(volume)
-            },
-            onSettingsChanged = {
-                if (::controller.isInitialized) controller.applyAudioFx()
-            }
-        )
-    }
 
     private fun showSortChooser() {
         val options = listOf(

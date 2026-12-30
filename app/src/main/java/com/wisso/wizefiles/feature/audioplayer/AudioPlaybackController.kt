@@ -110,6 +110,19 @@ class AudioPlaybackController(context: Context) {
         controller?.setPlaybackSpeed(speed.coerceIn(MIN_SPEED, MAX_SPEED))
     }
 
+    fun setSpeedAndPitch(speed: Float, pitch: Float) {
+        val arguments = Bundle().apply {
+            putFloat(
+                AudioPlaybackService.ARG_SPEED,
+                speed.coerceIn(MIN_SPEED, MAX_SPEED)
+            )
+            putFloat(AudioPlaybackService.ARG_PITCH, pitch.coerceIn(0.25f, 4f))
+        }
+        sendCommand(AudioPlaybackService.COMMAND_SET_SPEED_PITCH, arguments) {}
+    }
+
+    fun playbackPitch(): Float = controller?.playbackParameters?.pitch ?: 1f
+
     fun setShuffleEnabled(enabled: Boolean) {
         controller?.shuffleModeEnabled = enabled
     }

@@ -2,6 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 package com.wisso.wizefiles.feature.audioplayer
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import android.provider.MediaStore
+import com.google.android.material.bottomsheet.BottomSheetDialog
 
 import android.content.Intent
 import android.os.Bundle
@@ -514,59 +525,469 @@ class AudioPlayerActivity : BaseThemedActivity() {
     }
 
     private fun showMoreDialog() {
-        val shuffleState = if (playbackController.isShuffleEnabled()) {
-            getString(R.string.music_settings_on)
-        } else {
-            getString(R.string.music_settings_off)
+        val metadata = runCatching { playbackController.currentMediaMetadata() }
+            .getOrNull()
+        val titleText = listOfNotNull(
+            metadata?.artist?.toString()?.takeIf { it.isNotBlank() },
+            metadata?.title?.toString()?.takeIf { it.isNotBlank() }
+                ?: metadata?.displayTitle?.toString()?.takeIf { it.isNotBlank() }
+        ).joinToString(" - ").ifBlank { currentItem.userFacingName }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                this@AudioPlayerActivity.playerDp(16),
+                this@AudioPlayerActivity.playerDp(16),
+                this@AudioPlayerActivity.playerDp(16),
+                this@AudioPlayerActivity.playerDp(14)
+            )
         }
-        val items = arrayOf(
-            getString(R.string.audio_player_shuffle) + ": " + shuffleState,
-            getString(R.string.audio_player_share),
-            getString(R.string.audio_player_speed),
-            getString(R.string.audio_player_set_ringtone),
-            getString(R.string.audio_player_properties),
-            getString(R.string.audio_player_open_with),
-            getString(R.string.audio_player_stop),
-            getString(R.string.music_library_title),
-            getString(R.string.audio_player_sleep_timer),
-            getString(R.string.audio_player_ab_loop)
+
+        var sheet: BottomSheetDialog? = null
+
+        fun dismissSheet() {
+            sheet?.dismiss()
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            borderlessRippleBackground()
+            setOnClickListener {
+                dismissSheet()
+                showProperties()
+            }
+        }
+        val infoIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_bs_info_circle_24dp)
+            setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+        }
+        header.addView(
+            infoIcon,
+            LinearLayout.LayoutParams(playerDp(24), playerDp(24))
         )
-        MaterialAlertDialogBuilder(this)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> {
-                        playbackController.setShuffleEnabled(
-                            !playbackController.isShuffleEnabled()
-                        )
-                        updateTransportModesUi()
-                    }
+        val headerTitle = TextView(this).apply {
+            text = titleText
+            textSize = 16.5f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        header.addView(
+            headerTitle,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply { marginStart = playerDp(6) }
+        )
+        content.addView(
+            header,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = playerDp(10) }
+        )
 
-                    1 -> shareCurrent()
-                    2 -> showPlaybackSpeedDialog()
-                    3 -> startActivity(
-                        SetRingtoneActivity.createIntent(
-                            this,
-                            currentItem.path,
-                            currentItem.mimeType,
-                            currentItem.userFacingName
-                        )
+        fun cell(iconRes: Int, label: String, action: () -> Unit): LinearLayout {
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(
+                    0,
+                    this@AudioPlayerActivity.playerDp(10),
+                    0,
+                    this@AudioPlayerActivity.playerDp(8)
+                )
+                isClickable = true
+                borderlessRippleBackground()
+                setOnClickListener { action() }
+            }
+            val icon = ImageView(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(Color.WHITE)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+            }
+            cell.addView(icon, LinearLayout.LayoutParams(playerDp(27), playerDp(27)))
+            val text = TextView(this).apply {
+                this.text = label
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            cell.addView(
+                text,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = playerDp(5)
+                    marginStart = playerDp(2)
+                    marginEnd = playerDp(2)
+                }
+            )
+            return cell
+        }
+
+        fun rowOf(vararg cells: LinearLayout) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            cells.forEach { item ->
+                row.addView(
+                    item,
+                    LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
                     )
+                )
+            }
+            content.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
 
-                    4 -> showProperties()
-                    5 -> openExternally()
-                    6 -> {
-                        playbackController.stopPlayback(::handleControllerError)
-                        finish()
+        rowOf(
+            cell(
+                R.drawable.ic_music_more_add_24dp,
+                getString(R.string.audio_more_add_to)
+            ) {
+                dismissSheet()
+                showAddToPlaylistDialog()
+            },
+            cell(
+                R.drawable.ic_person_white_24dp,
+                getString(R.string.music_library_artists)
+            ) {
+                dismissSheet()
+                openLibraryMode("ARTISTS")
+            },
+            cell(
+                R.drawable.ic_music_more_album_24dp,
+                getString(R.string.music_library_albums)
+            ) {
+                dismissSheet()
+                openLibraryMode("ALBUMS")
+            },
+            cell(
+                R.drawable.ic_image_white_24dp,
+                getString(R.string.audio_more_artwork)
+            ) {
+                dismissSheet()
+                showArtworkDialog()
+            }
+        )
+        rowOf(
+            cell(
+                R.drawable.ic_music_more_bell_24dp,
+                getString(R.string.audio_more_ringtone)
+            ) {
+                dismissSheet()
+                startActivity(
+                    SetRingtoneActivity.createIntent(
+                        this,
+                        currentItem.path,
+                        currentItem.mimeType,
+                        currentItem.userFacingName
+                    )
+                )
+            },
+            cell(
+                R.drawable.ic_music_more_hide_24dp,
+                getString(R.string.audio_more_hide)
+            ) {
+                dismissSheet()
+                hideCurrentTrack()
+            },
+            cell(
+                R.drawable.ic_share_control_normal_24dp,
+                getString(R.string.audio_player_share)
+            ) {
+                dismissSheet()
+                shareCurrent()
+            },
+            cell(
+                R.drawable.ic_bs_trash_24dp,
+                getString(R.string.delete)
+            ) {
+                dismissSheet()
+                deleteCurrentTrack()
+            }
+        )
+        val shuffleLabel = getString(R.string.audio_player_shuffle) + ": " +
+            getString(
+                if (playbackController.isShuffleEnabled()) {
+                    R.string.music_settings_on
+                } else {
+                    R.string.music_settings_off
+                }
+            )
+        rowOf(
+            cell(R.drawable.ic_audio_shuffle_24dp, shuffleLabel) {
+                playbackController.setShuffleEnabled(
+                    !playbackController.isShuffleEnabled()
+                )
+                updateTransportModesUi()
+                dismissSheet()
+            },
+            cell(
+                R.drawable.ic_player_wave_24dp,
+                getString(R.string.audio_player_speed)
+            ) {
+                dismissSheet()
+                showPlaybackSpeedDialog()
+            },
+            cell(
+                R.drawable.ic_music_home_sleep_24dp,
+                getString(R.string.audio_player_sleep_timer)
+            ) {
+                dismissSheet()
+                showSleepTimerDialog()
+            },
+            cell(
+                R.drawable.ic_music_more_loop_24dp,
+                getString(R.string.audio_player_ab_loop)
+            ) {
+                dismissSheet()
+                showAbLoopDialog()
+            }
+        )
+        rowOf(
+            cell(
+                R.drawable.ic_info_control_normal_24dp,
+                getString(R.string.audio_player_properties)
+            ) {
+                dismissSheet()
+                showProperties()
+            },
+            cell(
+                R.drawable.ic_music_more_external_24dp,
+                getString(R.string.audio_player_open_with)
+            ) {
+                dismissSheet()
+                openExternally()
+            },
+            cell(
+                R.drawable.ic_audio_white_24dp,
+                getString(R.string.music_library_title)
+            ) {
+                dismissSheet()
+                startActivity(Intent(this, MusicLibraryActivity::class.java))
+            },
+            cell(
+                R.drawable.ic_music_more_stop_24dp,
+                getString(R.string.audio_player_stop)
+            ) {
+                dismissSheet()
+                playbackController.stopPlayback(::handleControllerError)
+                finish()
+            }
+        )
+
+        val volumeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val volumeLabel = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            minWidth = playerDp(44)
+        }
+        val volumeSlider = sheetSlider().apply {
+            max = 100
+            progress = Math.round(playbackController.volumeRatio() * 100f).toInt()
+        }
+        fun refreshVolumeLabel() {
+            volumeLabel.text = volumeSlider.progress.toString() + "%"
+        }
+        refreshVolumeLabel()
+        volumeSlider.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    refreshVolumeLabel()
+                    if (fromUser) {
+                        playbackController.setVolumeRatio(progress / 100f)
                     }
+                }
 
-                    7 -> startActivity(Intent(this, MusicLibraryActivity::class.java))
-                    8 -> showSleepTimerDialog()
-                    else -> showAbLoopDialog()
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            }
+        )
+        val volumeIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_music_more_volume_24dp)
+            setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+        }
+        volumeRow.addView(
+            volumeLabel,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        volumeRow.addView(
+            volumeSlider,
+            LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                marginStart = playerDp(8)
+                marginEnd = playerDp(8)
+            }
+        )
+        volumeRow.addView(
+            volumeIcon,
+            LinearLayout.LayoutParams(playerDp(24), playerDp(24))
+        )
+        content.addView(
+            volumeRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = playerDp(10) }
+        )
+
+        sheet = showMusicSheet(content)
+        sheet?.show()
+    }
+
+    private fun openLibraryMode(mode: String) {
+        startActivity(MusicLibraryIntents.create(this, mode))
+    }
+
+    private fun showAddToPlaylistDialog() {
+        val names = PlaylistStore.names(this)
+        val options = names + getString(R.string.music_library_new_playlist)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.music_library_add_to_playlist)
+            .setItems(options.toTypedArray()) { _, which ->
+                if (which == names.size) {
+                    promptNewPlaylistForTrack()
+                } else {
+                    addCurrentToPlaylist(names[which])
                 }
             }
             .show()
     }
 
+    private fun promptNewPlaylistForTrack() {
+        val editText = android.widget.EditText(this).apply {
+            hint = getString(R.string.music_library_playlist_name)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.music_library_new_playlist)
+            .setView(editText)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val name = editText.text?.toString().orEmpty()
+                if (PlaylistStore.create(this, name)) {
+                    addCurrentToPlaylist(name)
+                } else {
+                    showToast(R.string.music_library_playlist_create_failed)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun addCurrentToPlaylist(name: String) {
+        if (PlaylistStore.addTrack(this, name, currentItem.path)) {
+            Toast.makeText(
+                this,
+                getString(R.string.music_library_added, name),
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            showToast(R.string.audio_player_failed)
+        }
+    }
+
+    private fun showArtworkDialog() {
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            adjustViewBounds = true
+            setPadding(playerDp(16), playerDp(16), playerDp(16), playerDp(16))
+        }
+        val artworkData = runCatching { playbackController.currentMediaMetadata() }
+            .getOrNull()?.artworkData
+        val bitmap = artworkData?.let { data ->
+            val options = android.graphics.BitmapFactory.Options()
+                .apply { inSampleSize = 2 }
+            runCatching {
+                android.graphics.BitmapFactory.decodeByteArray(
+                    data,
+                    0,
+                    data.size,
+                    options
+                )
+            }.getOrNull()
+        }
+        if (bitmap != null) {
+            image.setImageBitmap(bitmap)
+        } else {
+            image.setImageResource(R.drawable.ic_audio_artwork_placeholder_24dp)
+            image.setColorFilter(Color.WHITE)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.audio_more_artwork)
+            .setView(image)
+            .show()
+    }
+
+    private fun hideCurrentTrack() {
+        HiddenTracksStore.hide(this, currentItem.path)
+        showToast(R.string.audio_more_hidden)
+    }
+
+    private fun deleteCurrentTrack() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.delete)
+            .setMessage(currentItem.userFacingName)
+            .setPositiveButton(R.string.delete) { _, _ -> performDeleteCurrent() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun performDeleteCurrent() {
+        val path = currentItem.path
+        Thread {
+            val deletedViaStore = runCatching {
+                contentResolver.delete(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    "${MediaStore.Audio.Media.DATA}=?",
+                    arrayOf(path)
+                ) > 0
+            }.getOrDefault(false)
+            if (!deletedViaStore) {
+                runCatching { java.io.File(path).delete() }
+            }
+            if (FavoritesStore.contains(this, path)) {
+                FavoritesStore.toggle(this, path)
+            }
+            runOnUiThread {
+                Toast.makeText(this, R.string.audio_more_deleted, Toast.LENGTH_SHORT)
+                    .show()
+                finish()
+            }
+        }.start()
+    }
     private fun setupPageDots() {
         if (dotsInitialized) return
         dotsInitialized = true
@@ -769,22 +1190,237 @@ class AudioPlayerActivity : BaseThemedActivity() {
             .show()
     }
 
-    private fun showPlaybackSpeedDialog() {
-        val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-        val labels = speeds.map {
-            getString(R.string.media_preview_speed_value, it.toString().removeSuffix(".0"))
-        }.toTypedArray()
-        val currentSpeed = playbackController.playbackSpeed()
-        val checked = speeds.indices.minByOrNull { abs(speeds[it] - currentSpeed) } ?: 2
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.audio_player_speed)
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
-                playbackController.setPlaybackSpeed(speeds[which])
-                dialog.dismiss()
-            }
-            .show()
+    private fun showMusicSheet(content: View): BottomSheetDialog {
+        val dialog = BottomSheetDialog(this)
+        val scroll = ScrollView(this).apply {
+            setBackgroundResource(R.drawable.fx_sheet_bg)
+            addView(content)
+        }
+        dialog.setContentView(scroll)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        return dialog
     }
 
+    private fun View.borderlessRippleBackground() {
+        val typedValue = android.util.TypedValue()
+        context.theme.resolveThemeAttr(
+            android.R.attr.selectableItemBackgroundBorderless,
+            typedValue,
+            true
+        )
+        if (typedValue.resourceId != 0) setBackgroundResource(typedValue.resourceId)
+    }
+
+    private fun playerDp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun sheetSlider(): SeekBar = SeekBar(this).apply {
+        progressDrawable = getDrawable(R.drawable.fx_seek_progress)
+        thumb = getDrawable(R.drawable.fx_seek_thumb)
+        thumbOffset = 0
+        splitTrack = false
+    }
+
+    private fun showPlaybackSpeedDialog() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(playerDp(22), playerDp(18), playerDp(22), playerDp(16))
+        }
+
+        var speed = playbackController.playbackSpeed().coerceIn(0.5f, 2f)
+        var pitchSemi = Math.round(
+            Math.log(playbackController.playbackPitch().coerceAtLeast(0.01f).toDouble()) /
+                Math.log(2.0) * 12.0
+        ).toInt().coerceIn(-12, 12)
+
+        fun formatSpeed(value: Float): String {
+            var text = String.format(java.util.Locale.US, "%.2f", value)
+                .trimEnd('0').trimEnd('.')
+            if (!text.contains('.')) text += ".0"
+            return text
+        }
+
+        fun applyParams() {
+            val pitch = Math.pow(2.0, pitchSemi / 12.0).toFloat()
+            playbackController.setSpeedAndPitch(speed, pitch)
+        }
+
+        val pitchLabel = TextView(this).apply {
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+
+        fun refreshPitchLabel() {
+            pitchLabel.text = getString(R.string.audio_pitch_value, pitchSemi)
+        }
+
+        val pitchSlider = sheetSlider().apply {
+            max = 24
+            progress = pitchSemi + 12
+        }
+        val speedLabel = TextView(this).apply {
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+
+        fun refreshSpeedLabel() {
+            speedLabel.text = getString(R.string.audio_speed_value, formatSpeed(speed))
+        }
+
+        val speedSlider = sheetSlider().apply {
+            min = 50
+            max = 200
+            progress = Math.round(speed * 100f).toInt()
+        }
+        refreshPitchLabel()
+        refreshSpeedLabel()
+
+        val pitchReset = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_music_more_reset_24dp)
+            setColorFilter(Color.WHITE)
+            background = null
+            borderlessRippleBackground()
+            contentDescription = getString(R.string.reset)
+            setOnClickListener {
+                pitchSemi = 0
+                pitchSlider.progress = 12
+                refreshPitchLabel()
+                applyParams()
+            }
+        }
+        val speedReset = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_music_more_reset_24dp)
+            setColorFilter(Color.WHITE)
+            background = null
+            borderlessRippleBackground()
+            contentDescription = getString(R.string.reset)
+            setOnClickListener {
+                speed = 1f
+                speedSlider.progress = 100
+                refreshSpeedLabel()
+                applyParams()
+            }
+        }
+        pitchSlider.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    pitchSemi = progress - 12
+                    refreshPitchLabel()
+                    if (fromUser) applyParams()
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            }
+        )
+        speedSlider.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?,
+                    progress: Int,
+                    fromUser: Boolean
+                ) {
+                    speed = progress / 100f
+                    refreshSpeedLabel()
+                    if (fromUser) applyParams()
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            }
+        )
+
+        fun headerRow(label: TextView, reset: ImageButton): LinearLayout {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            row.addView(
+                label,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            row.addView(
+                reset,
+                LinearLayout.LayoutParams(playerDp(40), playerDp(40))
+            )
+            return row
+        }
+
+        content.addView(headerRow(pitchLabel, pitchReset))
+        content.addView(
+            pitchSlider,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = playerDp(4) }
+        )
+        content.addView(
+            headerRow(speedLabel, speedReset),
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = playerDp(18) }
+        )
+        content.addView(
+            speedSlider,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = playerDp(4) }
+        )
+
+        val labelsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        fun speedCaption(text: String, gravityValue: Int): TextView = TextView(this).apply {
+            this.text = text
+            textSize = 13.5f
+            setTextColor(Color.WHITE)
+            gravity = gravityValue
+        }
+        labelsRow.addView(
+            speedCaption(getString(R.string.audio_speed_slow), Gravity.END),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        labelsRow.addView(
+            speedCaption(getString(R.string.audio_speed_normal), Gravity.CENTER),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        labelsRow.addView(
+            speedCaption(getString(R.string.audio_speed_fast), Gravity.START),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        content.addView(
+            labelsRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = playerDp(6) }
+        )
+
+        val cancel = TextView(this).apply {
+            text = getString(android.R.string.cancel)
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, playerDp(14), 0, playerDp(4))
+            isClickable = true
+            borderlessRippleBackground()
+        }
+        content.addView(cancel)
+
+        val dialog = showMusicSheet(content)
+        cancel.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
     private fun shareCurrent() {
         val legacyPath = legacyPathOrNull() ?: run {
             showToast(R.string.audio_player_unavailable)

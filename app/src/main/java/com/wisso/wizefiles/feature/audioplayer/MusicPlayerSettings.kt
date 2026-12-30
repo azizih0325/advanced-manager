@@ -97,6 +97,13 @@ object MusicPlayerSettingsStore {
         preferences(context).edit().putString("background_custom_path", value).apply()
     }
 
+    fun soundEffectName(context: Context): String =
+        preferences(context).getString("sound_effect_name", "").orEmpty()
+
+    fun setSoundEffectName(context: Context, value: String) {
+        preferences(context).edit().putString("sound_effect_name", value).apply()
+    }
+
 
     fun librarySort(context: Context): LibrarySort =
         enumValue(context, "library_sort", LibrarySort.TITLE)

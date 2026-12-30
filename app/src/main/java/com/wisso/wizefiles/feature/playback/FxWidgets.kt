@@ -307,3 +307,48 @@ internal class EqBarsDecorView(context: Context) : View(context) {
         }
     }
 }
+
+/**
+ * Colorful waveform strip used behind the Sound Effect page title,
+ * matching the reference header artwork.
+ */
+internal class WaveformDecorView(context: Context) : View(context) {
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private val heights = floatArrayOf(
+        0.16f, 0.26f, 0.42f, 0.60f, 0.80f, 0.98f, 0.74f, 0.94f, 0.68f,
+        0.86f, 0.60f, 0.74f, 0.50f, 0.62f, 0.40f, 0.29f, 0.21f, 0.15f
+    )
+
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight)
+        barPaint.shader = LinearGradient(
+            0f,
+            0f,
+            width.toFloat(),
+            0f,
+            intArrayOf(0xFFF43F5E.toInt(), 0xFFFB923C.toInt(), 0xFFFACC15.toInt()),
+            null,
+            Shader.TileMode.CLAMP
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (width == 0 || height == 0) return
+        val barWidth = width / (heights.size * 2f - 1f)
+        val centerY = height / 2f
+        heights.forEachIndexed { index, fraction ->
+            val left = index * barWidth * 2f
+            val half = height * fraction / 2f
+            canvas.drawRoundRect(
+                left,
+                centerY - half,
+                left + barWidth,
+                centerY + half,
+                barWidth / 2f,
+                barWidth / 2f,
+                barPaint
+            )
+        }
+    }
+}

@@ -341,6 +341,12 @@
             android:label="@string/music_themes_title"
             android:theme="@style/Theme.WizeFiles" />
 
+        <activity
+            android:name="com.wisso.wizefiles.feature.audioplayer.SoundEffectsActivity"
+            android:exported="false"
+            android:label="@string/sound_effects_page_title"
+            android:theme="@style/Theme.WizeFiles" />
+
         <receiver
             android:name="com.wisso.wizefiles.feature.audioplayer.MusicWidgetProvider"
             android:exported="false"

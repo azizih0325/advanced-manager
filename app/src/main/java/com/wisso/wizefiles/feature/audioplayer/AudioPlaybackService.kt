@@ -27,6 +27,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
@@ -169,6 +170,7 @@ class AudioPlaybackService : MediaSessionService() {
                     .add(SessionCommand(COMMAND_APPLY_AUDIO_FX, Bundle.EMPTY))
                     .add(SessionCommand(COMMAND_SET_AB_LOOP, Bundle.EMPTY))
                     .add(SessionCommand(COMMAND_CLEAR_AB_LOOP, Bundle.EMPTY))
+                    .add(SessionCommand(COMMAND_SET_SPEED_PITCH, Bundle.EMPTY))
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commandsBuilder.build())
@@ -210,6 +212,13 @@ class AudioPlaybackService : MediaSessionService() {
                 }
                 COMMAND_CLEAR_AB_LOOP -> {
                     clearAbLoop()
+                    SessionResult.RESULT_SUCCESS
+                }
+                COMMAND_SET_SPEED_PITCH -> {
+                    player.playbackParameters = PlaybackParameters(
+                        args.getFloat(ARG_SPEED, 1f),
+                        args.getFloat(ARG_PITCH, 1f)
+                    )
                     SessionResult.RESULT_SUCCESS
                 }
                 else -> SessionResult.RESULT_ERROR_NOT_SUPPORTED
@@ -630,6 +639,10 @@ class AudioPlaybackService : MediaSessionService() {
             "com.wisso.wizefiles.command.SET_AB_LOOP"
         internal const val COMMAND_CLEAR_AB_LOOP =
             "com.wisso.wizefiles.command.CLEAR_AB_LOOP"
+        internal const val COMMAND_SET_SPEED_PITCH =
+            "com.wisso.wizefiles.command.SET_SPEED_PITCH"
+        internal const val ARG_SPEED = "com.wisso.wizefiles.argument.SPEED"
+        internal const val ARG_PITCH = "com.wisso.wizefiles.argument.PITCH"
         internal const val ARG_AB_START_MS =
             "com.wisso.wizefiles.argument.AB_START_MS"
         internal const val ARG_AB_END_MS =

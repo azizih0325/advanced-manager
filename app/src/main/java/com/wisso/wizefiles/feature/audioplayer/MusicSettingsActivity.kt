@@ -84,6 +84,27 @@ class MusicSettingsActivity : BaseThemedActivity() {
 
     // ------------------------------------------------------------------ rows
 
+    private fun showHiddenTracks() {
+        val paths = HiddenTracksStore.paths(this)
+            .sortedBy { path -> path.substringAfterLast('/').lowercase() }
+        if (paths.isEmpty()) {
+            Toast.makeText(
+                this,
+                R.string.music_settings_hidden_tracks_empty,
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        val names = paths.map { path -> path.substringAfterLast('/') }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.music_settings_hidden_tracks)
+            .setItems(names) { _, which ->
+                HiddenTracksStore.unhide(this, paths[which])
+                recreate()
+            }
+            .show()
+    }
+
     private fun buildSettings() {
         section(R.string.music_settings_section_normal)
         toggleRow(

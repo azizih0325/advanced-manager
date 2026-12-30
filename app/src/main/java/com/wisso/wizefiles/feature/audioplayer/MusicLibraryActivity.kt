@@ -1100,6 +1100,7 @@ class MusicLibraryActivity : AppCompatActivity() {
                 val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
                 val mimeColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
                 val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+                val hiddenPaths = HiddenTracksStore.paths(this)
                 while (cursor.moveToNext()) {
                     val path = cursor.getString(dataColumn).orEmpty()
                     if (path.isBlank()) continue
@@ -1109,6 +1110,7 @@ class MusicLibraryActivity : AppCompatActivity() {
                     ) {
                         continue
                     }
+                    if (path in hiddenPaths) continue
                     result += LibraryTrack(
                         title = cursor.getString(titleColumn).orEmpty()
                             .ifBlank { File(path).name },
