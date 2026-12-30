@@ -331,11 +331,13 @@ class AudioPlaybackService : MediaSessionService() {
      * session is loaded) for the system lock-screen media controls, without
      * polluting the artist/album fields used by the player screen.
      *
-     * Transport order is standardized to previous / play-pause / next. In RTL
-     * locales the system mirrors the notification action row, but Media3's
-     * skip icons are not auto-mirrored, so the incoming button list is
-     * reversed here to keep Previous on the left and Next on the right (with
-     * their icons pointing left/right) in both English and Persian.
+     * Transport order is the standard previous / play-pause / next, in both
+     * LTR and RTL locales. Verified against AOSP: the framework media
+     * notification templates (notification_template_material_media.xml and
+     * the 2025 template) force the media_actions row to layoutDirection=ltr,
+     * so the system never mirrors it, and Media3's skip icons are not
+     * auto-mirrored either. Reversing the list for RTL (an earlier build)
+     * therefore swapped the buttons visually; do not reintroduce it.
      */
     private inner class TrackPositionNotificationProvider(context: Context) :
         DefaultMediaNotificationProvider(context) {
@@ -360,28 +362,6 @@ class AudioPlaybackService : MediaSessionService() {
                 ?: super.getNotificationContentText(metadata)
         }
 
-        override fun getMediaButtons(
-            session: MediaSession,
-            playerCommands: Player.Commands,
-            mediaButtonPreferences: ImmutableList<CommandButton>,
-            showPauseButton: Boolean
-        ): ImmutableList<CommandButton> {
-            val buttons = super.getMediaButtons(
-                session,
-                playerCommands,
-                mediaButtonPreferences,
-                showPauseButton
-            )
-            return if (isLayoutRtl()) {
-                ImmutableList.copyOf(buttons.reversed())
-            } else {
-                buttons
-            }
-        }
-
-        private fun isLayoutRtl(): Boolean =
-            this@AudioPlaybackService.resources.configuration.layoutDirection ==
-                View.LAYOUT_DIRECTION_RTL
     }
 
     /** Stores the A-B range; the loop becomes active once point B is after point A. */
