@@ -100,6 +100,22 @@ class PlayerMusicPlaybackManager(
         applicationScope.launch(Dispatchers.Main) {
             val controller = getOrCreateController() ?: return@launch
             controller.setMusicAudioFx(audioFxState)
+        }
+        // Applying PlaybackParameters flushes the audio pipeline in
+        // ExoPlayer, so applying it on every slider tick while dragging
+        // speed/pitch produces crackle. Debounce it: apply once the
+        // values settle, and skip entirely when nothing changed.
+        playbackParamsJob?.cancel()
+        playbackParamsJob = applicationScope.launch(Dispatchers.Main) {
+            delay(180L)
+            if (audioFxState.playbackSpeed == lastAppliedSpeed &&
+                audioFxState.pitch == lastAppliedPitch
+            ) {
+                return@launch
+            }
+            val controller = getOrCreateController() ?: return@launch
+            lastAppliedSpeed = audioFxState.playbackSpeed
+            lastAppliedPitch = audioFxState.pitch
             controller.playbackParameters = PlaybackParameters(
                 audioFxState.playbackSpeed,
                 audioFxState.pitch,
@@ -167,6 +183,12 @@ class PlayerMusicPlaybackManager(
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var positionPollingJob: Job? = null
+
+    private var playbackParamsJob: Job? = null
+
+    private var lastAppliedSpeed: Float = 1f
+
+    private var lastAppliedPitch: Float = 1f
     private var sleepTimerJob: Job? = null
     private var endOfTrackArmedUri: String? = null
 

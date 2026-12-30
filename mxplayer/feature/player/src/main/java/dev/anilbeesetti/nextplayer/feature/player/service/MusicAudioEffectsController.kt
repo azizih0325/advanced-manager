@@ -62,8 +62,12 @@ class MusicAudioEffectsController {
 
     private fun resolve(fxState: AudioFxState): ResolvedFx = when (fxState.effect) {
         AudioFxEffect.NONE -> ResolvedFx(
-            bandsDb = fxState.eqBandsDb,
-            bassBoost = fxState.bassBoost,
+            bandsDb = if (fxState.eqEnabled) {
+                fxState.eqBandsDb
+            } else {
+                List(AudioFxState.EQ_BAND_COUNT) { 0f }
+            },
+            bassBoost = if (fxState.eqEnabled) fxState.bassBoost else 0,
             virtualizerStrength = 0,
             reverbEnabled = false,
         )
@@ -76,8 +80,12 @@ class MusicAudioEffectsController {
         )
 
         AudioFxEffect.ROTATE_3D -> ResolvedFx(
-            bandsDb = fxState.eqBandsDb,
-            bassBoost = fxState.bassBoost,
+            bandsDb = if (fxState.eqEnabled) {
+                fxState.eqBandsDb
+            } else {
+                List(AudioFxState.EQ_BAND_COUNT) { 0f }
+            },
+            bassBoost = if (fxState.eqEnabled) fxState.bassBoost else 0,
             virtualizerStrength = 850,
             reverbEnabled = false,
         )

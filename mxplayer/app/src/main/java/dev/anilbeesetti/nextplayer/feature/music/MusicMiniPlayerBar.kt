@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
@@ -182,6 +184,7 @@ fun MusicMiniPlayerBar(
     var showFxSheet by rememberSaveable { mutableStateOf(false) }
     var showSoundSheet by rememberSaveable { mutableStateOf(false) }
     var showArtworkDialog by rememberSaveable { mutableStateOf(false) }
+    var showEffectsDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showAddPlaylistSheet by rememberSaveable { mutableStateOf(false) }
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -368,7 +371,6 @@ fun MusicMiniPlayerBar(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(top = 16.dp)
                     .padding(bottom = 28.dp),
@@ -420,6 +422,19 @@ fun MusicMiniPlayerBar(
                             onDismissRequest = { showMenu = false },
                         ) {
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.now_playing_effects)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Background,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showEffectsDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.view_artwork)) },
                                 leadingIcon = {
                                     Icon(
@@ -432,247 +447,6 @@ fun MusicMiniPlayerBar(
                                     showArtworkDialog = true
                                 },
                             )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.now_playing_effects)) },
-                                onClick = {},
-                                enabled = false,
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_blurred_background),
-                                icon = NextIcons.Background,
-                                selected = playerPreferences.nowPlayingBlurredBackdropEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingBlurredBackdropEnabled =
-                                                !preferences.nowPlayingBlurredBackdropEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_vinyl_artwork),
-                                icon = NextIcons.Album,
-                                selected = playerPreferences.nowPlayingVinylArtworkEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingVinylArtworkEnabled =
-                                                !preferences.nowPlayingVinylArtworkEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_live_visualizer),
-                                icon = NextIcons.GraphicEq,
-                                selected = playerPreferences.nowPlayingVisualizerEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingVisualizerEnabled =
-                                                !preferences.nowPlayingVisualizerEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_pulse_rings),
-                                icon = NextIcons.Focus,
-                                selected = playerPreferences.nowPlayingPulseRingsEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingPulseRingsEnabled =
-                                                !preferences.nowPlayingPulseRingsEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_queue_lines),
-                                icon = NextIcons.QueueMusic,
-                                selected = playerPreferences.nowPlayingQueueLinesEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingQueueLinesEnabled =
-                                                !preferences.nowPlayingQueueLinesEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_dynamic_colors),
-                                icon = NextIcons.Appearance,
-                                selected = playerPreferences.nowPlayingDynamicAccentColorsEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingDynamicAccentColorsEnabled =
-                                                !preferences.nowPlayingDynamicAccentColorsEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_glass_controls),
-                                icon = NextIcons.Style,
-                                selected = playerPreferences.nowPlayingGlassControlsEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingGlassControlsEnabled =
-                                                !preferences.nowPlayingGlassControlsEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_live_waveform),
-                                icon = NextIcons.Audio,
-                                selected = playerPreferences.nowPlayingWaveformEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingWaveformEnabled =
-                                                !preferences.nowPlayingWaveformEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_artwork_breathing),
-                                icon = NextIcons.Player,
-                                selected = playerPreferences.nowPlayingArtworkBreathingEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingArtworkBreathingEnabled =
-                                                !preferences.nowPlayingArtworkBreathingEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_backdrop_zoom),
-                                icon = NextIcons.Frame,
-                                selected = playerPreferences.nowPlayingBackdropZoomEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingBackdropZoomEnabled =
-                                                !preferences.nowPlayingBackdropZoomEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_animated_gradient),
-                                icon = NextIcons.Contrast,
-                                selected = playerPreferences.nowPlayingAnimatedGradientEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingAnimatedGradientEnabled =
-                                                !preferences.nowPlayingAnimatedGradientEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_floating_particles),
-                                icon = NextIcons.Brightness,
-                                selected = playerPreferences.nowPlayingFloatingParticlesEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingFloatingParticlesEnabled =
-                                                !preferences.nowPlayingFloatingParticlesEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_artwork_reflection),
-                                icon = NextIcons.Reorder,
-                                selected = playerPreferences.nowPlayingArtworkReflectionEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingArtworkReflectionEnabled =
-                                                !preferences.nowPlayingArtworkReflectionEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_artwork_glow),
-                                icon = NextIcons.FlashlightOn,
-                                selected = playerPreferences.nowPlayingArtworkGlowEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingArtworkGlowEnabled =
-                                                !preferences.nowPlayingArtworkGlowEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_cover_light_sweep),
-                                icon = NextIcons.Appearance,
-                                selected = playerPreferences.nowPlayingCoverLightSweepEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingCoverLightSweepEnabled =
-                                                !preferences.nowPlayingCoverLightSweepEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_title_glow),
-                                icon = NextIcons.Title,
-                                selected = playerPreferences.nowPlayingTitleGlowEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingTitleGlowEnabled =
-                                                !preferences.nowPlayingTitleGlowEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_artwork_transition),
-                                icon = NextIcons.SwapHoriz,
-                                selected = playerPreferences.nowPlayingTrackTransitionEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingTrackTransitionEnabled =
-                                                !preferences.nowPlayingTrackTransitionEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            NowPlayingEffectMenuItem(
-                                text = stringResource(R.string.now_playing_lyrics),
-                                icon = NextIcons.Caption,
-                                selected = playerPreferences.nowPlayingLyricsEnabled,
-                                onClick = {
-                                    onUpdatePlayerPreferences { preferences ->
-                                        preferences.copy(
-                                            nowPlayingLyricsEnabled =
-                                                !preferences.nowPlayingLyricsEnabled,
-                                        )
-                                    }
-                                },
-                            )
-                            HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.album)) },
                                 leadingIcon = {
@@ -837,6 +611,12 @@ fun MusicMiniPlayerBar(
                         1f
                     }
                 Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -986,6 +766,7 @@ fun MusicMiniPlayerBar(
                             .height(54.dp)
                             .padding(horizontal = 10.dp),
                     )
+                }
                 }
 
                 if (playerPreferences.nowPlayingLyricsEnabled && lyrics.isNotEmpty()) {
@@ -1426,6 +1207,14 @@ fun MusicMiniPlayerBar(
         )
     }
 
+    if (showEffectsDialog) {
+        NowPlayingEffectsDialog(
+            playerPreferences = playerPreferences,
+            onUpdatePlayerPreferences = onUpdatePlayerPreferences,
+            onDismiss = { showEffectsDialog = false },
+        )
+    }
+
     if (showDeleteConfirm && dialogTrack != null) {
         DeleteTracksDialog(
             count = 1,
@@ -1851,25 +1640,6 @@ private fun NowPlayingActionButton(
     }
 }
 
-private fun fxPreviewBands(effect: AudioFxEffect, current: List<Float>): List<Float> =
-    when (effect) {
-        AudioFxEffect.NONE, AudioFxEffect.ROTATE_3D -> current
-        AudioFxEffect.TUBE -> listOf(5f, 4f, 3f, 1f, 0f, -1f, -2f, -3f, -4f, -5f)
-        AudioFxEffect.BASS_TONE -> listOf(7f, 6f, 4f, 1f, 0f, 0f, 0f, 0f, -1f, -2f)
-        AudioFxEffect.SURROUND -> List(AudioFxState.EQ_BAND_COUNT) { 0f }
-        AudioFxEffect.MAGIC -> listOf(3f, 2f, 0f, -1f, 0f, -1f, 0f, 2f, 3f, 4f)
-        AudioFxEffect.LIVE_TREBLE -> listOf(-2f, -1f, 0f, 0f, 1f, 2f, 3f, 4f, 6f, 7f)
-    }
-
-private fun fxPreviewBass(effect: AudioFxEffect, current: Int): Int = when (effect) {
-    AudioFxEffect.NONE, AudioFxEffect.ROTATE_3D -> current
-    AudioFxEffect.TUBE -> 45
-    AudioFxEffect.BASS_TONE -> 85
-    AudioFxEffect.SURROUND -> 20
-    AudioFxEffect.MAGIC -> 30
-    AudioFxEffect.LIVE_TREBLE -> 10
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MusicAudioFxBottomSheet(
@@ -1886,8 +1656,6 @@ private fun MusicAudioFxBottomSheet(
         AudioFxEffect.MAGIC to R.string.effect_magic,
         AudioFxEffect.LIVE_TREBLE to R.string.effect_live_treble,
     )
-    val displayBands = fxPreviewBands(audioFxState.effect, audioFxState.eqBandsDb)
-    val displayBass = fxPreviewBass(audioFxState.effect, audioFxState.bassBoost)
     val bandLabels = listOf(
         "31Hz", "62Hz", "125Hz", "250Hz", "500Hz",
         "1KHz", "2KHz", "4KHz", "8KHz", "16KHz",
@@ -1924,13 +1692,26 @@ private fun MusicAudioFxBottomSheet(
                 }
             }
             HorizontalDivider(color = MxElevatedCard)
-            Text(
-                text = stringResource(R.string.equalizer),
-                style = MaterialTheme.typography.titleSmall,
-                color = Color.White,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.equalizer),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = audioFxState.eqEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdate(audioFxState.copy(eqEnabled = enabled))
+                    },
+                )
+            }
             bandLabels.forEachIndexed { index, label ->
-                val bandDb = displayBands.getOrElse(index) { 0f }
+                val bandDb = audioFxState.eqBandsDb.getOrElse(index) { 0f }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1944,17 +1725,12 @@ private fun MusicAudioFxBottomSheet(
                     Slider(
                         value = bandDb,
                         onValueChange = { newValue ->
-                            val newBands = displayBands.toMutableList().apply {
+                            val newBands = audioFxState.eqBandsDb.toMutableList().apply {
                                 if (index <= lastIndex) this[index] = newValue
                             }
-                            onUpdate(
-                                audioFxState.copy(
-                                    eqEnabled = true,
-                                    effect = AudioFxEffect.NONE,
-                                    eqBandsDb = newBands,
-                                ),
-                            )
+                            onUpdate(audioFxState.copy(eqBandsDb = newBands))
                         },
+                        enabled = audioFxState.eqEnabled,
                         valueRange = AudioFxState.EQ_MIN_DB..AudioFxState.EQ_MAX_DB,
                         modifier = Modifier.weight(1f),
                     )
@@ -1977,20 +1753,16 @@ private fun MusicAudioFxBottomSheet(
                     modifier = Modifier.width(52.dp),
                 )
                 Slider(
-                    value = displayBass.toFloat(),
+                    value = audioFxState.bassBoost.toFloat(),
                     onValueChange = { newValue ->
-                        onUpdate(
-                            audioFxState.copy(
-                                effect = AudioFxEffect.NONE,
-                                bassBoost = newValue.toInt(),
-                            ),
-                        )
+                        onUpdate(audioFxState.copy(bassBoost = newValue.toInt()))
                     },
+                    enabled = audioFxState.eqEnabled,
                     valueRange = 0f..100f,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "$displayBass%",
+                    text = "${audioFxState.bassBoost}%",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier.width(44.dp),
@@ -2607,32 +2379,217 @@ private fun extractAccentColors(bitmap: Bitmap): Pair<Color, Color>? {
     return firstColor to secondColor
 }
 
+private data class NowPlayingEffectToggle(
+    val labelRes: Int,
+    val icon: ImageVector,
+    val selected: Boolean,
+    val onToggle: () -> Unit,
+)
+
 @Composable
-private fun NowPlayingEffectMenuItem(
-    text: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
+private fun NowPlayingEffectsDialog(
+    playerPreferences: PlayerPreferences,
+    onUpdatePlayerPreferences: ((PlayerPreferences) -> PlayerPreferences) -> Unit,
+    onDismiss: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = { Text(text) },
-        leadingIcon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
+    fun toggle(
+        update: (PlayerPreferences) -> PlayerPreferences,
+    ): () -> Unit = {
+        onUpdatePlayerPreferences(update)
+    }
+    val entries = listOf(
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_blurred_background,
+            icon = NextIcons.Background,
+            selected = playerPreferences.nowPlayingBlurredBackdropEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingBlurredBackdropEnabled = !prefs.nowPlayingBlurredBackdropEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_vinyl_artwork,
+            icon = NextIcons.Album,
+            selected = playerPreferences.nowPlayingVinylArtworkEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingVinylArtworkEnabled = !prefs.nowPlayingVinylArtworkEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_live_visualizer,
+            icon = NextIcons.GraphicEq,
+            selected = playerPreferences.nowPlayingVisualizerEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingVisualizerEnabled = !prefs.nowPlayingVisualizerEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_pulse_rings,
+            icon = NextIcons.Focus,
+            selected = playerPreferences.nowPlayingPulseRingsEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingPulseRingsEnabled = !prefs.nowPlayingPulseRingsEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_queue_lines,
+            icon = NextIcons.QueueMusic,
+            selected = playerPreferences.nowPlayingQueueLinesEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingQueueLinesEnabled = !prefs.nowPlayingQueueLinesEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_dynamic_colors,
+            icon = NextIcons.Appearance,
+            selected = playerPreferences.nowPlayingDynamicAccentColorsEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingDynamicAccentColorsEnabled = !prefs.nowPlayingDynamicAccentColorsEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_glass_controls,
+            icon = NextIcons.Style,
+            selected = playerPreferences.nowPlayingGlassControlsEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingGlassControlsEnabled = !prefs.nowPlayingGlassControlsEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_live_waveform,
+            icon = NextIcons.Audio,
+            selected = playerPreferences.nowPlayingWaveformEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingWaveformEnabled = !prefs.nowPlayingWaveformEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_artwork_breathing,
+            icon = NextIcons.Player,
+            selected = playerPreferences.nowPlayingArtworkBreathingEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingArtworkBreathingEnabled = !prefs.nowPlayingArtworkBreathingEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_backdrop_zoom,
+            icon = NextIcons.Frame,
+            selected = playerPreferences.nowPlayingBackdropZoomEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingBackdropZoomEnabled = !prefs.nowPlayingBackdropZoomEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_animated_gradient,
+            icon = NextIcons.Contrast,
+            selected = playerPreferences.nowPlayingAnimatedGradientEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingAnimatedGradientEnabled = !prefs.nowPlayingAnimatedGradientEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_floating_particles,
+            icon = NextIcons.Brightness,
+            selected = playerPreferences.nowPlayingFloatingParticlesEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingFloatingParticlesEnabled = !prefs.nowPlayingFloatingParticlesEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_artwork_reflection,
+            icon = NextIcons.Reorder,
+            selected = playerPreferences.nowPlayingArtworkReflectionEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingArtworkReflectionEnabled = !prefs.nowPlayingArtworkReflectionEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_artwork_glow,
+            icon = NextIcons.FlashlightOn,
+            selected = playerPreferences.nowPlayingArtworkGlowEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingArtworkGlowEnabled = !prefs.nowPlayingArtworkGlowEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_cover_light_sweep,
+            icon = NextIcons.Appearance,
+            selected = playerPreferences.nowPlayingCoverLightSweepEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingCoverLightSweepEnabled = !prefs.nowPlayingCoverLightSweepEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_title_glow,
+            icon = NextIcons.Title,
+            selected = playerPreferences.nowPlayingTitleGlowEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingTitleGlowEnabled = !prefs.nowPlayingTitleGlowEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_artwork_transition,
+            icon = NextIcons.SwapHoriz,
+            selected = playerPreferences.nowPlayingTrackTransitionEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingTrackTransitionEnabled = !prefs.nowPlayingTrackTransitionEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_lyrics,
+            icon = NextIcons.Caption,
+            selected = playerPreferences.nowPlayingLyricsEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingLyricsEnabled = !prefs.nowPlayingLyricsEnabled)
+            },
+        ),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MxCardSurface,
+        title = {
+            Text(
+                text = stringResource(R.string.now_playing_effects),
+                color = Color.White,
             )
         },
-        trailingIcon = if (selected) {
-            {
-                Icon(
-                    imageVector = NextIcons.Check,
-                    contentDescription = null,
-                )
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                entries.forEach { entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { entry.onToggle() }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = entry.icon,
+                            contentDescription = null,
+                            tint = MxMutedText,
+                        )
+                        Text(
+                            text = stringResource(entry.labelRes),
+                            color = Color.White,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = entry.selected,
+                            onCheckedChange = { entry.onToggle() },
+                        )
+                    }
+                }
             }
-        } else {
-            null
         },
-        onClick = onClick,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.okay))
+            }
+        },
     )
 }
 
