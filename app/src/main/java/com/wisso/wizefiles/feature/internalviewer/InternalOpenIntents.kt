@@ -9,29 +9,47 @@ import android.net.Uri
 import com.wisso.wizefiles.core.files.mime.MimeType
 import com.wisso.wizefiles.core.files.model.FileItem
 import com.wisso.wizefiles.feature.ebook.EbookViewerIntents
+import com.wisso.wizefiles.feature.filebrowser.MediaPlaybackGateActivity
 import com.wisso.wizefiles.feature.fontviewer.FontViewerIntents
 import com.wisso.wizefiles.feature.pdfviewer.PdfViewerIntents
 import com.wisso.wizefiles.feature.webdocument.WebDocumentViewerIntents
 import com.wisso.wizefiles.provider.archive.isArchivePath
 import com.wisso.wizefiles.storage.path.AppPath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
+import dev.anilbeesetti.nextplayer.MusicPlaybackContract
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import java.io.File
 
 /**
  * Central router for all WizeFiles-owned file viewing surfaces.
  *
- * Audio and video playback is delegated to the integrated MXPro player
- * (MXPro's own VIEW-intent contract: ACTION_VIEW + data uri + the
- * "video_list" playlist extra). Images have no internal viewer anymore and
- * return null so callers fall back to an external gallery app.
+ * Video playback is delegated to the integrated MXPro player (MXPro's own
+ * VIEW-intent contract: ACTION_VIEW + data uri + the "video_list" playlist
+ * extra). Audio goes to the MXPro music engine on its own tab instead of
+ * the video surface. Both are wrapped in [MediaPlaybackGateActivity] so a
+ * first install asks for media access before playing, while an already
+ * granted permission plays immediately. Images have no internal viewer
+ * anymore and return null so callers fall back to an external gallery app.
  */
 object InternalOpenIntents {
     fun create(context: Context, current: FileItem, siblings: List<FileItem>): Intent? =
         when (InternalOpenPolicy.targetAfterExtraction(current.mimeType, current.path.name)) {
-            InternalOpenPolicy.Target.VIDEO_PREVIEW,
-            InternalOpenPolicy.Target.AUDIO_PLAYER ->
-                mxProIntent(context, current.path, current.mimeType, siblings.map { it.path })
+            InternalOpenPolicy.Target.VIDEO_PREVIEW ->
+                videoIntent(context, current.path, current.mimeType, siblings.map { it.path })
+            InternalOpenPolicy.Target.AUDIO_PLAYER -> {
+                val audioSiblings = siblings.filter { sibling ->
+                    InternalOpenPolicy.targetAfterExtraction(
+                        sibling.mimeType,
+                        sibling.path.name,
+                    ) == InternalOpenPolicy.Target.AUDIO_PLAYER
+                }
+                musicIntent(
+                    context,
+                    current.path,
+                    current.mimeType,
+                    audioSiblings.map { it.path },
+                )
+            }
             InternalOpenPolicy.Target.IMAGE_PREVIEW -> null
             InternalOpenPolicy.Target.PDF_VIEWER ->
                 PdfViewerIntents.create(context, current)
@@ -45,19 +63,18 @@ object InternalOpenIntents {
             InternalOpenPolicy.Target.EXTERNAL_APP -> null
         }
 
-    fun createForMedia(context: Context, path: AppPath, mimeType: MimeType): Intent? {
-        val target = InternalOpenPolicy.targetAfterExtraction(mimeType, path.name)
-        return if (
-            target == InternalOpenPolicy.Target.VIDEO_PREVIEW ||
-            target == InternalOpenPolicy.Target.AUDIO_PLAYER
-        ) {
-            mxProIntent(context, path, mimeType, listOf(path))
-        } else {
-            null
-        }
-    }
+    fun createForMedia(context: Context, path: AppPath, mimeType: MimeType): Intent? =
+        when (InternalOpenPolicy.targetAfterExtraction(mimeType, path.name)) {
+            InternalOpenPolicy.Target.VIDEO_PREVIEW ->
+                videoIntent(context, path, mimeType, listOf(path))
 
-    private fun mxProIntent(
+            InternalOpenPolicy.Target.AUDIO_PLAYER ->
+                musicIntent(context, path, mimeType, listOf(path))
+
+            else -> null
+        }
+
+    private fun videoIntent(
         context: Context,
         path: AppPath,
         mimeType: MimeType,
@@ -65,7 +82,7 @@ object InternalOpenIntents {
     ): Intent? {
         val uri = localFileUriOrNull(path) ?: return null
         val playlist = siblings.mapNotNull { localFileUriOrNull(it) }
-        return Intent(context, PlayerActivity::class.java).apply {
+        val target = Intent(context, PlayerActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = uri
             if (mimeType.value.isNotBlank()) {
@@ -78,6 +95,26 @@ object InternalOpenIntents {
                 ArrayList(if (playlist.isEmpty()) listOf(uri) else playlist)
             )
         }
+        return MediaPlaybackGateActivity.createIntent(context, target, isAudio = false)
+    }
+
+    private fun musicIntent(
+        context: Context,
+        path: AppPath,
+        mimeType: MimeType,
+        siblings: List<AppPath>
+    ): Intent? {
+        val uri = localFileUriOrNull(path) ?: return null
+        val playlistUris = siblings.mapNotNull { localFileUriOrNull(it) }
+            .map(Uri::toString)
+        val target = MusicPlaybackContract.createIntent(
+            context,
+            if (playlistUris.isEmpty()) listOf(uri.toString()) else playlistUris,
+            uri.toString(),
+        ).apply {
+            setDataAndType(uri, mimeType.value.takeIf { it.isNotBlank() })
+        }
+        return MediaPlaybackGateActivity.createIntent(context, target, isAudio = true)
     }
 
     private fun localFileUriOrNull(path: AppPath): Uri? {

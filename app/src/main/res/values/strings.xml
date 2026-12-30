@@ -53,6 +53,7 @@
     <string name="all_files_access_rationale_message">To help you manage everything, Advanced Manager needs access to your files. Please allow this in the upcoming settings screen.</string>
     <string name="storage_permission_rationale_message">Advanced Manager needs permission to access your files. Please tap “ALLOW” on the next screen.</string>
     <string name="storage_permission_permanently_denied_message">Advanced Manager needs file access to work properly. Please grant the “Storage” permission in your device settings.</string>
+    <string name="media_permission_denied_message">Advanced Manager needs media access permission to play this file. Please grant it in Settings → Apps → Advanced Manager → Permissions.</string>
     <string name="notification_permission_rationale_message">We\'d like to keep you updated on your file transfers. Please tap “Allow” on the next screen.</string>
     <string name="notification_permission_permanently_denied_message">To see file transfer updates, please grant “Notification” permission in your device settings.</string>
 

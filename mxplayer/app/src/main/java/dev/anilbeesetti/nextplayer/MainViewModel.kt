@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer
 
+import android.webkit.MimeTypeMap
 import androidx.core.net.toUri
 import androidx.lifecycle.viewModelScope
 import dev.anilbeesetti.nextplayer.core.common.Utils
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 
 class MainViewModel(
     private val preferencesRepository: PreferencesRepository,
@@ -118,6 +120,74 @@ class MainViewModel(
 
     fun playMusicTracks(tracks: List<AudioTrack>) {
         musicPlaybackManager.playTracks(tracks = tracks)
+    }
+
+    /**
+     * Starts music playback from raw URIs handed over by the host file
+     * manager (file:// URIs from its browser/home, content:// URIs from
+     * external VIEW intents). A single requested track resolves against the
+     * media library so next/previous walk the whole collection; an explicit
+     * playlist (e.g. one folder) resolves each URI through the audio store
+     * and falls back to a synthesized track for plain file URIs.
+     */
+    fun playMusicUris(uris: List<String>, startUri: String) {
+        viewModelScope.launch {
+            val requested = uris.distinct()
+            if (requested.size == 1) {
+                val library = runCatching { audioRepository.fetchAudioTracks() }
+                    .getOrDefault(emptyList())
+                val requestedPath = requested.single().toUri().path
+                val libraryIndex = library.indexOfFirst { track ->
+                    track.uriString == requested.single() ||
+                        (requestedPath != null && track.path == requestedPath)
+                }
+                if (libraryIndex >= 0) {
+                    musicPlaybackManager.playTracks(
+                        tracks = library,
+                        startIndex = libraryIndex,
+                    )
+                    return@launch
+                }
+            }
+            val tracks = requested.mapNotNull { uriString ->
+                audioRepository.getAudioTrackByUri(uriString) ?: syntheticAudioTrack(uriString)
+            }
+            if (tracks.isEmpty()) return@launch
+            val startIndex = tracks.indexOfFirst { it.uriString == startUri }
+                .takeIf { it >= 0 } ?: 0
+            musicPlaybackManager.playTracks(tracks = tracks, startIndex = startIndex)
+        }
+    }
+
+    private fun syntheticAudioTrack(uriString: String): AudioTrack? {
+        val uri = uriString.toUri()
+        val file = uri.path
+            ?.takeIf { path -> uri.scheme == "file" || path.startsWith("/") }
+            ?.let(::File)
+        val displayName = file?.name ?: uri.lastPathSegment ?: return null
+        val title = displayName.substringBeforeLast('.', displayName)
+            .ifBlank { displayName }
+        val extension = displayName.substringAfterLast('.', "").lowercase()
+        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+            ?: "audio/*"
+        return AudioTrack(
+            id = 0L,
+            uriString = uriString,
+            path = file?.absolutePath ?: uri.path.orEmpty(),
+            title = title,
+            artist = "",
+            album = "",
+            albumId = 0L,
+            albumArtUriString = "",
+            parentPath = file?.parent.orEmpty(),
+            folderName = file?.parentFile?.name.orEmpty(),
+            displayName = displayName,
+            duration = 0L,
+            size = file?.length() ?: 0L,
+            dateModified = file?.lastModified() ?: 0L,
+            dateAdded = file?.lastModified() ?: 0L,
+            mimeType = mimeType,
+        )
     }
 
     fun addMusicTrackToPlaylist(playlistId: Long, uri: String) {

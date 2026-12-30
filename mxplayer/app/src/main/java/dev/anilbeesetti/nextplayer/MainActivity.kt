@@ -100,12 +100,15 @@ class MainActivity : FragmentActivity() {
     private val viewModel: MainViewModel by viewModel()
 
     private var pendingPlaylistId by mutableStateOf<Long?>(value = null)
+
+    private var pendingMusicRequest by mutableStateOf<MusicPlaybackContract.Request?>(value = null)
     private var darkSystemBars = true
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingPlaylistId = PlaylistShortcut.playlistId(intent = intent)
+        pendingMusicRequest = MusicPlaybackContract.parse(intent = intent)
     }
 
     @OptIn(ExperimentalPermissionsApi::class)
@@ -113,6 +116,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             pendingPlaylistId = PlaylistShortcut.playlistId(intent = intent)
+            pendingMusicRequest = MusicPlaybackContract.parse(intent = intent)
         }
         systemService.initialize(activity = this@MainActivity)
         mediaOperationsService.initialize(activity = this@MainActivity)
@@ -170,6 +174,17 @@ class MainActivity : FragmentActivity() {
                         pendingPlaylistId?.let { playlistId ->
                             navState.openPlaylist(playlistId = playlistId)
                             pendingPlaylistId = null
+                        }
+                    }
+
+                    LaunchedEffect(key1 = pendingMusicRequest) {
+                        pendingMusicRequest?.let { request ->
+                            navState.switchTo(route = TopLevelDestination.MUSIC.route)
+                            viewModel.playMusicUris(
+                                uris = request.uris,
+                                startUri = request.startUri,
+                            )
+                            pendingMusicRequest = null
                         }
                     }
 

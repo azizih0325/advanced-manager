@@ -9,6 +9,8 @@ import android.content.Intent
 import android.os.Bundle
 import com.wisso.wizefiles.core.files.mime.MimeType
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
+import dev.anilbeesetti.nextplayer.MainActivity
+import dev.anilbeesetti.nextplayer.MusicPlaybackContract
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import com.wisso.wizefiles.feature.packageinstaller.AndroidPackageInstallerInput
 import com.wisso.wizefiles.feature.packageinstaller.PackageInstallerActivity
@@ -69,7 +71,7 @@ class ExternalViewRouterActivity : Activity() {
             ExternalViewTarget.TEXT_EDITOR ->
                 Intent(sourceIntent).setClass(this, TextEditorActivity::class.java)
             ExternalViewTarget.AUDIO_PLAYER ->
-                Intent(sourceIntent).setClass(this, PlayerActivity::class.java).apply {
+                Intent(sourceIntent).setClass(this, MainActivity::class.java).apply {
                     setDataAndType(
                         uri,
                         ExternalViewRouteSelector.mediaLaunchMimeType(
@@ -77,6 +79,14 @@ class ExternalViewRouterActivity : Activity() {
                             resolvedMimeType,
                             target
                         )
+                    )
+                    putStringArrayListExtra(
+                        MusicPlaybackContract.EXTRA_MUSIC_URIS,
+                        arrayListOf(uri.toString()),
+                    )
+                    putExtra(
+                        MusicPlaybackContract.EXTRA_MUSIC_START_URI,
+                        uri.toString(),
                     )
                     externalDisplayName?.let { putExtra(EXTRA_EXTERNAL_DISPLAY_NAME, it) }
                 }
@@ -104,7 +114,18 @@ class ExternalViewRouterActivity : Activity() {
             }
         }
 
-        startActivity(targetIntent)
+        val isMediaPlayback = target == ExternalViewTarget.AUDIO_PLAYER ||
+            target == ExternalViewTarget.MEDIA_PREVIEW
+        val launchIntent = if (isMediaPlayback) {
+            MediaPlaybackGateActivity.createIntent(
+                this,
+                targetIntent,
+                isAudio = target == ExternalViewTarget.AUDIO_PLAYER,
+            )
+        } else {
+            targetIntent
+        }
+        startActivity(launchIntent)
     }
 
     private companion object {

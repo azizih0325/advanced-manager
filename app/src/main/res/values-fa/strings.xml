@@ -47,6 +47,7 @@
     <string name="all_files_access_rationale_message">برای مدیریت کامل فایل‌ها، مدیریت پیشرفته به دسترسی همه‌ی فایل‌ها نیاز دارد. لطفاً در صفحه بعدی آن را فعال کنید.</string>
     <string name="storage_permission_rationale_message">مدیریت پیشرفته برای دسترسی به فایل‌های شما نیاز به مجوز دارد. لطفاً روی «اجازه دادن» بزنید.</string>
     <string name="storage_permission_permanently_denied_message">مدیریت پیشرفته برای کارکرد صحیح نیاز به دسترسی حافظه دارد. لطفاً مجوز «حافظه» را در تنظیمات گوشی فعال کنید.</string>
+    <string name="media_permission_denied_message">برای پخش این فایل، دسترسی به رسانه لازم است. لطفاً آن را در تنظیمات گوشی ← برنامه‌ها ← مدیریت پیشرفته ← مجوزها فعال کنید.</string>
     <string name="notification_permission_rationale_message">برای نمایش وضعیت انتقال فایل‌ها، لطفاً مجوز اعلان‌ها را فعال کنید.</string>
     <string name="notification_permission_permanently_denied_message">برای مشاهده وضعیت انتقال فایل‌ها، مجوز «اعلان‌ها» را در تنظیمات گوشی فعال کنید.</string>
     <string name="notification_channel_background_activity_start_name">کارهای پس‌زمینه</string>
