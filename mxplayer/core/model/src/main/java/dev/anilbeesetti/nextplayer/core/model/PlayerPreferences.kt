@@ -63,6 +63,16 @@ data class PlayerPreferences(
     val nowPlayingQueueLinesEnabled: Boolean = true,
     val nowPlayingDynamicAccentColorsEnabled: Boolean = true,
     val nowPlayingGlassControlsEnabled: Boolean = true,
+    val nowPlayingWaveformEnabled: Boolean = false,
+    val nowPlayingArtworkBreathingEnabled: Boolean = true,
+    val nowPlayingBackdropZoomEnabled: Boolean = true,
+    val nowPlayingAnimatedGradientEnabled: Boolean = true,
+    val nowPlayingFloatingParticlesEnabled: Boolean = true,
+    val nowPlayingArtworkReflectionEnabled: Boolean = true,
+    val nowPlayingArtworkGlowEnabled: Boolean = true,
+    val nowPlayingCoverLightSweepEnabled: Boolean = true,
+    val nowPlayingTitleGlowEnabled: Boolean = true,
+    val nowPlayingTrackTransitionEnabled: Boolean = true,
     val fadeOnStartOrSeek: Boolean = false,
 
     // Subtitle Preferences

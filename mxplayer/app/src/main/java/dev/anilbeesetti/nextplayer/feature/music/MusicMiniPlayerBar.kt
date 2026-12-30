@@ -77,6 +77,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.audiofx.Visualizer
@@ -329,7 +333,22 @@ fun MusicMiniPlayerBar(
                 accent = accentColors.first,
                 accentSecondary = accentColors.second,
                 enabled = playerPreferences.nowPlayingBlurredBackdropEnabled,
+                cinematicZoomEnabled = playerPreferences.nowPlayingBackdropZoomEnabled,
             )
+            if (playerPreferences.nowPlayingAnimatedGradientEnabled) {
+                AnimatedColorWash(
+                    accent = accentColors.first,
+                    accentSecondary = accentColors.second,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (playerPreferences.nowPlayingFloatingParticlesEnabled) {
+                FloatingLightParticles(
+                    accent = accentColors.first,
+                    accentSecondary = accentColors.second,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -494,6 +513,136 @@ fun MusicMiniPlayerBar(
                                     }
                                 },
                             )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_live_waveform),
+                                icon = NextIcons.Audio,
+                                selected = playerPreferences.nowPlayingWaveformEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingWaveformEnabled =
+                                                !preferences.nowPlayingWaveformEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_artwork_breathing),
+                                icon = NextIcons.Player,
+                                selected = playerPreferences.nowPlayingArtworkBreathingEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingArtworkBreathingEnabled =
+                                                !preferences.nowPlayingArtworkBreathingEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_backdrop_zoom),
+                                icon = NextIcons.Frame,
+                                selected = playerPreferences.nowPlayingBackdropZoomEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingBackdropZoomEnabled =
+                                                !preferences.nowPlayingBackdropZoomEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_animated_gradient),
+                                icon = NextIcons.Contrast,
+                                selected = playerPreferences.nowPlayingAnimatedGradientEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingAnimatedGradientEnabled =
+                                                !preferences.nowPlayingAnimatedGradientEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_floating_particles),
+                                icon = NextIcons.Brightness,
+                                selected = playerPreferences.nowPlayingFloatingParticlesEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingFloatingParticlesEnabled =
+                                                !preferences.nowPlayingFloatingParticlesEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_artwork_reflection),
+                                icon = NextIcons.Reorder,
+                                selected = playerPreferences.nowPlayingArtworkReflectionEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingArtworkReflectionEnabled =
+                                                !preferences.nowPlayingArtworkReflectionEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_artwork_glow),
+                                icon = NextIcons.FlashlightOn,
+                                selected = playerPreferences.nowPlayingArtworkGlowEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingArtworkGlowEnabled =
+                                                !preferences.nowPlayingArtworkGlowEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_cover_light_sweep),
+                                icon = NextIcons.Appearance,
+                                selected = playerPreferences.nowPlayingCoverLightSweepEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingCoverLightSweepEnabled =
+                                                !preferences.nowPlayingCoverLightSweepEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_title_glow),
+                                icon = NextIcons.Title,
+                                selected = playerPreferences.nowPlayingTitleGlowEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingTitleGlowEnabled =
+                                                !preferences.nowPlayingTitleGlowEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_artwork_transition),
+                                icon = NextIcons.SwapHoriz,
+                                selected = playerPreferences.nowPlayingTrackTransitionEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingTrackTransitionEnabled =
+                                                !preferences.nowPlayingTrackTransitionEnabled,
+                                        )
+                                    }
+                                },
+                            )
                             HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.album)) },
@@ -621,6 +770,43 @@ fun MusicMiniPlayerBar(
                         vinylRotation.stop()
                     }
                 }
+                val artworkBreathingTransition =
+                    rememberInfiniteTransition(label = "nowPlayingArtworkBreathing")
+                val artworkBreathingScale by artworkBreathingTransition.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 1.045f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 3_600, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "artworkBreathingScale",
+                )
+                val artworkEnterScale = remember { Animatable(1f) }
+                LaunchedEffect(
+                    track.uriString,
+                    playerPreferences.nowPlayingTrackTransitionEnabled,
+                ) {
+                    if (playerPreferences.nowPlayingTrackTransitionEnabled) {
+                        artworkEnterScale.snapTo(0.92f)
+                        artworkEnterScale.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = 420,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        )
+                    } else {
+                        artworkEnterScale.snapTo(1f)
+                    }
+                }
+                val effectiveArtworkScale = artworkEnterScale.value *
+                    if (playerPreferences.nowPlayingArtworkBreathingEnabled &&
+                        playbackState.isPlaying
+                    ) {
+                        artworkBreathingScale
+                    } else {
+                        1f
+                    }
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
@@ -635,6 +821,23 @@ fun MusicMiniPlayerBar(
                     Box(
                         modifier = Modifier
                             .size(236.dp)
+                            .scale(effectiveArtworkScale)
+                            .then(
+                                if (playerPreferences.nowPlayingArtworkGlowEnabled) {
+                                    Modifier.shadow(
+                                        elevation = 22.dp,
+                                        shape = if (vinylMode) {
+                                            CircleShape
+                                        } else {
+                                            RoundedCornerShape(24.dp)
+                                        },
+                                        spotColor = accentColors.first,
+                                        ambientColor = accentColors.first,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clip(if (vinylMode) CircleShape else RoundedCornerShape(24.dp))
                             .background(MxCardSurface)
                             .clickable {
@@ -692,15 +895,63 @@ fun MusicMiniPlayerBar(
                                 )
                             }
                         }
+                        if (playerPreferences.nowPlayingCoverLightSweepEnabled &&
+                            track.albumArtUriString.isNotBlank()
+                        ) {
+                            CoverLightSweep(modifier = Modifier.fillMaxSize())
+                        }
                     }
                 }
 
-                if (playerPreferences.nowPlayingVisualizerEnabled) {
+                if (playerPreferences.nowPlayingArtworkReflectionEnabled &&
+                    track.albumArtUriString.isNotBlank()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(236.dp)
+                            .height(52.dp)
+                            .offset(y = (-14).dp)
+                            .clip(
+                                RoundedCornerShape(
+                                    bottomStart = 24.dp,
+                                    bottomEnd = 24.dp,
+                                ),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AsyncImage(
+                            model = track.albumArtUriString,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scale(scaleX = 1f, scaleY = -1f),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Black.copy(alpha = 0.35f),
+                                            MxAmoledBlack,
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                }
+
+                if (playerPreferences.nowPlayingVisualizerEnabled ||
+                    playerPreferences.nowPlayingWaveformEnabled
+                ) {
                     LiveSpectrumVisualizer(
                         audioSessionId = audioSessionId,
                         isPlaying = playbackState.isPlaying,
                         accent = accentColors.first,
                         accentSecondary = accentColors.second,
+                        showBars = playerPreferences.nowPlayingVisualizerEnabled,
+                        showWaveform = playerPreferences.nowPlayingWaveformEnabled,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
@@ -735,7 +986,17 @@ fun MusicMiniPlayerBar(
                     ) {
                         Text(
                             text = track.title,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                shadow = if (playerPreferences.nowPlayingTitleGlowEnabled) {
+                                    Shadow(
+                                        color = accentColors.first.copy(alpha = 0.55f),
+                                        offset = Offset.Zero,
+                                        blurRadius = 18f,
+                                    )
+                                } else {
+                                    null
+                                },
+                            ),
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             maxLines = 1,
@@ -1971,7 +2232,20 @@ private fun NowPlayingBackdrop(
     accent: Color,
     accentSecondary: Color,
     enabled: Boolean = true,
+    cinematicZoomEnabled: Boolean = true,
 ) {
+    val backdropZoomTransition =
+        rememberInfiniteTransition(label = "nowPlayingBackdropZoom")
+    val backdropZoom by backdropZoomTransition.animateFloat(
+        initialValue = 1.5f,
+        targetValue = 1.68f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14_000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "backdropZoom",
+    )
+    val backdropScale = if (cinematicZoomEnabled) backdropZoom else 1.5f
     if (!enabled) {
         Box(
             modifier = Modifier
@@ -1994,7 +2268,7 @@ private fun NowPlayingBackdrop(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(blurModifier)
-                    .scale(1.5f),
+                    .scale(backdropScale),
             )
         } else {
             Box(
@@ -2097,6 +2371,8 @@ private fun LiveSpectrumVisualizer(
     isPlaying: Boolean,
     accent: Color,
     accentSecondary: Color,
+    showBars: Boolean = true,
+    showWaveform: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val barCount = 28
@@ -2159,16 +2435,40 @@ private fun LiveSpectrumVisualizer(
             endY = size.height,
         )
         val minHeight = size.height * 0.08f
-        levels.forEachIndexed { index, level ->
-            val barHeight = maxOf(minHeight, size.height * level.coerceIn(0f, 1f))
-            drawRoundRect(
-                brush = brush,
-                topLeft = Offset(
-                    x = index * (barWidth + gap),
-                    y = size.height - barHeight,
+        if (showBars) {
+            levels.forEachIndexed { index, level ->
+                val barHeight = maxOf(minHeight, size.height * level.coerceIn(0f, 1f))
+                drawRoundRect(
+                    brush = brush,
+                    topLeft = Offset(
+                        x = index * (barWidth + gap),
+                        y = size.height - barHeight,
+                    ),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                )
+            }
+        }
+        if (showWaveform) {
+            val wavePath = Path()
+            levels.forEachIndexed { index, level ->
+                val barHeight = maxOf(minHeight, size.height * level.coerceIn(0f, 1f))
+                val waveX = index * (barWidth + gap) + barWidth / 2f
+                val waveY = size.height - barHeight
+                if (index == 0) {
+                    wavePath.moveTo(waveX, waveY)
+                } else {
+                    wavePath.lineTo(waveX, waveY)
+                }
+            }
+            drawPath(
+                path = wavePath,
+                color = accentSecondary,
+                style = Stroke(
+                    width = 3.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
                 ),
-                size = Size(barWidth, barHeight),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
             )
         }
     }
@@ -2275,5 +2575,122 @@ private fun NowPlayingEffectMenuItem(
         },
         onClick = onClick,
     )
+}
+
+@Composable
+private fun AnimatedColorWash(
+    accent: Color,
+    accentSecondary: Color,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "nowPlayingColorWash")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 11_000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "colorWashProgress",
+    )
+    Canvas(modifier = modifier) {
+        val firstCenter = Offset(
+            x = size.width * (0.22f + 0.28f * progress),
+            y = size.height * 0.16f,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
+                center = firstCenter,
+                radius = size.width * 0.55f,
+            ),
+            radius = size.width * 0.55f,
+            center = firstCenter,
+        )
+        val secondCenter = Offset(
+            x = size.width * (0.82f - 0.28f * progress),
+            y = size.height * 0.72f,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(accentSecondary.copy(alpha = 0.18f), Color.Transparent),
+                center = secondCenter,
+                radius = size.width * 0.5f,
+            ),
+            radius = size.width * 0.5f,
+            center = secondCenter,
+        )
+    }
+}
+
+@Composable
+private fun FloatingLightParticles(
+    accent: Color,
+    accentSecondary: Color,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "nowPlayingParticles")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "particleProgress",
+    )
+    Canvas(modifier = modifier) {
+        for (index in 0 until 42) {
+            val seed = index + 1
+            val xFraction = ((seed * 37) % 100) / 100f
+            val speed = 0.55f + ((seed * 13) % 10) / 22f
+            val baseY = ((seed * 53) % 100) / 100f
+            var yFraction = (baseY - progress * speed) % 1f
+            if (yFraction < 0f) yFraction += 1f
+            val drift = (progress - 0.5f) * size.width * 0.05f * ((seed % 3) - 1)
+            val particleColor = when (seed % 3) {
+                0 -> accent
+                1 -> accentSecondary
+                else -> Color.White
+            }
+            drawCircle(
+                color = particleColor.copy(alpha = 0.1f + ((seed % 5) / 4f) * 0.28f),
+                radius = size.minDimension * (0.0035f + (seed % 3) * 0.0016f),
+                center = Offset(
+                    x = size.width * xFraction + drift,
+                    y = size.height * yFraction,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoverLightSweep(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "coverLightSweep")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5_200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "coverSweepProgress",
+    )
+    Canvas(modifier = modifier) {
+        val sweepCenterX = -size.width * 0.35f + progress * size.width * 1.7f
+        val sweepWidth = size.width * 0.45f
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = 0.16f),
+                    Color.Transparent,
+                ),
+                start = Offset(sweepCenterX - sweepWidth, 0f),
+                end = Offset(sweepCenterX + sweepWidth, size.height),
+            ),
+        )
+    }
 }
 

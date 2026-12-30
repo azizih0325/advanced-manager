@@ -243,6 +243,16 @@
     <string name="now_playing_queue_lines">Previous / next track lines</string>
     <string name="now_playing_dynamic_colors">Dynamic colors from artwork</string>
     <string name="now_playing_glass_controls">Glass control bar</string>
+    <string name="now_playing_live_waveform">Live waveform</string>
+    <string name="now_playing_artwork_breathing">Slow artwork breathing</string>
+    <string name="now_playing_backdrop_zoom">Cinematic backdrop zoom</string>
+    <string name="now_playing_animated_gradient">Animated color gradient</string>
+    <string name="now_playing_floating_particles">Floating light particles</string>
+    <string name="now_playing_artwork_reflection">Artwork reflection</string>
+    <string name="now_playing_artwork_glow">Glowing artwork frame</string>
+    <string name="now_playing_cover_light_sweep">Light sweep across artwork</string>
+    <string name="now_playing_title_glow">Glowing track title</string>
+    <string name="now_playing_artwork_transition">Artwork change animation</string>
     <string name="equalizer">Equalizer</string>
     <string name="audio_effects">Audio effects</string>
     <string name="sound_settings">Sound &amp; speed</string>
