@@ -83,7 +83,7 @@ class PdfViewerSourceContractTest {
         assertTrue("OpenInternalViewerFileOperationJob(file, mimeType)" in service)
         assertTrue("class OpenInternalViewerFileOperationJob(" in executor)
         assertTrue("InternalOpenIntents.create(" in executor)
-        assertTrue("MediaPreviewItem(extractedPath, mimeType)" in executor)
+        assertTrue("InternalOpenIntents.createForMedia(service, extractedPath, mimeType)" in executor)
     }
 
     @Test

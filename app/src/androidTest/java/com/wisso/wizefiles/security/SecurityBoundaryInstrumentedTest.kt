@@ -8,11 +8,8 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.wisso.wizefiles.feature.audioplayer.AudioPlaybackService
 import com.wisso.wizefiles.feature.filebrowser.FileListActivity
 import com.wisso.wizefiles.feature.nearby.NearbyTransferService
 import com.wisso.wizefiles.storage.NearbySessionEvent
@@ -72,21 +69,6 @@ class SecurityBoundaryInstrumentedTest {
         vault = VaultLockReducer.reduce(vault, VaultLockEvent.AppBackgrounded)
         vault = VaultLockReducer.reduce(vault, VaultLockEvent.RelockDeadlineReached)
         assertEquals(VaultLockState.LOCKED, vault)
-    }
-
-    @Test
-    fun untrustedCrossPackageMediaControllerIsRejected() {
-        val external = instrumentation.context
-        val token = SessionToken(
-            external,
-            ComponentName(instrumentation.targetContext, AudioPlaybackService::class.java)
-        )
-        val future = MediaController.Builder(external, token).buildAsync()
-        try {
-            assertThrows(Exception::class.java) { future.get(5, TimeUnit.SECONDS) }
-        } finally {
-            future.cancel(true)
-        }
     }
 
     @Suppress("DEPRECATION")

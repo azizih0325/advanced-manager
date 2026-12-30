@@ -8,9 +8,8 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.os.Bundle
 import com.wisso.wizefiles.core.files.mime.MimeType
-import com.wisso.wizefiles.feature.audioplayer.AudioPlayerActivity
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
-import com.wisso.wizefiles.feature.mediapreview.MediaPreviewActivity
+import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import com.wisso.wizefiles.feature.packageinstaller.AndroidPackageInstallerInput
 import com.wisso.wizefiles.feature.packageinstaller.PackageInstallerActivity
 import com.wisso.wizefiles.settings.SettingsActivity
@@ -70,7 +69,7 @@ class ExternalViewRouterActivity : Activity() {
             ExternalViewTarget.TEXT_EDITOR ->
                 Intent(sourceIntent).setClass(this, TextEditorActivity::class.java)
             ExternalViewTarget.AUDIO_PLAYER ->
-                Intent(sourceIntent).setClass(this, AudioPlayerActivity::class.java).apply {
+                Intent(sourceIntent).setClass(this, PlayerActivity::class.java).apply {
                     setDataAndType(
                         uri,
                         ExternalViewRouteSelector.mediaLaunchMimeType(
@@ -82,7 +81,7 @@ class ExternalViewRouterActivity : Activity() {
                     externalDisplayName?.let { putExtra(EXTRA_EXTERNAL_DISPLAY_NAME, it) }
                 }
             ExternalViewTarget.MEDIA_PREVIEW ->
-                Intent(sourceIntent).setClass(this, MediaPreviewActivity::class.java).apply {
+                Intent(sourceIntent).setClass(this, PlayerActivity::class.java).apply {
                     setDataAndType(
                         uri,
                         ExternalViewRouteSelector.mediaLaunchMimeType(

@@ -131,7 +131,7 @@ class ArchiveOpenIntentSourceTest {
             "android:name=\"com.wisso.wizefiles.feature.filebrowser.ExternalAudioPlayer\""
         )
         val aliasesEnd = manifest.indexOf(
-            "android:name=\"com.wisso.wizefiles.feature.mediapreview.MediaPreviewActivity\"",
+            "android:name=\"com.wisso.wizefiles.feature.pdfviewer.PdfViewerActivity\"",
             aliasesStart
         )
         assertTrue(aliasesStart >= 0)

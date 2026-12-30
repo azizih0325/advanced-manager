@@ -28,7 +28,6 @@ import com.wisso.wizefiles.recyclebin.RecycleBinManager
 import com.wisso.wizefiles.feature.filebrowser.FileListActivity
 import com.wisso.wizefiles.feature.filebrowser.OpenFileActivity
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenIntents
-import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
 import com.wisso.wizefiles.storage.path.LocalAppPath
 import com.wisso.wizefiles.util.extraPath
 import java.io.File
@@ -256,8 +255,8 @@ class StorageAnalyzerDetailsActivity : AppCompatActivity() {
         }
         val mime = MimeType.guessFromPath(entry.name)
         val shown = runCatching {
-            val intent = InternalOpenIntents.create(
-                this, MediaPreviewItem(LocalAppPath(File(entry.path)), mime)
+            val intent = InternalOpenIntents.createForMedia(
+                this, LocalAppPath(File(entry.path)), mime
             )
             if (intent != null) {
                 startActivity(intent)

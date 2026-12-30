@@ -65,12 +65,6 @@ internal object BrowserSelectionMenuConfigurator {
                 !inRecycleBin &&
                 singleFile.mimeType.isTextEditorSupported &&
                 isMutableFile(singleFile)
-        val singleAudio = singleFile != null &&
-            !singleFile.attributes.isDirectory &&
-            !inRecycleBin &&
-            InternalOpenPolicy.targetAfterExtraction(singleFile.mimeType, singleFile.path.name) ==
-                InternalOpenPolicy.Target.AUDIO_PLAYER
-        menu.findItem(R.id.action_set_ringtone).isVisible = singleAudio
         menu.findItem(R.id.action_rename).isVisible =
             singleFile != null && !inRecycleBin && isMutableFile(singleFile)
         menu.findItem(R.id.action_copy_path).isVisible =

@@ -23,9 +23,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.wisso.wizefiles.core.files.mime.MimeType
-import com.wisso.wizefiles.feature.audioplayer.SetRingtoneActivity
-import com.wisso.wizefiles.storage.path.LocalAppPath
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -383,7 +380,7 @@ class VideoToolsActivity : AppCompatActivity() {
             }
             withContext(Dispatchers.Main) {
                 result.fold(
-                    onSuccess = { file -> offerRingtone(file) },
+                    onSuccess = { file -> showTrimResult(file) },
                     onFailure = { error ->
                         statusView.text = "خطا: ${error.message ?: error.javaClass.simpleName}"
                     }
@@ -399,25 +396,8 @@ class VideoToolsActivity : AppCompatActivity() {
         }.getOrNull()?.lowercase() ?: uri.lastPathSegment?.lowercase().orEmpty()
     }
 
-    private fun offerRingtone(file: File) {
+    private fun showTrimResult(file: File) {
         statusView.text = "برش آماده شد:\n${file.absolutePath}"
-        MaterialAlertDialogBuilder(this)
-            .setTitle("تنظیم به‌عنوان زنگ‌خور؟")
-            .setMessage("قطعهٔ بریده‌شده به‌عنوان آهنگ زنگ تنظیم شود؟")
-            .setPositiveButton("بله، تنظیم کن") { _, _ ->
-                val mime = when (file.extension.lowercase()) {
-                    "mp3" -> "audio/mpeg"
-                    "ogg" -> "audio/ogg"
-                    else -> "audio/mp4"
-                }
-                startActivity(
-                    SetRingtoneActivity.createIntent(
-                        this, LocalAppPath(file), MimeType(mime), file.name
-                    )
-                )
-            }
-            .setNegativeButton("بعداً", null)
-            .show()
     }
 
     /**

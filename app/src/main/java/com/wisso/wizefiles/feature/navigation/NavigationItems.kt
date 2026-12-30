@@ -356,7 +356,7 @@ private val DEFAULT_STANDARD_DIRECTORIES = listOf(
         Environment.DIRECTORY_MOVIES, true
     ),
     StandardDirectory(
-        R.drawable.ic_audio_white_24dp, R.string.navigation_standard_directory_music,
+        R.drawable.ic_video_white_24dp, R.string.navigation_standard_directory_music,
         Environment.DIRECTORY_MUSIC, true
     ),
     StandardDirectory(

@@ -16,7 +16,6 @@ import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
 import com.wisso.wizefiles.feature.filebrowser.OpenFileAsDialogActivity
 import com.wisso.wizefiles.feature.filebrowser.OpenFileAsDialogFragment
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenIntents
-import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
 import com.wisso.wizefiles.feature.packageinstaller.PackageInstallerActivity
 import com.wisso.wizefiles.storage.StorageFacade
 import com.wisso.wizefiles.storage.path.toAppPath
@@ -63,10 +62,7 @@ class OpenInternalViewerFileOperationJob(
             R.string.file_open_from_background_text
         ) { extractedFile ->
             val extractedPath = extractedFile.toAppPath()
-            InternalOpenIntents.create(
-                service,
-                MediaPreviewItem(extractedPath, mimeType)
-            ) ?: extractedFile.fileProviderUri.createViewIntent(mimeType)
+            InternalOpenIntents.createForMedia(service, extractedPath, mimeType) ?: extractedFile.fileProviderUri.createViewIntent(mimeType)
                 .apply { extraPath = extractedPath }
         }
     }

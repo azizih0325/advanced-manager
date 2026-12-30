@@ -129,7 +129,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_gravity="center"
-                            android:src="@drawable/ic_audio_play_24dp"
+                            android:src="@drawable/ic_video_white_24dp"
                             app:tint="@android:color/white" />
                     </FrameLayout>
 
@@ -183,13 +183,13 @@
                     <FrameLayout
                         android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:background="@drawable/bg_cat_music">
+                        android:background="@drawable/bg_cat_movies">
 
                         <ImageView
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:layout_gravity="center"
-                            android:src="@drawable/ic_audio_play_24dp"
+                            android:src="@drawable/ic_video_white_24dp"
                             app:tint="@android:color/white" />
                     </FrameLayout>
 
@@ -392,7 +392,7 @@
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="@string/home_recycle_bin" android:textColor="#212121" android:textSize="11sp" />
                     </LinearLayout>
                     <LinearLayout android:id="@+id/toolDownloader" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:gravity="center" android:orientation="vertical" android:padding="6dp">
-                        <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tool_downloader"><ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/ic_audio_play_24dp" app:tint="@android:color/white" /></FrameLayout>
+                        <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_tool_downloader"><ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_gravity="center" android:src="@drawable/ic_video_white_24dp" app:tint="@android:color/white" /></FrameLayout>
                         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="@string/home_downloader" android:textColor="#212121" android:textSize="11sp" />
                     </LinearLayout>
                     <LinearLayout android:id="@+id/toolViewOnPc" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:gravity="center" android:orientation="vertical" android:padding="6dp">

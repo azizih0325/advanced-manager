@@ -1,5 +1,13 @@
 // Copyright (C) 2026 Wize Soft (Wissam Shehadeh)
 // SPDX-License-Identifier: GPL-3.0-only
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
 include ':core-files-api'
 include ':feature-browser-domain'
 include ':feature-transfer-domain'
@@ -10,4 +18,22 @@ include ':performance-baselines'
 // intentionally opt-in so IDE, CI, release, and ordinary wrapper behavior is unchanged.
 if (!gradle.startParameter.projectProperties.containsKey('coreOnly')) {
     include ':app'
+
+    // MXPro music+video player (mxplayer/), integrated as library modules.
+    // Its internal module paths (:core:*, :feature:*) are kept so the upstream
+    // build scripts and Kotlin sources stay unchanged.
+    include ':mxpro-app'
+    project(':mxpro-app').projectDir = file('mxplayer/app')
+    include ':core:common', ':core:data', ':core:database', ':core:datastore',
+        ':core:domain', ':core:media', ':core:model', ':core:ui'
+    include ':feature:network', ':feature:playlist', ':feature:player',
+        ':feature:settings', ':feature:videopicker'
+    project(':core').projectDir = file('mxplayer/core')
+    project(':feature').projectDir = file('mxplayer/feature')
+    ['common', 'data', 'database', 'datastore', 'domain', 'media', 'model', 'ui'].each { name ->
+        project(":core:$name").projectDir = file("mxplayer/core/$name")
+    }
+    ['network', 'playlist', 'player', 'settings', 'videopicker'].each { name ->
+        project(":feature:$name").projectDir = file("mxplayer/feature/$name")
+    }
 }

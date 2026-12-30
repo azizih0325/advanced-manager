@@ -8,8 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
-import com.wisso.wizefiles.feature.audioplayer.AudioPlayerActivity
-import com.wisso.wizefiles.feature.mediapreview.MediaPreviewActivity
+import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import com.wisso.wizefiles.feature.packageinstaller.PackageInstallerActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,7 +32,7 @@ class ExternalMediaOpenWithTest {
 
         val started = shadowOf(controller.get()).nextStartedActivity
         assertNotNull(started)
-        assertEquals(AudioPlayerActivity::class.java.name, started.component?.className)
+        assertEquals(PlayerActivity::class.java.name, started.component?.className)
         assertEquals(sourceUri, started.data)
         assertEquals("audio/mpeg", started.type)
         controller.destroy()
@@ -48,7 +47,7 @@ class ExternalMediaOpenWithTest {
 
         val started = shadowOf(controller.get()).nextStartedActivity
         assertNotNull(started)
-        assertEquals(MediaPreviewActivity::class.java.name, started.component?.className)
+        assertEquals(PlayerActivity::class.java.name, started.component?.className)
         assertEquals(sourceUri, started.data)
         assertEquals("video/mp4", started.type)
         controller.destroy()

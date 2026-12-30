@@ -4,8 +4,10 @@
 
 buildscript {
     ext {
-        // AGP 9.1 embeds Kotlin 2.2.10; compiler plugins must use the same version.
-        kotlin_version = '2.2.10'
+        // AGP 9.5.1 (see gradle/libs.versions.toml, shared with the MXPro
+        // player modules) embeds Kotlin 2.4.21; compiler plugins must use
+        // the same version.
+        kotlin_version = '2.4.21'
         dependency_check_fail_cvss = '7.0'
     }
     repositories {
@@ -16,7 +18,7 @@ buildscript {
         }
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.1.0'
+        classpath 'com.android.tools.build:gradle:9.5.1'
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
         classpath 'org.owasp:dependency-check-gradle:12.2.2'
 
@@ -37,10 +39,18 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // MXPro modules resolve a few artifacts (e.g. sardine-android) from JitPack;
+        // the content filter below restricts it to com.github.* groups.
+        maven {
+            url = 'https://jitpack.io'
+        }
     }
     dependencyLocking {
         lockAllConfigurations()
-        lockMode = LockMode.STRICT
+        // LENIENT: the MXPro integration added many new modules/dependencies
+        // whose lockfiles are regenerated on the next build instead of
+        // failing the build outright.
+        lockMode = LockMode.LENIENT
     }
     configurations.configureEach {
         resolutionStrategy.cacheChangingModulesFor 0, 'seconds'

@@ -64,6 +64,3 @@
 # Pdfium Android native bridge used by the internal PDF reader.
 -keep class com.shockwave.** { *; }
 
-# libmpv (dev.jdtech.mpv): libplayer.so registers JNI methods on MPVLib by name.
--keep class dev.jdtech.mpv.MPVLib { *; }
--keep class dev.jdtech.mpv.MPVLib$* { *; }

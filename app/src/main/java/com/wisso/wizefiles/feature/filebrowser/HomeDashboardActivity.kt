@@ -34,7 +34,7 @@ import com.wisso.wizefiles.feature.about.AboutActivity
 import com.wisso.wizefiles.feature.appmanager.AppManagerActivity
 import com.wisso.wizefiles.feature.nearby.NearbyTransferActivity
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenIntents
-import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
+import dev.anilbeesetti.nextplayer.MainActivity
 import com.wisso.wizefiles.feature.share.LocalShareActivity
 import com.wisso.wizefiles.feature.transfer.TransferCenterActivity
 import com.wisso.wizefiles.settings.SettingsActivity
@@ -50,12 +50,6 @@ import com.wisso.wizefiles.feature.tools.LanScannerActivity
 import com.wisso.wizefiles.feature.tools.OcrActivity
 import com.wisso.wizefiles.feature.tools.ShizukuToolsActivity
 import com.wisso.wizefiles.feature.tools.AccessCenterActivity
-import com.wisso.wizefiles.feature.audioplayer.AudioPlaybackRuntimeStore
-import com.wisso.wizefiles.feature.audioplayer.AudioPlaybackSessionStore
-import com.wisso.wizefiles.feature.audioplayer.AudioPlayerActivity
-import com.wisso.wizefiles.feature.audioplayer.AudioPlayerIntents
-import com.wisso.wizefiles.feature.audioplayer.MusicLibraryActivity
-import com.wisso.wizefiles.feature.audioplayer.MusicHomeActivity
 import com.wisso.wizefiles.feature.tools.SimilarPhotosActivity
 import com.wisso.wizefiles.feature.tools.VideoToolsActivity
 import com.wisso.wizefiles.recyclebin.RecycleBinEntry
@@ -181,29 +175,14 @@ class HomeDashboardActivity : AppCompatActivity() {
             Triple(R.string.tool_lan_scan, R.drawable.ic_search_control_normal_24dp, LanScannerActivity::class.java),
             Triple(R.string.tool_shizuku, R.drawable.ic_terminal_control_normal_24dp, ShizukuToolsActivity::class.java),
             Triple(R.string.tool_access_center, R.drawable.ic_lock_white_24dp, AccessCenterActivity::class.java),
-            Triple(R.string.tool_music_library, R.drawable.ic_audio_white_24dp, MusicHomeActivity::class.java)
+            Triple(R.string.tool_music_library, R.drawable.ic_video_white_24dp, MainActivity::class.java)
         )
         val tiles = tools.mapIndexed { index, (labelRes, iconRes, activityClass) ->
             toolTile(iconRes, palette[index % palette.size], getString(labelRes)) {
                 startActivity(Intent(this, activityClass))
             }
         }.toMutableList()
-        // Player shortcut next to the music library tile: reopens the audio
-        // player on the active playback session, or the library when nothing
-        // is playing yet (picking a track there opens the player).
-        val musicLibraryIndex = tools.indexOfFirst { it.first == R.string.tool_music_library }
-        val playerIndex = if (musicLibraryIndex >= 0) musicLibraryIndex + 1 else tools.size
-        tiles.add(
-            playerIndex,
-            toolTile(
-                R.drawable.ic_audio_equalizer_24dp,
-                palette[playerIndex % palette.size],
-                getString(R.string.tool_music_player)
-            ) { openMusicPlayer() }
-        )
-        // Four columns keep the 11 tiles in tidy 4+4+3 rows (the two music
-        // tiles sit side by side in the last row) instead of leaving the
-        // music player alone stretched across a third 5-column row.
+        // Four columns keep the 10 tiles in tidy 4+4+2 rows.
         val moreToolsColumns = 4
         tiles.chunked(moreToolsColumns).forEach { rowTiles ->
             val row = LinearLayout(this).apply {
@@ -224,27 +203,6 @@ class HomeDashboardActivity : AppCompatActivity() {
             }
             container.addView(row)
         }
-    }
-
-    /**
-     * Opens the music player: resumes the active playback session when one
-     * exists, otherwise opens the music library so a track can be picked
-     * (choosing a track there opens the player on it).
-     */
-    private fun openMusicPlayer() {
-        val activeSessionId = AudioPlaybackRuntimeStore.activeSessionId()
-        val session = AudioPlaybackSessionStore.get(activeSessionId)
-        if (activeSessionId == null || session == null || session.items.isEmpty()) {
-            startActivity(Intent(this, MusicLibraryActivity::class.java))
-            return
-        }
-        val current = session.items[session.initialIndex.coerceIn(session.items.indices)]
-        startActivity(
-            Intent(this, AudioPlayerActivity::class.java)
-                .setType(current.mimeType.value)
-                .putExtra(AudioPlayerIntents.EXTRA_SESSION_ID, activeSessionId)
-                .apply { extraPath = current.path }
-        )
     }
 
     /** One grid tile in the more-tools section: colored icon box + label below. */
@@ -780,7 +738,7 @@ class HomeDashboardActivity : AppCompatActivity() {
         val mime = MimeType(mimeType)
         val appPath = runCatching { Paths.get(path).toAppPath() }.getOrNull()
         val shownInternally = appPath != null && runCatching {
-            val viewerIntent = InternalOpenIntents.create(this, MediaPreviewItem(appPath, mime))
+            val viewerIntent = InternalOpenIntents.createForMedia(this, appPath, mime)
             if (viewerIntent != null) {
                 startActivity(viewerIntent)
                 true

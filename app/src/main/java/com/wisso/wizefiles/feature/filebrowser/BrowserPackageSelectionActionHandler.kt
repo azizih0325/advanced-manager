@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.files.model.FileItem
-import com.wisso.wizefiles.feature.audioplayer.SetRingtoneActivity
 import com.wisso.wizefiles.feature.apksigning.AabSignVerifyActivity
 import com.wisso.wizefiles.feature.apksigning.ApkSignVerifyActivity
 import com.wisso.wizefiles.feature.apksigning.ApksSignVerifyActivity
@@ -23,19 +22,6 @@ internal object BrowserPackageSelectionActionHandler {
         launch: (Intent) -> Unit,
         clearSelection: () -> Unit
     ): Boolean? {
-        if (itemId == R.id.action_set_ringtone) {
-            val selected = file ?: return false
-            launch(
-                SetRingtoneActivity.createIntent(
-                    context,
-                    selected.path,
-                    selected.mimeType,
-                    selected.path.name
-                )
-            )
-            clearSelection()
-            return true
-        }
         val action = when (itemId) {
             R.id.action_sign_apk -> PackageAction.APK_SIGN
             R.id.action_verify_apk -> PackageAction.APK_VERIFY

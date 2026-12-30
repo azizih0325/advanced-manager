@@ -280,12 +280,6 @@
             </intent-filter>
         </activity-alias>
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.mediapreview.MediaPreviewActivity"
-            android:exported="false"
-            android:label="@string/media_preview_title"
-            android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.WizeFiles" />
 
         <activity
             android:name="com.wisso.wizefiles.feature.pdfviewer.PdfViewerActivity"
@@ -305,73 +299,15 @@
             android:label="@string/web_document_viewer_title"
             android:theme="@style/Theme.WizeFiles" />
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.AudioPlayerActivity"
-            android:exported="false"
-            android:label="@string/audio_player_title"
-            android:theme="@style/Theme.WizeFiles" />
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.MusicLibraryActivity"
-            android:exported="false"
-            android:label="@string/music_library_title"
-            android:theme="@style/Theme.WizeFiles" />
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.MusicSettingsActivity"
-            android:exported="false"
-            android:label="@string/music_settings_title"
-            android:theme="@style/Theme.WizeFiles" />
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.MusicHomeActivity"
-            android:exported="false"
-            android:label="@string/music_home_title"
-            android:theme="@style/Theme.WizeFiles" />
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.DriveModeActivity"
-            android:exported="false"
-            android:label="@string/music_drive_title"
-            android:theme="@style/Theme.WizeFiles" />
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.MusicThemesActivity"
-            android:exported="false"
-            android:label="@string/music_themes_title"
-            android:theme="@style/Theme.WizeFiles" />
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.SoundEffectsActivity"
-            android:exported="false"
-            android:label="@string/sound_effects_page_title"
-            android:theme="@style/Theme.WizeFiles" />
 
-        <receiver
-            android:name="com.wisso.wizefiles.feature.audioplayer.MusicWidgetProvider"
-            android:exported="false"
-            android:label="@string/music_home_title">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_music_info" />
-        </receiver>
 
-        <activity
-            android:name="com.wisso.wizefiles.feature.audioplayer.SetRingtoneActivity"
-            android:exported="false"
-            android:theme="@style/Theme.WizeFiles.Translucent" />
 
-        <service
-            android:name="com.wisso.wizefiles.feature.audioplayer.AudioPlaybackService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-            </intent-filter>
-        </service>
 
         <activity
             android:name="com.wisso.wizefiles.feature.filebrowser.OpenFileActivity"

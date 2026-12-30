@@ -14,7 +14,6 @@ import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
 import com.wisso.wizefiles.feature.filejobs.FileOperationService
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenIntents
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
-import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
 import com.wisso.wizefiles.provider.archive.isArchivePath
 import com.wisso.wizefiles.storage.path.AppPath
 import com.wisso.wizefiles.storage.path.toAppPath
@@ -48,10 +47,7 @@ class OpenFileActivity : BaseThemedActivity() {
                 FileOperationService.openInternalViewer(legacyPath, mimeType, this)
             }
         } else {
-            val viewerIntent = InternalOpenIntents.create(
-                this,
-                MediaPreviewItem(path, mimeType)
-            )
+            val viewerIntent = InternalOpenIntents.createForMedia(this, path, mimeType)
             if (viewerIntent != null) {
                 startActivitySafe(viewerIntent)
                 return

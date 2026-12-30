@@ -6,7 +6,6 @@ package com.wisso.wizefiles.feature.pdfviewer
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.wisso.wizefiles.core.files.mime.MimeType
-import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
 import com.wisso.wizefiles.storage.path.LocalAppPath
 import com.wisso.wizefiles.util.extraPath
 import java.io.File
@@ -23,35 +22,42 @@ class PdfViewerIntentTest {
 
     @Test
     fun `pdf launch is explicit and retains only path and mime type`() {
-        val current = item("document.pdf", "application/pdf")
-        val intent = PdfViewerIntents.create(context, current)
+        val intent = PdfViewerIntents.create(
+            context,
+            LocalAppPath(File("/pdf-viewer-tests/document.pdf")),
+            MimeType("application/pdf")
+        )
 
         assertNotNull(intent)
         val launchIntent = requireNotNull(intent)
         assertEquals(PdfViewerActivity::class.java.name, launchIntent.component?.className)
         assertEquals("application/pdf", launchIntent.type)
-        assertEquals(current.path.rawPath, launchIntent.extraPath?.rawPath)
+        assertEquals("/pdf-viewer-tests/document.pdf", launchIntent.extraPath?.rawPath)
     }
 
     @Test
     fun `pdf extension is accepted when provider reports generic mime type`() {
-        val current = item("document.pdf", "application/octet-stream")
-        val intent = PdfViewerIntents.create(context, current)
+        val intent = PdfViewerIntents.create(
+            context,
+            LocalAppPath(File("/pdf-viewer-tests/document.pdf")),
+            MimeType("application/octet-stream")
+        )
 
         assertNotNull(intent)
         val launchIntent = requireNotNull(intent)
         assertEquals(PdfViewerActivity::class.java.name, launchIntent.component?.className)
         assertEquals("application/pdf", launchIntent.type)
-        assertEquals(current.path.rawPath, launchIntent.extraPath?.rawPath)
+        assertEquals("/pdf-viewer-tests/document.pdf", launchIntent.extraPath?.rawPath)
     }
 
     @Test
     fun `non pdf files are rejected by the pdf destination`() {
-        assertNull(PdfViewerIntents.create(context, item("photo.jpg", "image/jpeg")))
+        assertNull(
+            PdfViewerIntents.create(
+                context,
+                LocalAppPath(File("/pdf-viewer-tests/photo.jpg")),
+                MimeType("image/jpeg")
+            )
+        )
     }
-
-    private fun item(name: String, mimeType: String) = MediaPreviewItem(
-        LocalAppPath(File("/pdf-viewer-tests/$name")),
-        MimeType(mimeType)
-    )
 }
