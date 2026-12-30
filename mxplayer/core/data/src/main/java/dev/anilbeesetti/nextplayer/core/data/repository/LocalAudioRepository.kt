@@ -90,10 +90,9 @@ class LocalAudioRepository(private val audioService: AudioService, private val c
 
     private fun queryGenre(track: AudioTrack): String? = runCatching {
         if (track.id <= 0L) return@runCatching null
-        @Suppress("DEPRECATION")
         val genreUri = MediaStore.Audio.Genres.getContentUriForAudioId(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            track.id,
+            MediaStore.VOLUME_EXTERNAL,
+            track.id.toInt(),
         )
         context.contentResolver.query(
             genreUri,
