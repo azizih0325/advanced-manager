@@ -28,4 +28,18 @@
         app:showAsAction="never">
         <menu />
     </item>
+    <item
+        android:id="@+id/action_highlight_code"
+        android:checkable="true"
+        android:orderInCategory="100"
+        android:title="@string/text_editor_highlight_code"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_word_wrap"
+        android:checkable="true"
+        android:checked="true"
+        android:orderInCategory="100"
+        android:title="@string/text_editor_word_wrap"
+        app:showAsAction="never" />
 </menu>

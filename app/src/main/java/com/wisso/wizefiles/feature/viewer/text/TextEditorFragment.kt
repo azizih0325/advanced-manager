@@ -56,6 +56,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     private var isSettingText = false
     private var pendingAccessSave: String? = null
+
+    private var highlightEnabled = false
+    private var wordWrapEnabled = true
+    private val highlightRunnable = Runnable {
+        if (isAdded && highlightEnabled) {
+            CodeSyntaxHighlighter.applyTo(binding.textEdit.text, argsFile.fileName.toString())
+        }
+    }
     private val requestAllFilesAccess = registerForActivityResult(RequestAllFilesAccessContract()) { granted ->
         val pendingText = pendingAccessSave
         pendingAccessSave = null
@@ -95,6 +103,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             return
         }
         this.argsFile = argsFile
+        highlightEnabled = CodeSyntaxHighlighter.isCodeFile(argsFile.fileName.toString())
+        binding.textEdit.setHorizontallyScrolling(!wordWrapEnabled)
 
         val activity = requireActivity() as AppCompatActivity
         activity.setSupportActionBar(binding.toolbar)
@@ -109,6 +119,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             override fun onPrepareMenu(menu: Menu) {
                 updateSaveMenuItem()
                 updateEncodingMenuItems()
+                menu.findItem(R.id.action_highlight_code)?.isChecked = highlightEnabled
+                menu.findItem(R.id.action_word_wrap)?.isChecked = wordWrapEnabled
             }
 
             override fun onMenuItemSelected(item: MenuItem): Boolean =
@@ -119,6 +131,24 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     }
                     R.id.action_reload -> {
                         onReload()
+                        true
+                    }
+                    R.id.action_highlight_code -> {
+                        highlightEnabled = !highlightEnabled
+                        item.isChecked = highlightEnabled
+                        if (highlightEnabled) {
+                            CodeSyntaxHighlighter.applyTo(
+                                binding.textEdit.text, argsFile.fileName.toString()
+                            )
+                        } else {
+                            CodeSyntaxHighlighter.clear(binding.textEdit.text)
+                        }
+                        true
+                    }
+                    R.id.action_word_wrap -> {
+                        wordWrapEnabled = !wordWrapEnabled
+                        item.isChecked = wordWrapEnabled
+                        binding.textEdit.setHorizontallyScrolling(!wordWrapEnabled)
                         true
                     }
                     Menu.FIRST -> {
@@ -171,6 +201,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 return@doAfterTextChanged
             }
             viewModel.onTextChanged(it?.toString().orEmpty())
+            if (highlightEnabled) {
+                binding.textEdit.removeCallbacks(highlightRunnable)
+                binding.textEdit.postDelayed(highlightRunnable, 300)
+            }
         }
 
     }
@@ -237,6 +271,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         isSettingText = true
         binding.textEdit.setText(text)
         isSettingText = false
+        if (highlightEnabled) {
+            CodeSyntaxHighlighter.applyTo(binding.textEdit.text, argsFile.fileName.toString())
+        }
         viewModel.onTextLoaded(text.orEmpty())
     }
 

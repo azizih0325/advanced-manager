@@ -49,6 +49,7 @@ import com.wisso.wizefiles.feature.tools.ImageToolsActivity
 import com.wisso.wizefiles.feature.tools.LanScannerActivity
 import com.wisso.wizefiles.feature.tools.OcrActivity
 import com.wisso.wizefiles.feature.tools.ShizukuToolsActivity
+import com.wisso.wizefiles.feature.tools.AccessCenterActivity
 import com.wisso.wizefiles.feature.tools.SimilarPhotosActivity
 import com.wisso.wizefiles.feature.tools.VideoToolsActivity
 import com.wisso.wizefiles.recyclebin.RecycleBinEntry
@@ -172,7 +173,8 @@ class HomeDashboardActivity : AppCompatActivity() {
             Triple(R.string.tool_deep_clean, R.drawable.ic_bs_trash_24dp, DeepCleanActivity::class.java),
             Triple(R.string.tool_folder_sizes, R.drawable.ic_folder_white_24dp, FolderSizesActivity::class.java),
             Triple(R.string.tool_lan_scan, R.drawable.ic_search_control_normal_24dp, LanScannerActivity::class.java),
-            Triple(R.string.tool_shizuku, R.drawable.ic_terminal_control_normal_24dp, ShizukuToolsActivity::class.java)
+            Triple(R.string.tool_shizuku, R.drawable.ic_terminal_control_normal_24dp, ShizukuToolsActivity::class.java),
+            Triple(R.string.tool_access_center, R.drawable.ic_lock_white_24dp, AccessCenterActivity::class.java)
         )
         val tiles = tools.mapIndexed { index, (labelRes, iconRes, activityClass) ->
             toolTile(iconRes, palette[index % palette.size], getString(labelRes)) {

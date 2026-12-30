@@ -32,4 +32,15 @@
         android:icon="@drawable/ic_open_as"
         android:title="@string/media_preview_open_with"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_media_subtitles"
+        android:title="@string/media_preview_subtitles"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_media_auto_next"
+        android:checkable="true"
+        android:checked="true"
+        android:title="@string/media_preview_auto_next"
+        app:showAsAction="never" />
 </menu>

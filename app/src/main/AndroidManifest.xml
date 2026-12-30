@@ -517,6 +517,18 @@
             android:theme="@style/Theme.WizeFiles" />
 
         <activity
+            android:name="com.wisso.wizefiles.feature.tools.AccessCenterActivity"
+            android:exported="false"
+            android:label="@string/tool_access_center"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
+            android:name="com.wisso.wizefiles.feature.vault.FolderLockManagerActivity"
+            android:exported="false"
+            android:label="@string/folder_lock_title"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
             android:name="com.wisso.wizefiles.feature.apksigning.ApkSignVerifyActivity"
             android:exported="false"
             android:label="@string/apk_signing_sign_title"

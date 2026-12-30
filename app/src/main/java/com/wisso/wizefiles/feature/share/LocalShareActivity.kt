@@ -59,7 +59,7 @@ class LocalShareActivity:AppCompatActivity(){
     }
 
     private fun active(active:ActiveLocalShare){
-        heading("Sharing is active");text("Browser address");selectable("${active.scheme}://${active.address}:${active.port}");text("Pairing code");selectable(active.pairingCode)
+        heading("Sharing is active");val expiryMillis=ShareDatabase.profile(active.profileId)?.accessExpiresAtMillis?:0;if(expiryMillis>0)selectable("Access ends automatically at ${formatExpiry(expiryMillis)}");text("Browser address");selectable("${active.scheme}://${active.address}:${active.port}");text("Pairing code");selectable(active.pairingCode)
         val qrUrl="${active.scheme}://${active.address}:${active.port}/?token=${active.qrToken}";addView(ImageView(this).apply{setImageBitmap(qr(qrUrl));adjustViewBounds=true},240)
         if(active.ftpPort>0){heading("FTP / FTPS compatibility");selectable("${active.address}:${active.ftpPort}");selectable("User: ${active.ftpUser}");selectable("Password: ${active.ftpPassword}");if(active.certificateFingerprint.isNotBlank())selectable("Certificate SHA-256: ${active.certificateFingerprint}")}
         val clients=LocalShareService.activeClients();if(clients.isNotEmpty()){heading("Connected clients");clients.forEach{client->val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL};row.addView(TextView(this).apply{text=client;setPadding(0,dp(12),dp(12),dp(12))},LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f));row.addView(screen.buttonView("Revoke",ButtonKind.OUTLINED){LocalShareService.revokeClient(client);render()});screen.add(row)}}
@@ -70,7 +70,7 @@ class LocalShareActivity:AppCompatActivity(){
 
     private fun approve(action:PendingShareAction){runCatching{ShareDatabase.setPendingActionState(action.id,PendingShareActionState.APPROVED);val profile=ShareDatabase.profile(LocalShareService.current?.profileId.orEmpty())?:error("Session ended");ShareMutationRunner(ShareGateway(profile,ShareDatabase.roots(profile.id)),action.sessionId).executeApproved(action)}.onFailure{Toast.makeText(this@LocalShareActivity,it.message,Toast.LENGTH_LONG).show()};render()}
 
-    private fun card(profile:ShareProfile){screen.card{heading(profile.name);ShareDatabase.roots(profile.id).forEach{root->text("• ${root.alias}: ${formatTransferPath(this@LocalShareActivity,root.appPathUri)}")};text("${profile.permission.name.lowercase().replace('_',' ')} • Browser${if(profile.protocols.size>1)" + FTP compatibility" else ""}");button("Add selected folder",ButtonKind.OUTLINED){pendingProfileId=profile.id;picker.launch(null)};button("Start sharing"){runCatching{LocalNetworkSelector.select(this@LocalShareActivity)}.onSuccess{ContextCompat.startForegroundService(this@LocalShareActivity,Intent(this@LocalShareActivity,LocalShareService::class.java).setAction(LocalShareService.ACTION_START).putExtra(LocalShareService.EXTRA_PROFILE_ID,profile.id))}.onFailure{Toast.makeText(this@LocalShareActivity,it.message?:"Connect to a Wi-Fi or Ethernet LAN",Toast.LENGTH_LONG).show()}}}}
+    private fun card(profile:ShareProfile){screen.card{heading(profile.name);ShareDatabase.roots(profile.id).forEach{root->text("• ${root.alias}: ${formatTransferPath(this@LocalShareActivity,root.appPathUri)}")};text("${profile.permission.name.lowercase().replace('_',' ')} • Browser${if(profile.protocols.size>1)" + FTP compatibility" else ""}");text(if(profile.accessExpiresAtMillis>0)"Access expires ${formatExpiry(profile.accessExpiresAtMillis)}" else "No access deadline");button("Access deadline",ButtonKind.OUTLINED){showAccessDeadlineDialog(profile)};button("Add selected folder",ButtonKind.OUTLINED){pendingProfileId=profile.id;picker.launch(null)};button("Start sharing"){runCatching{LocalNetworkSelector.select(this@LocalShareActivity)}.onSuccess{ContextCompat.startForegroundService(this@LocalShareActivity,Intent(this@LocalShareActivity,LocalShareService::class.java).setAction(LocalShareService.ACTION_START).putExtra(LocalShareService.EXTRA_PROFILE_ID,profile.id))}.onFailure{Toast.makeText(this@LocalShareActivity,it.message?:"Connect to a Wi-Fi or Ethernet LAN",Toast.LENGTH_LONG).show()}}}}
 
     private fun addRoot(profileId:String,path:AppPath){val profile=ShareDatabase.profile(profileId)?:return;val input=EditText(this).apply{hint="Shared folder name";setText(path.name.ifBlank{"Shared folder"})};val inputContainer=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(24),0,dp(24),0);addView(input)};MaterialAlertDialogBuilder(this).setTitle("Add selected folder").setMessage(pathMessage(path)).setView(inputContainer).setNegativeButton(android.R.string.cancel,null).setPositiveButton("Add"){_,_->val uri=path.toUriString();SharePathSecurity.requireShareableRoot(uri);val roots=ShareDatabase.roots(profileId)+ShareRoot(profileId=profileId,alias=input.text.toString().ifBlank{path.name},appPathUri=uri,providerIdentity=providerIdentity(uri));ShareDatabase.saveProfile(profile.copy(updatedAtMillis=System.currentTimeMillis()),roots);render()}.show()}
 
@@ -92,6 +92,20 @@ class LocalShareActivity:AppCompatActivity(){
     private fun button(label:String,kind:ButtonKind=ButtonKind.PRIMARY,action:()->Unit)=screen.button(label,kind,action)
     private fun addView(view:android.view.View,size:Int)=screen.addCentered(view,dp(size))
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
+
+    private fun formatExpiry(millis:Long):String=java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(millis))
+
+    private fun showAccessDeadlineDialog(profile:ShareProfile){
+        val now=System.currentTimeMillis()
+        val options=listOf("No deadline" to 0L,"1 hour" to now+3_600_000L,"24 hours" to now+86_400_000L,"7 days" to now+604_800_000L,"30 days" to now+2_592_000_000L)
+        MaterialAlertDialogBuilder(this).setTitle("Access deadline for ${profile.name}")
+            .setMessage("When the deadline passes, sharing stops automatically. The profile and your files are not deleted.")
+            .setItems(options.map{it.first}.toTypedArray()){_,which->
+                val value=options[which].second
+                ShareDatabase.saveProfile(profile.copy(accessExpiresAtMillis=value,updatedAtMillis=System.currentTimeMillis()),ShareDatabase.roots(profile.id))
+                render()
+            }.setNegativeButton(android.R.string.cancel,null).show()
+    }
 
     companion object {private const val LOG_TAG="LocalShare";private const val EXTRA_PATH="share_path";fun createIntent(context:Context,path:AppPath?=null)=Intent(context,LocalShareActivity::class.java).apply{path?.let{putExtra(EXTRA_PATH,it.toUriString())}}}
 }

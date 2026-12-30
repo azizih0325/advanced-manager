@@ -23,8 +23,8 @@ internal object ShareDatabase {
                 INSERT OR REPLACE INTO share_profiles(
                     id,name,protocols,browser_port,ftp_port,passive_port_start,passive_port_end,
                     permission,approve_destructive,ftp_writable,inactivity_minutes,certificate_alias,
-                    path_schema_version,created_at_millis,updated_at_millis
-                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    path_schema_version,created_at_millis,updated_at_millis,access_expires_at_millis
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """.trimIndent()).use { s ->
                 s.bindText(1, profile.id); s.bindText(2, profile.name)
                 s.bindText(3, profile.protocols.joinToString(",") { it.name })
@@ -33,7 +33,7 @@ internal object ShareDatabase {
                 s.bindText(8, profile.permission.name); s.bindInt(9, profile.approveDestructiveInBrowser.asInt())
                 s.bindInt(10, profile.ftpWritable.asInt()); s.bindInt(11, profile.inactivityMinutes)
                 s.bindText(12, profile.certificateAlias); s.bindInt(13, profile.pathSchemaVersion)
-                s.bindLong(14, profile.createdAtMillis); s.bindLong(15, profile.updatedAtMillis); s.step()
+                s.bindLong(14, profile.createdAtMillis); s.bindLong(15, profile.updatedAtMillis); s.bindLong(16, profile.accessExpiresAtMillis); s.step()
             }
             db.prepare("DELETE FROM share_roots WHERE profile_id=?").use { it.bindText(1, profile.id); it.step() }
             db.prepare("""
@@ -56,13 +56,13 @@ internal object ShareDatabase {
 
     fun profiles(): List<ShareProfile> = withConnection { db ->
         buildList {
-            db.prepare("SELECT id,name,protocols,browser_port,ftp_port,passive_port_start,passive_port_end,permission,approve_destructive,ftp_writable,inactivity_minutes,certificate_alias,path_schema_version,created_at_millis,updated_at_millis FROM share_profiles ORDER BY name COLLATE NOCASE").use { s ->
+            db.prepare("SELECT id,name,protocols,browser_port,ftp_port,passive_port_start,passive_port_end,permission,approve_destructive,ftp_writable,inactivity_minutes,certificate_alias,path_schema_version,created_at_millis,updated_at_millis,access_expires_at_millis FROM share_profiles ORDER BY name COLLATE NOCASE").use { s ->
                 while (s.step()) add(ShareProfile(
                     id=s.getText(0), name=s.getText(1), protocols=s.getText(2).split(',').filter(String::isNotBlank).map(ShareProtocol::valueOf).toSet(),
                     browserPort=s.getInt(3), ftpPort=s.getInt(4), passivePortStart=s.getInt(5), passivePortEnd=s.getInt(6),
                     permission=SharePermission.valueOf(s.getText(7)), approveDestructiveInBrowser=s.getInt(8)!=0,
                     ftpWritable=s.getInt(9)!=0, inactivityMinutes=s.getInt(10), certificateAlias=s.getText(11),
-                    pathSchemaVersion=s.getInt(12), createdAtMillis=s.getLong(13), updatedAtMillis=s.getLong(14)))
+                    pathSchemaVersion=s.getInt(12), createdAtMillis=s.getLong(13), updatedAtMillis=s.getLong(14), accessExpiresAtMillis=s.getLong(15)))
             }
         }
     }
@@ -146,7 +146,7 @@ internal object ShareDatabase {
             id TEXT PRIMARY KEY,name TEXT NOT NULL,protocols TEXT NOT NULL,browser_port INTEGER NOT NULL,ftp_port INTEGER NOT NULL,
             passive_port_start INTEGER NOT NULL,passive_port_end INTEGER NOT NULL,permission TEXT NOT NULL,approve_destructive INTEGER NOT NULL,
             ftp_writable INTEGER NOT NULL,inactivity_minutes INTEGER NOT NULL,certificate_alias TEXT NOT NULL,path_schema_version INTEGER NOT NULL,
-            created_at_millis INTEGER NOT NULL,updated_at_millis INTEGER NOT NULL)""")
+            created_at_millis INTEGER NOT NULL,updated_at_millis INTEGER NOT NULL,access_expires_at_millis INTEGER NOT NULL DEFAULT 0)""")
         db.execSQL("""CREATE TABLE IF NOT EXISTS share_roots(
             id TEXT PRIMARY KEY,profile_id TEXT NOT NULL REFERENCES share_profiles(id) ON DELETE CASCADE,alias TEXT NOT NULL,
             app_path_uri TEXT NOT NULL,provider_identity TEXT NOT NULL,readable INTEGER NOT NULL,creatable INTEGER NOT NULL,
@@ -191,6 +191,15 @@ internal object ShareDatabase {
             check("upload_id" in pendingActionColumns(db)) {
                 "Share pending-action migration did not create upload_id"
             }
+            if ("access_expires_at_millis" !in pendingActionColumns(db, "share_profiles")) {
+                db.execSQL(
+                    "ALTER TABLE share_profiles " +
+                        "ADD COLUMN access_expires_at_millis INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+            check("access_expires_at_millis" in pendingActionColumns(db, "share_profiles")) {
+                "Share profile expiry migration did not create access_expires_at_millis"
+            }
             db.execSQL(
                 "UPDATE share_schema SET version=$SHARE_SCHEMA_VERSION " +
                     "WHERE version<$SHARE_SCHEMA_VERSION"
@@ -202,13 +211,13 @@ internal object ShareDatabase {
         }
     }
 
-    private fun pendingActionColumns(db: SQLiteConnection): Set<String> = buildSet {
-        db.prepare("PRAGMA table_info(share_pending_actions)").use { statement ->
+    private fun pendingActionColumns(db: SQLiteConnection, table: String = "share_pending_actions"): Set<String> = buildSet {
+        db.prepare("PRAGMA table_info($table)").use { statement ->
             while (statement.step()) add(statement.getText(1))
         }
     }
 
-    private const val SHARE_SCHEMA_VERSION = 2
+    private const val SHARE_SCHEMA_VERSION = 3
 
     private fun Boolean.asInt()=if(this)1 else 0
     private fun databaseFile()=application.getDatabasePath("transfers.db").also { it.parentFile?.mkdirs() }

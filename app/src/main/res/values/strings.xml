@@ -1466,5 +1466,13 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="tool_shizuku">Shizuku tools</string>
     <string name="storage_chart_title">Storage growth (recent weeks)</string>
     <string name="storage_chart_empty">Usage history will appear here after a few days.</string>
+    <string name="tool_access_center">Access center</string>
+    <string name="folder_lock_title">Locked folders</string>
+    <string name="media_preview_subtitles">Subtitles</string>
+    <string name="media_preview_auto_next">Auto-play next video</string>
+    <string name="media_preview_subtitle_none">No subtitles</string>
+    <string name="media_preview_no_subtitle_found">No subtitle tracks found for this video</string>
+    <string name="text_editor_highlight_code">Code highlighting</string>
+    <string name="text_editor_word_wrap">Word wrap</string>
 </resources>
 

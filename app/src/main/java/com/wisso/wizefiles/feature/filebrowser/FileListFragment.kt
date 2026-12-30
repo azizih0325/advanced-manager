@@ -1371,6 +1371,20 @@ class FileListFragment : FileListPermissionFragment(), BreadcrumbLayout.Listener
     }
 
     override fun navigateTo(path: Path) {
+        // Folder lock gate (Capability 5, additive): locked folders require a
+        // biometric/device-credential unlock before navigation proceeds.
+        if (com.wisso.wizefiles.feature.vault.FolderLockStore.isLocked(requireContext(), path) &&
+            !com.wisso.wizefiles.feature.vault.FolderLockStore.isSessionUnlocked(requireContext(), path)
+        ) {
+            com.wisso.wizefiles.feature.vault.FolderLockAuthenticator.authenticate(
+                requireActivity(),
+                path.fileName?.toString().orEmpty()
+            ) {
+                com.wisso.wizefiles.feature.vault.FolderLockStore.markUnlocked(requireContext(), path)
+                if (isAdded) navigationCoordinator.navigateTo(path)
+            }
+            return
+        }
         navigationCoordinator.navigateTo(path)
     }
 

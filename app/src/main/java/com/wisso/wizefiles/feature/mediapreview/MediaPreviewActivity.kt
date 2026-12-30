@@ -29,6 +29,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.viewpager2.widget.ViewPager2
@@ -68,6 +69,9 @@ class MediaPreviewActivity : BaseThemedActivity() {
     private var player: FallbackMediaPlayer? = null
     private var activeVideoIndex: Int? = null
     private var isFullscreen = false
+    private val externalSubtitles = mutableMapOf<Int, android.net.Uri>()
+    private val embeddedSubtitleLanguages = mutableMapOf<Int, String>()
+    private var autoPlayNextVideo = true
     private var pendingEditBitmap: android.graphics.Bitmap? = null
     private var pendingEditBytes: ByteArray? = null
     private val pendingEditLabels = mutableListOf<String>()
@@ -188,8 +192,13 @@ class MediaPreviewActivity : BaseThemedActivity() {
         val target = currentTarget()
         menu.findItem(R.id.action_media_rotate)?.isVisible =
             target == InternalOpenPolicy.Target.IMAGE_PREVIEW
-        menu.findItem(R.id.action_media_speed)?.isVisible =
-            target == InternalOpenPolicy.Target.VIDEO_PREVIEW
+        val isVideo = target == InternalOpenPolicy.Target.VIDEO_PREVIEW
+        menu.findItem(R.id.action_media_speed)?.isVisible = isVideo
+        menu.findItem(R.id.action_media_subtitles)?.isVisible = isVideo
+        menu.findItem(R.id.action_media_auto_next)?.apply {
+            isVisible = isVideo
+            isChecked = autoPlayNextVideo
+        }
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -210,6 +219,15 @@ class MediaPreviewActivity : BaseThemedActivity() {
             }
             R.id.action_media_speed -> {
                 showPlaybackSpeedDialog()
+                true
+            }
+            R.id.action_media_subtitles -> {
+                showSubtitleDialog()
+                true
+            }
+            R.id.action_media_auto_next -> {
+                autoPlayNextVideo = !autoPlayNextVideo
+                item.isChecked = autoPlayNextVideo
                 true
             }
             R.id.action_media_properties -> {
@@ -704,15 +722,43 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (player === fallbackPlayer && currentIndex == preparingIndex) {
                         page.setLoading(playbackState == Player.STATE_BUFFERING)
+                        if (playbackState == Player.STATE_ENDED && autoPlayNextVideo) {
+                            advanceToNextVideo()
+                        }
                     }
                 }
             })
-            fallbackPlayer.setMediaItem(
-                ExoMediaItem.Builder()
-                    .setUri(legacyPath.fileProviderUri)
-                    .setMimeType(currentItem.mimeType.value)
-                    .build()
-            )
+            val mediaItemBuilder = ExoMediaItem.Builder()
+                .setUri(legacyPath.fileProviderUri)
+                .setMimeType(currentItem.mimeType.value)
+            externalSubtitles[preparingIndex]?.let { subtitleUri ->
+                val subtitleExtension = subtitleUri.lastPathSegment
+                    ?.substringAfterLast('.', "")
+                    .orEmpty()
+                    .lowercase()
+                val subtitleMime = when (subtitleExtension) {
+                    "vtt" -> MimeTypes.TEXT_VTT
+                    "ass", "ssa" -> "text/x-ssa"
+                    else -> MimeTypes.APPLICATION_SUBRIP
+                }
+                mediaItemBuilder.setSubtitleConfigurations(
+                    listOf(
+                        ExoMediaItem.SubtitleConfiguration.Builder(subtitleUri)
+                            .setMimeType(subtitleMime)
+                            .build()
+                    )
+                )
+            }
+            fallbackPlayer.setMediaItem(mediaItemBuilder.build())
+            embeddedSubtitleLanguages[preparingIndex]?.let { language ->
+                runCatching {
+                    fallbackPlayer.trackSelectionParameters =
+                        fallbackPlayer.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setPreferredTextLanguage(language)
+                            .build()
+                }
+            }
             fallbackPlayer.seekTo(playbackState.positionMs)
             fallbackPlayer.setPlaybackSpeed(playbackState.speed)
             fallbackPlayer.playWhenReady = playbackState.playWhenReady
@@ -741,6 +787,93 @@ class MediaPreviewActivity : BaseThemedActivity() {
         player = null
         activeVideoIndex = null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun advanceToNextVideo() {
+        val nextIndex = (currentIndex + 1 until items.size).firstOrNull { index ->
+            val item = items[index]
+            val path = legacyPathOrNull(item) ?: return@firstOrNull false
+            InternalOpenPolicy.targetFor(
+                item.mimeType,
+                path.isArchivePath,
+                item.userFacingName
+            ) == InternalOpenPolicy.Target.VIDEO_PREVIEW
+        } ?: return
+        binding.mediaPager.setCurrentItem(nextIndex, true)
+    }
+
+    private fun findExternalSubtitles(
+        legacyPath: java.nio.file.Path
+    ): List<Pair<android.net.Uri, String>> {
+        val fileName = legacyPath.fileName?.toString().orEmpty()
+        val baseName = fileName.substringBeforeLast('.', fileName)
+        if (baseName.isBlank()) return emptyList()
+        val extensions = listOf("srt", "vtt", "ass", "ssa", "SRT", "VTT", "ASS", "SSA")
+        return extensions.mapNotNull { extension ->
+            val candidate = runCatching {
+                legacyPath.resolveSibling("$baseName.$extension")
+            }.getOrNull() ?: return@mapNotNull null
+            if (runCatching { java.nio.file.Files.exists(candidate) }.getOrDefault(false)) {
+                candidate.fileProviderUri to candidate.fileName.toString()
+            } else {
+                null
+            }
+        }
+    }
+
+    private fun showSubtitleDialog() {
+        val legacyPath = legacyPathOrNull(currentItem) ?: return
+        val external = findExternalSubtitles(legacyPath)
+        val embeddedLanguages = runCatching {
+            val currentPlayer = player ?: return@runCatching emptyList<String>()
+            currentPlayer.currentTracks.groups
+                .filter { it.type == C.TRACK_TYPE_TEXT }
+                .flatMap { group ->
+                    (0 until group.length).mapNotNull { trackIndex ->
+                        runCatching { group.mediaTrackGroup.getFormat(trackIndex).language }
+                            .getOrNull()
+                    }
+                }
+                .distinct()
+        }.getOrDefault(emptyList())
+        if (external.isEmpty() && embeddedLanguages.isEmpty()) {
+            showToast(getString(R.string.media_preview_no_subtitle_found))
+            return
+        }
+        val labels = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+        labels += getString(R.string.media_preview_subtitle_none)
+        actions += {
+            externalSubtitles.remove(currentIndex)
+            embeddedSubtitleLanguages.remove(currentIndex)
+            releasePlayer()
+            preparePlayer()
+        }
+        external.forEach { (uri, label) ->
+            labels += label
+            actions += {
+                externalSubtitles[currentIndex] = uri
+                embeddedSubtitleLanguages.remove(currentIndex)
+                releasePlayer()
+                preparePlayer()
+            }
+        }
+        embeddedLanguages.forEach { language ->
+            labels += language
+            actions += {
+                embeddedSubtitleLanguages[currentIndex] = language
+                externalSubtitles.remove(currentIndex)
+                releasePlayer()
+                preparePlayer()
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.media_preview_subtitles)
+            .setItems(labels.toTypedArray()) { dialog, which ->
+                actions.getOrNull(which)?.invoke()
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun showPlaybackSpeedDialog() {

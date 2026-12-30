@@ -104,6 +104,9 @@ class ShizukuToolsActivity : AppCompatActivity() {
             if (requireReady()) silentInstallLauncher.launch("application/vnd.android.package-archive")
         })
         root.addView(actionButton("راهنمای فعال‌سازی") { showGuide() })
+        root.addView(actionButton("مرکز دسترسی و مجوزها") {
+            startActivity(Intent(this, AccessCenterActivity::class.java))
+        })
         searchField = EditText(this).apply {
             hint = "جست‌وجوی برنامه…"
             setSingleLine(true)

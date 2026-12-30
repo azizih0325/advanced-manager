@@ -30,7 +30,8 @@ enum class ShareStopReason {
     INACTIVITY,
     NETWORK_CHANGED,
     PROCESS_TERMINATED,
-    ERROR
+    ERROR,
+    EXPIRED
 }
 
 data class ShareProfile(
@@ -48,7 +49,9 @@ data class ShareProfile(
     val certificateAlias: String = "",
     val pathSchemaVersion: Int = SHARE_PATH_SCHEMA_VERSION,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = createdAtMillis
+    val updatedAtMillis: Long = createdAtMillis,
+    /** 0 = no deadline. When > 0, local sharing stops automatically at this time. */
+    val accessExpiresAtMillis: Long = 0
 ) {
     init {
         require(name.isNotBlank())
