@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.anilbeesetti.nextplayer.core.common.extensions.isPipFeatureSupported
 import dev.anilbeesetti.nextplayer.core.model.ControlButtonsPosition
@@ -237,6 +238,32 @@ private fun PlayerPreferencesScreenContent(
                     isChecked = state.preferences.vibrateOnTrackChange,
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleVibrateOnTrackChange) },
                 )
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.shake_to_skip),
+                    description = stringResource(id = R.string.shake_to_skip_description),
+                    icon = NextIcons.SkipNext,
+                    isChecked = state.preferences.shakeToSkipEnabled,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleShakeToSkip) },
+                )
+                if (state.preferences.shakeToSkipEnabled) {
+                    PreferenceSlider(
+                        title = stringResource(id = R.string.shake_to_skip_cooldown),
+                        description = stringResource(
+                            id = R.string.shake_to_skip_cooldown_description,
+                            state.preferences.shakeToSkipCooldownSeconds,
+                        ),
+                        value = state.preferences.shakeToSkipCooldownSeconds.toFloat(),
+                        valueRange = 1f..5f,
+                        steps = 3,
+                        onValueChange = { seconds ->
+                            onAction(
+                                PlayerPreferencesUiEvent.UpdateShakeToSkipCooldown(
+                                    value = seconds.roundToInt(),
+                                ),
+                            )
+                        },
+                    )
+                }
                 PreferenceSwitch(
                     title = stringResource(id = R.string.remember_brightness_level),
                     description = stringResource(

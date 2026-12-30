@@ -2,7 +2,12 @@ package dev.anilbeesetti.nextplayer.feature.player.service
 
 import android.content.ComponentName
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.net.toUri
@@ -35,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.annotation.Named
+import kotlin.math.sqrt
 import org.koin.core.annotation.Single
 
 @Single(binds = [MusicPlaybackManager::class])
@@ -52,12 +58,28 @@ class PlayerMusicPlaybackManager(
 
     private var trackChangeVibrationArmed = false
 
+    @Volatile
+    private var shakeToSkipEnabled: Boolean = false
+
+    @Volatile
+    private var shakeCooldownMs: Long = 2_000L
+
+    @Volatile
+    private var lastShakeTriggerAtMs: Long = 0L
+
+    private var shakeListener: SensorEventListener? = null
+
+    private val shakeGForceThreshold: Float = 2.7f
+
     init {
         applicationScope.launch {
             preferencesRepository.playerPreferences.collect { prefs ->
                 _audioFxState.update {
                     it.copy(volumeBoostPercent = prefs.volumeBoostPercent)
                 }
+                shakeToSkipEnabled = prefs.shakeToSkipEnabled
+                shakeCooldownMs = prefs.shakeToSkipCooldownSeconds.coerceIn(1, 5) * 1_000L
+                updateShakeListenerRegistration()
             }
         }
     }
@@ -83,6 +105,42 @@ class PlayerMusicPlaybackManager(
                     enableVolumeBoost = clampedPercent > 100,
                 )
             }
+        }
+    }
+
+    private fun updateShakeListenerRegistration() {
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            ?: return
+        val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+        if (shakeToSkipEnabled && shakeListener == null) {
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    if (event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
+                    if (!_state.value.isPlaying) return
+                    val x = event.values[0]
+                    val y = event.values[1]
+                    val z = event.values[2]
+                    val gForce = sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
+                    val now = SystemClock.elapsedRealtime()
+                    if (gForce > shakeGForceThreshold &&
+                        now - lastShakeTriggerAtMs >= shakeCooldownMs
+                    ) {
+                        lastShakeTriggerAtMs = now
+                        skipToNext()
+                    }
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+            shakeListener = listener
+            sensorManager.registerListener(
+                listener,
+                accelerometer,
+                SensorManager.SENSOR_DELAY_GAME,
+            )
+        } else if (!shakeToSkipEnabled && shakeListener != null) {
+            sensorManager.unregisterListener(shakeListener)
+            shakeListener = null
         }
     }
 

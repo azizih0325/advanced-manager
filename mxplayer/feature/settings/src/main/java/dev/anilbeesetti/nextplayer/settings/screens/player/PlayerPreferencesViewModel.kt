@@ -58,6 +58,11 @@ class PlayerPreferencesViewModel(
             is PlayerPreferencesUiEvent.ToggleVibrateOnTrackChange ->
                 toggleVibrateOnTrackChange()
 
+            is PlayerPreferencesUiEvent.ToggleShakeToSkip -> toggleShakeToSkip()
+
+            is PlayerPreferencesUiEvent.UpdateShakeToSkipCooldown ->
+                updateShakeToSkipCooldown(seconds = action.value)
+
             is PlayerPreferencesUiEvent.ToggleRememberBrightnessLevel ->
                 toggleRememberBrightnessLevel()
 
@@ -133,6 +138,22 @@ class PlayerPreferencesViewModel(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(vibrateOnTrackChange = !it.vibrateOnTrackChange)
+            }
+        }
+    }
+
+    private fun toggleShakeToSkip() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(shakeToSkipEnabled = !it.shakeToSkipEnabled)
+            }
+        }
+    }
+
+    private fun updateShakeToSkipCooldown(seconds: Int) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(shakeToSkipCooldownSeconds = seconds.coerceIn(1, 5))
             }
         }
     }
@@ -216,6 +237,8 @@ sealed interface PlayerPreferencesUiEvent {
     data object ToggleAutoPip : PlayerPreferencesUiEvent
     data object ToggleAutoBackgroundPlay : PlayerPreferencesUiEvent
     data object ToggleVibrateOnTrackChange : PlayerPreferencesUiEvent
+    data object ToggleShakeToSkip : PlayerPreferencesUiEvent
+    data class UpdateShakeToSkipCooldown(val value: Int) : PlayerPreferencesUiEvent
     data object ToggleRememberBrightnessLevel : PlayerPreferencesUiEvent
     data object ToggleRememberSelections : PlayerPreferencesUiEvent
     data class UpdatePreferredPlayerOrientation(val value: ScreenOrientation) :

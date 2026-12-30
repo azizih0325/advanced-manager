@@ -52,6 +52,8 @@ data class PlayerPreferences(
     val enableVolumeBoost: Boolean = false,
     val volumeBoostPercent: Int = 100,
     val vibrateOnTrackChange: Boolean = false,
+    val shakeToSkipEnabled: Boolean = false,
+    val shakeToSkipCooldownSeconds: Int = 2,
     val fadeOnStartOrSeek: Boolean = false,
 
     // Subtitle Preferences

@@ -231,6 +231,10 @@
     <string name="volume">Volume</string>
     <string name="vibrate_on_track_change">Vibrate on track change</string>
     <string name="vibrate_on_track_change_description">Briefly vibrate the phone when the next track starts</string>
+    <string name="shake_to_skip">Shake to skip to next track</string>
+    <string name="shake_to_skip_description">Shake the phone while music is playing to jump to the next track</string>
+    <string name="shake_to_skip_cooldown">Shake cooldown</string>
+    <string name="shake_to_skip_cooldown_description">Minimum time between two shakes: %1$d s</string>
     <string name="equalizer">Equalizer</string>
     <string name="audio_effects">Audio effects</string>
     <string name="sound_settings">Sound &amp; speed</string>

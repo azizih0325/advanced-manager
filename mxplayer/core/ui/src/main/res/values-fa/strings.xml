@@ -164,6 +164,10 @@
     <string name="volume">صدا</string>
     <string name="vibrate_on_track_change">لرزش هنگام تغییر آهنگ</string>
     <string name="vibrate_on_track_change_description">وقتی آهنگ بعدی شروع می‌شود، گوشی کمی بلرزد</string>
+    <string name="shake_to_skip">تکان دادن گوشی برای رد کردن آهنگ</string>
+    <string name="shake_to_skip_description">وقتی موزیک پخش می‌شود، با تکان دادن گوشی به آهنگ بعدی بروید</string>
+    <string name="shake_to_skip_cooldown">زمان بین تکان‌ها</string>
+    <string name="shake_to_skip_cooldown_description">حداقل فاصلهٔ زمانی بین دو تکان: %1$d ثانیه</string>
     <string name="equalizer">اکولایزر</string>
     <string name="audio_effects">افکت‌های صوتی</string>
     <string name="sound_settings">صدا و سرعت</string>
