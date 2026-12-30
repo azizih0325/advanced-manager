@@ -72,6 +72,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
     private var currentIndex = 0
     private var controllerReady = false
     private var userSeeking = false
+    private var userAdjustingVolume = false
     private val progressHandler = Handler(Looper.getMainLooper())
     private val sleepTimerRunnable = Runnable {
         playbackController.pause()
@@ -163,6 +164,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             abStartMs = -1L
             abEndMs = -1L
+            updateTransportModesUi()
             val sourceIndex = mediaItem?.mediaId?.toIntOrNull() ?: return
             selectSource(sourceIndex)
         }
@@ -220,7 +222,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
 
         binding.backButton.setOnClickListener { finish() }
         binding.moreButton.setOnClickListener { showMoreDialog() }
-        binding.headphonesButton.setOnClickListener { showAudioFx() }
+        binding.abLoopButton.setOnClickListener { showAbLoopDialog() }
         binding.speedButton.setOnClickListener { showPlaybackSpeedDialog() }
         setupPageDots()
         sizeArtworkContainer()
@@ -280,6 +282,24 @@ class AudioPlayerActivity : BaseThemedActivity() {
             playbackController.setShuffleEnabled(!playbackController.isShuffleEnabled())
             updateTransportModesUi()
         }
+        binding.volumeSeekBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    binding.volumePercentText.text = "$progress%"
+                    if (fromUser && controllerReady) {
+                        playbackController.setVolumeRatio(progress / 100f)
+                    }
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                    userAdjustingVolume = true
+                }
+
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                    userAdjustingVolume = false
+                }
+            }
+        )
         binding.seekBar.onScrubListener = { fraction, finished ->
             val duration = playbackController.duration().coerceAtLeast(0L)
             if (finished) {
@@ -360,10 +380,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 shareCurrent()
                 true
             }
-            R.id.action_audio_speed -> {
-                showPlaybackSpeedDialog()
-                true
-            }
             R.id.action_audio_set_ringtone -> {
                 startActivity(
                     SetRingtoneActivity.createIntent(
@@ -385,14 +401,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
             }
             R.id.action_audio_library -> {
                 startActivity(Intent(this, MusicLibraryActivity::class.java))
-                true
-            }
-            R.id.action_audio_sleep_timer -> {
-                showSleepTimerDialog()
-                true
-            }
-            R.id.action_audio_ab_loop -> {
-                showAbLoopDialog()
                 true
             }
             R.id.action_audio_stop -> {
@@ -526,6 +534,14 @@ class AudioPlayerActivity : BaseThemedActivity() {
             binding.elapsedText.text = formatDuration(position) + lockClockSuffix()
         }
         binding.durationText.text = formatDuration(duration)
+        if (!userAdjustingVolume) {
+            val volumePercent =
+                Math.round(playbackController.volumeRatio().coerceIn(0f, 1f) * 100f)
+            if (binding.volumeSeekBar.progress != volumePercent) {
+                binding.volumeSeekBar.progress = volumePercent
+            }
+            binding.volumePercentText.text = "$volumePercent%"
+        }
     }
 
     private fun currentPathString(): String? =
@@ -749,44 +765,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 deleteCurrentTrack()
             }
         )
-        val shuffleLabel = getString(R.string.audio_player_shuffle) + ": " +
-            getString(
-                if (playbackController.isShuffleEnabled()) {
-                    R.string.music_settings_on
-                } else {
-                    R.string.music_settings_off
-                }
-            )
-        rowOf(
-            cell(R.drawable.ic_audio_shuffle_24dp, shuffleLabel) {
-                playbackController.setShuffleEnabled(
-                    !playbackController.isShuffleEnabled()
-                )
-                updateTransportModesUi()
-                dismissSheet()
-            },
-            cell(
-                R.drawable.ic_player_wave_24dp,
-                getString(R.string.audio_player_speed)
-            ) {
-                dismissSheet()
-                showPlaybackSpeedDialog()
-            },
-            cell(
-                R.drawable.ic_music_home_sleep_24dp,
-                getString(R.string.audio_player_sleep_timer)
-            ) {
-                dismissSheet()
-                showSleepTimerDialog()
-            },
-            cell(
-                R.drawable.ic_music_more_loop_24dp,
-                getString(R.string.audio_player_ab_loop)
-            ) {
-                dismissSheet()
-                showAbLoopDialog()
-            }
-        )
         rowOf(
             cell(
                 R.drawable.ic_info_control_normal_24dp,
@@ -817,76 +795,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 playbackController.stopPlayback(::handleControllerError)
                 finish()
             }
-        )
-
-        val volumeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val volumeLabel = TextView(this).apply {
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            minWidth = playerDp(44)
-        }
-        val volumeSlider = sheetSlider().apply {
-            max = 100
-            progress = Math.round(playbackController.volumeRatio() * 100f).toInt()
-        }
-        fun refreshVolumeLabel() {
-            volumeLabel.text = volumeSlider.progress.toString() + "%"
-        }
-        refreshVolumeLabel()
-        volumeSlider.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean
-                ) {
-                    refreshVolumeLabel()
-                    if (fromUser) {
-                        playbackController.setVolumeRatio(progress / 100f)
-                    }
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-
-                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-            }
-        )
-        val volumeIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_music_more_volume_24dp)
-            setColorFilter(Color.WHITE)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-        }
-        volumeRow.addView(
-            volumeLabel,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-        volumeRow.addView(
-            volumeSlider,
-            LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1f
-            ).apply {
-                marginStart = playerDp(8)
-                marginEnd = playerDp(8)
-            }
-        )
-        volumeRow.addView(
-            volumeIcon,
-            LinearLayout.LayoutParams(playerDp(24), playerDp(24))
-        )
-        content.addView(
-            volumeRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = playerDp(10) }
         )
 
         sheet = showMusicSheet(content)
@@ -1091,7 +999,17 @@ class AudioPlayerActivity : BaseThemedActivity() {
         )
         binding.effectsButton.setColorFilter(white)
         binding.queueButton.setColorFilter(white)
-        binding.headphonesButton.setColorFilter(white)
+        binding.abLoopButton.setColorFilter(
+            if (abStartMs >= 0L) white else dimWhite
+        )
+        binding.sleepButton.setColorFilter(
+            if (sleepTimerEndAtMillis > System.currentTimeMillis()) white else dimWhite
+        )
+        val speedActive = controllerReady && (
+            kotlin.math.abs(playbackController.playbackSpeed() - 1f) > 0.001f ||
+                kotlin.math.abs(playbackController.playbackPitch() - 1f) > 0.001f
+            )
+        binding.speedButton.setColorFilter(if (speedActive) white else dimWhite)
         val isFavorite = currentPathString()?.let { FavoritesStore.contains(this, it) } == true
         binding.favoriteButton.setImageResource(
             if (isFavorite) R.drawable.ic_audio_favorite_24dp
@@ -1154,6 +1072,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
                     sleepTimerEndAtMillis = 0L
                     showToast(R.string.audio_player_sleep_off)
                 }
+                updateTransportModesUi()
                 dialog.dismiss()
             }
             .show()
@@ -1220,6 +1139,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
                         showToast(R.string.audio_player_ab_not_set)
                     }
                 }
+                updateTransportModesUi()
                 dialog.dismiss()
             }
             .show()
@@ -1454,6 +1374,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
 
         val dialog = showMusicSheet(content)
         cancel.setOnClickListener { dialog.dismiss() }
+        dialog.setOnDismissListener { updateTransportModesUi() }
         dialog.show()
     }
     private fun shareCurrent() {

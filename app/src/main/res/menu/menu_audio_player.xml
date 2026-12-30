@@ -10,10 +10,6 @@
         android:title="@string/audio_player_share"
         app:showAsAction="ifRoom" />
 
-    <item
-        android:id="@+id/action_audio_speed"
-        android:title="@string/audio_player_speed"
-        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_audio_set_ringtone"
@@ -41,13 +37,5 @@
         android:title="@string/music_library_title"
         app:showAsAction="never" />
 
-    <item
-        android:id="@+id/action_audio_sleep_timer"
-        android:title="@string/audio_player_sleep_timer"
-        app:showAsAction="never" />
 
-    <item
-        android:id="@+id/action_audio_ab_loop"
-        android:title="@string/audio_player_ab_loop"
-        app:showAsAction="never" />
 </menu>
