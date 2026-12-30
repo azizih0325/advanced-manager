@@ -7,12 +7,15 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
 import android.text.format.Formatter
+import android.util.TypedValue
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.wisso.wizefiles.R
 import com.wisso.wizefiles.recyclebin.RecycleBinManager
 import com.wisso.wizefiles.feature.filebrowser.FileListActivity
 import com.wisso.wizefiles.storage.path.LocalAppPath
@@ -55,7 +58,7 @@ class FolderSizesActivity : AppCompatActivity() {
             setPadding(0, (6 * density).toInt(), 0, 0)
         })
         root.addView(Button(this).apply {
-            text = "محاسبه حجم پوشه‌ها"
+            text = "محاسبهٔ مجدد حجم پوشه‌ها"
             isAllCaps = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -75,6 +78,7 @@ class FolderSizesActivity : AppCompatActivity() {
         root.addView(container)
         setContentView(ScrollView(this).apply { addView(root) })
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        scan()
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -144,13 +148,54 @@ class FolderSizesActivity : AppCompatActivity() {
             statusView.text = "پوشه‌ای پیدا نشد."
             return
         }
-        statusView.text = "بزرگ‌ترین پوشه‌ها (با لمس یک ردیف، پوشه باز می‌شود):"
+        statusView.text = "بزرگ‌ترین پوشه‌ها — با لمس هر پوشه، خودش باز می‌شود:"
         val density = resources.displayMetrics.density
+        fun dp(value: Float) = (value * density).toInt()
         top.forEach { entry ->
-            val row = TextView(this).apply {
-                text = "${Formatter.formatFileSize(context, entry.size)}\n${entry.dir.absolutePath}"
-                textSize = 13f
-                setPadding(0, (10 * density).toInt(), 0, (10 * density).toInt())
+            val name = entry.dir.name.ifBlank { entry.dir.absolutePath }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(4f), dp(10f), dp(4f), dp(10f))
+                background = selectableBg()
+                addView(
+                    ImageView(this@FolderSizesActivity).apply {
+                        setImageResource(R.drawable.ic_file_type_directory)
+                    },
+                    LinearLayout.LayoutParams(dp(38f), dp(38f)).apply { marginEnd = dp(10f) }
+                )
+                addView(LinearLayout(this@FolderSizesActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                    )
+                    addView(TextView(this@FolderSizesActivity).apply {
+                        text = name
+                        textSize = 14f
+                        setTextColor(0xFF212121.toInt())
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    })
+                    addView(TextView(this@FolderSizesActivity).apply {
+                        text = entry.dir.absolutePath
+                        textSize = 11f
+                        setTextColor(0xFF757575.toInt())
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                    })
+                })
+                addView(TextView(this@FolderSizesActivity).apply {
+                    text = Formatter.formatFileSize(context, entry.size)
+                    textSize = 13f
+                    paint.isFakeBoldText = true
+                    setTextColor(0xFF1565C0.toInt())
+                })
+                addView(
+                    ImageView(this@FolderSizesActivity).apply {
+                        setImageResource(R.drawable.ic_chevron_right_24dp)
+                    },
+                    LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginStart = dp(6f) }
+                )
                 setOnClickListener {
                     startActivity(
                         Intent(this@FolderSizesActivity, FileListActivity::class.java)
@@ -160,5 +205,11 @@ class FolderSizesActivity : AppCompatActivity() {
             }
             container.addView(row)
         }
+    }
+
+    private fun selectableBg(): android.graphics.drawable.Drawable? {
+        val typed = TypedValue()
+        if (!theme.resolveAttribute(android.R.attr.selectableItemBackground, typed, true) || typed.resourceId == 0) return null
+        return resources.getDrawable(typed.resourceId, theme)
     }
 }

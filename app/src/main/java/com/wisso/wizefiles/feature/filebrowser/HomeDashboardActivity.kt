@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Environment
 import com.wisso.wizefiles.util.extraPath
 import com.wisso.wizefiles.storage.path.toAppPathOrNull
+import com.wisso.wizefiles.storage.path.toAppPath
 import android.util.TypedValue
 import android.view.View
 import android.widget.Toast
@@ -32,6 +33,8 @@ import com.wisso.wizefiles.R
 import com.wisso.wizefiles.feature.about.AboutActivity
 import com.wisso.wizefiles.feature.appmanager.AppManagerActivity
 import com.wisso.wizefiles.feature.nearby.NearbyTransferActivity
+import com.wisso.wizefiles.feature.internalviewer.InternalOpenIntents
+import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
 import com.wisso.wizefiles.feature.share.LocalShareActivity
 import com.wisso.wizefiles.feature.transfer.TransferCenterActivity
 import com.wisso.wizefiles.settings.SettingsActivity
@@ -175,12 +178,6 @@ class HomeDashboardActivity : AppCompatActivity() {
             toolTile(iconRes, palette[index % palette.size], getString(labelRes)) {
                 startActivity(Intent(this, activityClass))
             }
-        } + toolTile(
-            R.drawable.ic_storage_treemap_24dp,
-            palette[tools.size % palette.size],
-            getString(R.string.storage_chart_title)
-        ) {
-            startActivity(Intent(this, StorageDiskMapActivity::class.java))
         }
         tiles.chunked(5).forEach { rowTiles ->
             val row = LinearLayout(this).apply {
@@ -720,12 +717,25 @@ class HomeDashboardActivity : AppCompatActivity() {
     }
 
     private fun openFileWithViewer(path: String, mimeType: String) {
-        // The app's provider is a custom DocumentsProvider-style ContentProvider,
-        // so androidx FileProvider.getUriForFile cannot mint URIs for it (it
-        // always threw here). OpenFileActivity is the app's standard opener,
-        // also used by shortcuts and the storage cleaner.
+        // Tapping a file displays it right away: use the built-in viewers
+        // first (image/video preview, audio player, PDF/ebook/font viewers)
+        // and only fall back to OpenFileActivity for archives/external apps.
+        // (The app's provider is a custom DocumentsProvider-style provider,
+        // so androidx FileProvider.getUriForFile cannot mint URIs for it.)
+        val mime = MimeType(mimeType)
+        val appPath = runCatching { Paths.get(path).toAppPath() }.getOrNull()
+        val shownInternally = appPath != null && runCatching {
+            val viewerIntent = InternalOpenIntents.create(this, MediaPreviewItem(appPath, mime))
+            if (viewerIntent != null) {
+                startActivity(viewerIntent)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+        if (shownInternally) return
         val result = runCatching {
-            startActivity(OpenFileActivity.createIntent(Paths.get(path), MimeType(mimeType)))
+            startActivity(OpenFileActivity.createIntent(Paths.get(path), mime))
         }
         if (result.isFailure) {
             Toast.makeText(this, "برنامه‌ای برای باز کردن این فایل یافت نشد", Toast.LENGTH_SHORT).show()
