@@ -219,7 +219,7 @@ dependencies {
 
     // libmpv fallback for containers and codecs Media3 cannot decode (replaces LibVLC).
     // Native mpv/FFmpeg libraries plus the dev.jdtech.mpv.MPVLib Kotlin binding.
-    implementation 'dev.jdtech.mpv:libmpv:1.1.0'
+    implementation 'dev.jdtech.mpv:libmpv:1.0.0'
 
     implementation 'com.caverock:androidsvg-aar:1.4'
     implementation 'com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0'

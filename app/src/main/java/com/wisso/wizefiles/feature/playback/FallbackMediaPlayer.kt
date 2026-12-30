@@ -560,6 +560,12 @@ private class MpvEngine(
     @Volatile private var seekableCache = true
     @Volatile private var speedCache = 1f
     private var lastProgressEventMs = 0L
+    // End-of-file state machine: libmpv 1.0.0 has no end-file reason callback,
+    // so MPV_EVENT_END_FILE is disambiguated via these flags plus eof-reached.
+    private var startedSinceOpen = false
+    private var loadedSinceOpen = false
+    private var stopping = false
+    private var terminalEmitted = false
 
     private var fallbackPfd: ParcelFileDescriptor? = null
     private var currentSurface: Surface? = null
@@ -623,6 +629,7 @@ private class MpvEngine(
         mpv.observeProperty("duration", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
         mpv.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
         mpv.observeProperty("seekable", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        mpv.observeProperty("eof-reached", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
         mpv.observeProperty("media-title", MPVLib.MpvFormat.MPV_FORMAT_STRING)
     }
 
@@ -631,18 +638,6 @@ private class MpvEngine(
 
     override fun event(eventId: Int) {
         mainHandler.post { if (!released.get()) handleMpvEvent(eventId) }
-    }
-
-    override fun eventEndFile(reason: Int, error: Int) {
-        mainHandler.post {
-            if (released.get()) return@post
-            when (reason) {
-                MPV_END_FILE_REASON_EOF -> onEvent(Event.ENDED)
-                MPV_END_FILE_REASON_ERROR -> onEvent(Event.ERROR)
-                // STOP / QUIT / REDIRECT: finished without reaching EOF.
-                else -> onEvent(Event.STOPPED)
-            }
-        }
     }
 
     override fun eventProperty(property: String) = Unit
@@ -672,6 +667,10 @@ private class MpvEngine(
             when (property) {
                 "pause" -> onEvent(if (value) Event.PAUSED else Event.READY)
                 "seekable" -> seekableCache = value
+                "eof-reached" -> if (value && !terminalEmitted) {
+                    terminalEmitted = true
+                    onEvent(Event.ENDED)
+                }
             }
         }
     }
@@ -685,17 +684,50 @@ private class MpvEngine(
 
     private fun handleMpvEvent(eventId: Int) {
         when (eventId) {
-            MPVLib.MpvEvent.MPV_EVENT_START_FILE -> onEvent(Event.OPENING)
+            MPVLib.MpvEvent.MPV_EVENT_START_FILE -> {
+                startedSinceOpen = true
+                terminalEmitted = false
+                onEvent(Event.OPENING)
+            }
             MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> {
+                loadedSinceOpen = true
                 readMetadata()
-                runCatching { mpv.getPropertyDouble("duration") }?.let { seconds ->
+                runCatching { mpv.getPropertyDouble("duration") }.getOrNull()?.let { seconds ->
                     durationMsCache = (seconds * 1000.0).toLong()
                 }
                 onEvent(Event.READY)
             }
+            MPVLib.MpvEvent.MPV_EVENT_END_FILE -> handleEndFile()
             MPVLib.MpvEvent.MPV_EVENT_SEEK,
             MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> onEvent(Event.UPDATED)
             else -> Unit
+        }
+    }
+
+    /**
+     * Classifies MPV_EVENT_END_FILE. libmpv 1.0.0 does not report the end-file
+     * reason, so the flags tracked since open() decide: our own stop request,
+     * the tail of a replaced file (ends before the new file starts), a load
+     * failure (started but never loaded), or a genuine end. eof-reached has
+     * normally already emitted ENDED; anything else here is treated as ended
+     * so playback advances to the next item instead of stalling.
+     */
+    private fun handleEndFile() {
+        if (terminalEmitted) return
+        when {
+            stopping -> {
+                terminalEmitted = true
+                onEvent(Event.STOPPED)
+            }
+            !startedSinceOpen -> Unit // previous file ended by loadfile replace
+            !loadedSinceOpen -> {
+                terminalEmitted = true
+                onEvent(Event.ERROR)
+            }
+            else -> {
+                terminalEmitted = true
+                onEvent(Event.ENDED)
+            }
         }
     }
 
@@ -753,6 +785,10 @@ private class MpvEngine(
         title = null
         artist = null
         album = null
+        startedSinceOpen = false
+        loadedSinceOpen = false
+        stopping = false
+        terminalEmitted = false
         runCatching { mpv.setPropertyString("vo", if (surfaceAttached) "gpu" else "null") }
         runCatching { mpv.setPropertyDouble("speed", speedCache.toDouble()) }
         val path = resolvePath(uri) ?: uri.toString()
@@ -804,7 +840,9 @@ private class MpvEngine(
     }
 
     fun stop() {
-        if (!released.get()) runCatching { mpv.command(arrayOf("stop")) }
+        if (released.get()) return
+        stopping = true
+        runCatching { mpv.command(arrayOf("stop")) }
     }
 
     fun setVideoOutput(output: Any?) {
@@ -931,9 +969,6 @@ private class MpvEngine(
 
     private companion object {
         const val PROGRESS_EVENT_INTERVAL_MS = 500L
-        // mpv_end_file_reason values.
-        const val MPV_END_FILE_REASON_EOF = 0
-        const val MPV_END_FILE_REASON_ERROR = 3
         val EQUALIZER_BANDS_HZ =
             intArrayOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
     }
