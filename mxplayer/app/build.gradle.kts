@@ -19,6 +19,11 @@ android {
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
         consumerProguardFiles("proguard-rules.pro")
+        // Upstream app module got VERSION_NAME/VERSION_CODE/BUILD_TYPE from
+        // the application plugin; library BuildConfig only carries DEBUG.
+        buildConfigField("String", "VERSION_NAME", "\"1.0.0\"")
+        buildConfigField("int", "VERSION_CODE", "100")
+        buildConfigField("String", "BUILD_TYPE", "\"release\"")
     }
 
     buildFeatures {
