@@ -1557,5 +1557,6 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="music_library_folders_all">All folders</string>
     <string name="music_library_rescan">Rescan</string>
     <string name="music_library_filter_active">%1$d of %2$d tracks</string>
+    <string name="tool_music_player">Music player</string>
 </resources>
 

@@ -50,6 +50,10 @@ import com.wisso.wizefiles.feature.tools.LanScannerActivity
 import com.wisso.wizefiles.feature.tools.OcrActivity
 import com.wisso.wizefiles.feature.tools.ShizukuToolsActivity
 import com.wisso.wizefiles.feature.tools.AccessCenterActivity
+import com.wisso.wizefiles.feature.audioplayer.AudioPlaybackRuntimeStore
+import com.wisso.wizefiles.feature.audioplayer.AudioPlaybackSessionStore
+import com.wisso.wizefiles.feature.audioplayer.AudioPlayerActivity
+import com.wisso.wizefiles.feature.audioplayer.AudioPlayerIntents
 import com.wisso.wizefiles.feature.audioplayer.MusicLibraryActivity
 import com.wisso.wizefiles.feature.tools.SimilarPhotosActivity
 import com.wisso.wizefiles.feature.tools.VideoToolsActivity
@@ -182,7 +186,19 @@ class HomeDashboardActivity : AppCompatActivity() {
             toolTile(iconRes, palette[index % palette.size], getString(labelRes)) {
                 startActivity(Intent(this, activityClass))
             }
-        }
+        }.toMutableList()
+        // Player shortcut next to the music library tile: reopens the audio
+        // player on the active playback session, or the library when nothing
+        // is playing yet (picking a track there opens the player).
+        val musicLibraryIndex = tools.indexOfFirst { it.first == R.string.tool_music_library }
+        tiles.add(
+            if (musicLibraryIndex >= 0) musicLibraryIndex + 1 else tiles.size,
+            toolTile(
+                R.drawable.ic_audio_equalizer_24dp,
+                palette[tiles.size % palette.size],
+                getString(R.string.tool_music_player)
+            ) { openMusicPlayer() }
+        )
         tiles.chunked(5).forEach { rowTiles ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -194,6 +210,27 @@ class HomeDashboardActivity : AppCompatActivity() {
             rowTiles.forEach { row.addView(it) }
             container.addView(row)
         }
+    }
+
+    /**
+     * Opens the music player: resumes the active playback session when one
+     * exists, otherwise opens the music library so a track can be picked
+     * (choosing a track there opens the player on it).
+     */
+    private fun openMusicPlayer() {
+        val activeSessionId = AudioPlaybackRuntimeStore.activeSessionId()
+        val session = AudioPlaybackSessionStore.get(activeSessionId)
+        if (activeSessionId == null || session == null || session.items.isEmpty()) {
+            startActivity(Intent(this, MusicLibraryActivity::class.java))
+            return
+        }
+        val current = session.items[session.initialIndex.coerceIn(session.items.indices)]
+        startActivity(
+            Intent(this, AudioPlayerActivity::class.java)
+                .setType(current.mimeType.value)
+                .putExtra(AudioPlayerIntents.EXTRA_SESSION_ID, activeSessionId)
+                .apply { extraPath = current.path }
+        )
     }
 
     /** One grid tile in the more-tools section: colored icon box + label below. */
