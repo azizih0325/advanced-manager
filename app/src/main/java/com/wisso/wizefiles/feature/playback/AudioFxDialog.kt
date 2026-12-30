@@ -428,10 +428,10 @@ object AudioFxDialog {
         val boosterSlider = makeSeekBar(
             minValue = 0,
             maxValue = 100,
-            initialValue = (settings.loudnessGainMb / 20).coerceIn(0, 100),
+            initialValue = (settings.loudnessGainMb / 12).coerceIn(0, 100),
             onLive = {},
             onSettled = { value ->
-                if (boosterOn) persist(settings.copy(loudnessGainMb = value * 20, characterPreset = ""))
+                if (boosterOn) persist(settings.copy(loudnessGainMb = value * 12, characterPreset = ""))
             }
         ).apply {
             isEnabled = boosterOn
@@ -441,10 +441,10 @@ object AudioFxDialog {
             boosterOn = checked
             boosterSlider.isEnabled = checked
             boosterSlider.alpha = if (checked) 1f else 0.45f
-            val sliderGainMb = boosterSlider.progress * 20
+            val sliderGainMb = boosterSlider.progress * 12
             persist(
                 settings.copy(
-                    loudnessGainMb = if (checked) maxOf(sliderGainMb, 20) else 0, characterPreset = ""
+                    loudnessGainMb = if (checked) maxOf(sliderGainMb, 12) else 0, characterPreset = ""
                 )
             )
         }

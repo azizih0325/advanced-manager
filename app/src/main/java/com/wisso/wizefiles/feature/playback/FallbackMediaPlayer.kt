@@ -760,11 +760,9 @@ private class MpvEngine(
                 return@runCatching
             }
             val parts = mutableListOf<String>()
-            val preAmpDb = (settings.loudnessGainMb / 100f).coerceIn(0f, 20f)
-            if (preAmpDb > 0.01f) {
-                val linear = 10.0.pow(preAmpDb / 20.0)
-                parts += "volume=" + String.format(Locale.US, "%.4f", linear)
-            }
+            // Gain staging: EQ first, then the loudness pre-amp (capped at
+            // +12 dB), then a limiter at -1 dBFS so the boosted signal cannot
+            // clip into distortion.
             for (freqHz in EQUALIZER_BANDS_HZ) {
                 val gainDb = (AudioFxPresets.gainMbFor(settings, freqHz) / 100f)
                     .coerceIn(-20f, 20f)
@@ -772,6 +770,12 @@ private class MpvEngine(
                     parts += "equalizer=f=$freqHz:width_type=o:width=1.4:g=" +
                         String.format(Locale.US, "%.2f", gainDb)
                 }
+            }
+            val preAmpDb = (settings.loudnessGainMb / 100f).coerceIn(0f, 12f)
+            if (preAmpDb > 0.01f) {
+                val linear = 10.0.pow(preAmpDb / 20.0)
+                parts += "volume=" + String.format(Locale.US, "%.4f", linear)
+                parts += "alimiter=limit=0.89:attack=5:release=80"
             }
             mpv.setPropertyString("af", parts.joinToString(","))
         }

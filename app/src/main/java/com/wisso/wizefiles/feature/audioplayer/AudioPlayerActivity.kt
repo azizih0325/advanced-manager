@@ -3,7 +3,11 @@
 
 package com.wisso.wizefiles.feature.audioplayer
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewGroup
+import android.view.Window
 import android.view.View
 import android.widget.ImageButton
 import android.widget.FrameLayout
@@ -11,10 +15,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.PopupMenu
 import android.widget.Toast
 import android.provider.MediaStore
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
+import android.app.Dialog
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -39,6 +45,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.viewpager2.widget.ViewPager2
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wisso.wizefiles.R
@@ -261,39 +270,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
             val stepMs = MusicPlayerSettingsStore.seekStepSeconds(this) * 1000L
             playbackController.seekBy(stepMs)
         }
-        binding.repeatButton.setOnClickListener {
-            // One button cycles repeat-all -> repeat-one -> AB loop -> off;
-            // reaching the AB state opens the A/B picker when no range is set.
-            when (loopMode) {
-                0 -> {
-                    loopMode = 1
-                    playbackController.setRepeatMode(Player.REPEAT_MODE_ALL)
-                    showToast(getString(R.string.audio_player_repeat_all))
-                }
-                1 -> {
-                    loopMode = 2
-                    playbackController.setRepeatMode(Player.REPEAT_MODE_ONE)
-                    showToast(getString(R.string.audio_player_repeat_one))
-                }
-                2 -> {
-                    loopMode = 3
-                    playbackController.setRepeatMode(Player.REPEAT_MODE_OFF)
-                    if (!(abStartMs >= 0L && abEndMs > abStartMs)) {
-                        showAbLoopDialog()
-                    }
-                    showToast(getString(R.string.audio_player_ab_loop))
-                }
-                else -> {
-                    loopMode = 0
-                    playbackController.setRepeatMode(Player.REPEAT_MODE_OFF)
-                    abStartMs = -1L
-                    abEndMs = -1L
-                    playbackController.clearAbLoop()
-                    showToast(getString(R.string.audio_player_repeat_off))
-                }
-            }
-            updateTransportModesUi()
-        }
+        binding.repeatButton.setOnClickListener { cycleRepeatMode() }
         binding.effectsButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_EFFECTS) }
         binding.queueButton.setOnClickListener { showQueueDialog() }
         binding.favoriteButton.setOnClickListener { toggleFavorite() }
@@ -1019,19 +996,653 @@ class AudioPlayerActivity : BaseThemedActivity() {
         updateTransportModesUi()
     }
 
-    private fun showQueueDialog() {
-        val labels = items.mapIndexed { index, item ->
-            val marker = if (index == currentIndex) "▶ " else ""
-            marker + item.userFacingName
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.audio_player_queue)
-            .setItems(labels) { dialog, which ->
-                if (which in items.indices) playbackController.playSourceIndex(which)
-                dialog.dismiss()
+    /** Cycles repeat-all -> repeat-one -> AB loop -> off for the combined loop button. */
+    private fun cycleRepeatMode() {
+        // One button cycles repeat-all -> repeat-one -> AB loop -> off;
+        // reaching the AB state opens the A/B picker when no range is set.
+        when (loopMode) {
+            0 -> {
+                loopMode = 1
+                playbackController.setRepeatMode(Player.REPEAT_MODE_ALL)
+                showToast(getString(R.string.audio_player_repeat_all))
             }
-            .show()
+            1 -> {
+                loopMode = 2
+                playbackController.setRepeatMode(Player.REPEAT_MODE_ONE)
+                showToast(getString(R.string.audio_player_repeat_one))
+            }
+            2 -> {
+                loopMode = 3
+                playbackController.setRepeatMode(Player.REPEAT_MODE_OFF)
+                if (!(abStartMs >= 0L && abEndMs > abStartMs)) {
+                    showAbLoopDialog()
+                }
+                showToast(getString(R.string.audio_player_ab_loop))
+            }
+            else -> {
+                loopMode = 0
+                playbackController.setRepeatMode(Player.REPEAT_MODE_OFF)
+                abStartMs = -1L
+                abEndMs = -1L
+                playbackController.clearAbLoop()
+                showToast(getString(R.string.audio_player_repeat_off))
+            }
+        }
+        updateTransportModesUi()
     }
+
+    private fun queueDp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    /** Short second line for a queue row: artist for the playing track, else format. */
+    private fun queueSubtitle(item: AudioPlaybackItem, isCurrent: Boolean): String {
+        if (isCurrent) {
+            val artist = playbackController.currentMediaMetadata()?.artist?.toString()
+            if (!artist.isNullOrBlank()) return artist
+        }
+        val extension = item.path.name.substringAfterLast('.', "").uppercase()
+        if (extension.length in 2..5) return extension
+        return item.mimeType.value.substringAfter('/').uppercase()
+    }
+
+    /**
+     * Re-reads the queue from the session store after a service-side edit
+     * (remove/move/clear) so the pager, dots and position all match the
+     * rebuilt playlist. [items] is mutated in place because the artwork
+     * adapter holds the same list reference.
+     */
+    private fun refreshQueueFromSession() {
+        val session = AudioPlaybackSessionStore.get(sessionId) ?: return
+        if (session.items.isEmpty()) return
+        if (session.items.map { it.path } == items.map { it.path }) return
+        items.clear()
+        items.addAll(session.items)
+        artworkAdapter.refreshDataSet()
+        val sourceIndex = playbackController.currentSourceIndex()
+        if (sourceIndex in items.indices) currentIndex = sourceIndex
+        if (binding.artworkPager.currentItem != currentIndex) {
+            binding.artworkPager.setCurrentItem(currentIndex, false)
+        }
+        updateDots()
+        updateItemFallbackUi()
+        updateTransportModesUi()
+    }
+
+    /**
+     * Poweramp-style queue panel: full-screen dark screen with Now playing /
+     * Queue tabs, numbered rows with drag handles, a highlighted playing row,
+     * per-row remove buttons, and a Shuffle / Repeat / Clear bottom bar.
+     * Edits go through the playback service, which rebuilds the playlist and
+     * the stored session so every view stays in sync.
+     */
+    private fun showQueueDialog() {
+        val accent = 0xFF00AAFF.toInt()
+        val dimText = 0xFFB9BEC9.toInt()
+        lateinit var dialog: Dialog
+
+        fun dp(value: Int): Int = queueDp(value)
+        fun roundedBg(color: Int): android.graphics.drawable.GradientDrawable =
+            android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(color)
+            }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF101116.toInt())
+            fitsSystemWindows = true
+        }
+
+        // Header: close, centered title, overflow menu (shuffle / clear).
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(8), dp(6), dp(4))
+        }
+        val closeButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_back_white_24dp)
+            setColorFilter(0xFFFFFFFF.toInt())
+            background = null
+            contentDescription = getString(R.string.audio_player_queue)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        closeButton.setOnClickListener { dialog.dismiss() }
+        val headerTitle = TextView(this).apply {
+            text = getString(R.string.audio_player_queue).uppercase()
+            textSize = 20f
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val overflowButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_more_vertical_white_24dp)
+            setColorFilter(0xFFFFFFFF.toInt())
+            background = null
+            contentDescription = getString(R.string.audio_player_more_options)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        header.addView(closeButton)
+        header.addView(
+            headerTitle,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        header.addView(overflowButton)
+        root.addView(header)
+
+        // Bottom-bar actions, defined before the overflow menu can fire.
+        fun refreshBottomBar(
+            shuffleIcon: ImageView,
+            shuffleLabel: TextView,
+            repeatIcon: ImageView,
+            repeatLabel: TextView
+        ) {
+            val shuffleOn = playbackController.isShuffleEnabled()
+            shuffleIcon.setColorFilter(if (shuffleOn) accent else dimText)
+            shuffleLabel.setTextColor(if (shuffleOn) accent else dimText)
+            val loopOn = loopMode != 0
+            repeatIcon.setImageResource(
+                if (loopMode == 3) R.drawable.ic_music_more_loop_24dp
+                else R.drawable.ic_audio_repeat_24dp
+            )
+            repeatIcon.setColorFilter(if (loopOn) accent else dimText)
+            repeatLabel.setTextColor(if (loopOn) accent else dimText)
+        }
+        lateinit var bottomRefs: Array<ImageView>
+        lateinit var bottomLabels: Array<TextView>
+        fun refreshBottom() {
+            if (::bottomRefs.isInitialized && ::bottomLabels.isInitialized) {
+                refreshBottomBar(
+                    bottomRefs[0], bottomLabels[0], bottomRefs[1], bottomLabels[1]
+                )
+            }
+        }
+        fun toggleShuffle() {
+            playbackController.setShuffleEnabled(!playbackController.isShuffleEnabled())
+            refreshBottom()
+        }
+        fun confirmClearQueue() {
+            MaterialAlertDialogBuilder(this)
+                .setMessage(R.string.audio_player_queue_clear_confirm)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.audio_player_queue_clear) { _, _ ->
+                    playbackController.clearQueue(
+                        onSuccess = {
+                            refreshQueueFromSession()
+                            refreshBottom()
+                            showToast(R.string.audio_player_queue_clear)
+                        },
+                        onError = { refreshQueueFromSession() }
+                    )
+                }
+                .show()
+        }
+        overflowButton.setOnClickListener { anchor ->
+            val popup = PopupMenu(this, anchor)
+            val shuffleItem = popup.menu.add(0, 1, 0, R.string.audio_player_shuffle)
+            shuffleItem.isCheckable = true
+            shuffleItem.isChecked = playbackController.isShuffleEnabled()
+            popup.menu.add(0, 2, 1, R.string.audio_player_queue_clear)
+            popup.setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    1 -> {
+                        toggleShuffle()
+                        true
+                    }
+                    2 -> {
+                        confirmClearQueue()
+                        true
+                    }
+                    else -> false
+                }
+            }
+            popup.show()
+        }
+
+        // Tabs: Now playing / Queue.
+        val tabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundedBg(0xFF1A1C24.toInt())
+            val margin = dp(16)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(margin, dp(6), margin, dp(10)) }
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        fun makeTab(labelRes: Int): TextView = TextView(this).apply {
+            text = getString(labelRes)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val nowPlayingTab = makeTab(R.string.audio_player_now_playing)
+        val queueTab = makeTab(R.string.audio_player_queue)
+        tabsRow.addView(nowPlayingTab)
+        tabsRow.addView(queueTab)
+        root.addView(tabsRow)
+
+        // Now playing pane.
+        val nowPlayingContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(28), dp(24), dp(24))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+        }
+        val nowArtwork = ImageView(this).apply {
+            setImageResource(R.drawable.ic_audio_artwork_placeholder_24dp)
+            background = roundedBg(0xFF1A1C24.toInt())
+            setPadding(dp(48), dp(48), dp(48), dp(48))
+            layoutParams = LinearLayout.LayoutParams(dp(180), dp(180))
+        }
+        val nowTitle = TextView(this).apply {
+            textSize = 22f
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            maxLines = 2
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(20) }
+        }
+        val nowArtist = TextView(this).apply {
+            textSize = 16f
+            setTextColor(dimText)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+        val nowPosition = TextView(this).apply {
+            textSize = 14f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+        }
+        val nowTransport = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(24) }
+        }
+        fun transportButton(iconRes: Int, description: String, sizeDp: Int): ImageButton =
+            ImageButton(this).apply {
+                setImageResource(iconRes)
+                setColorFilter(0xFFFFFFFF.toInt())
+                background = null
+                contentDescription = description
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+            }
+        val nowPrevious = transportButton(
+            R.drawable.ic_audio_previous_24dp, getString(R.string.audio_player_previous), 52
+        )
+        val nowPlayPause = transportButton(
+            R.drawable.ic_audio_play_24dp, getString(R.string.audio_player_play), 64
+        )
+        val nowNext = transportButton(
+            R.drawable.ic_audio_next_24dp, getString(R.string.audio_player_next), 52
+        )
+        nowPrevious.setOnClickListener { playbackController.previous() }
+        nowNext.setOnClickListener { playbackController.next() }
+        nowPlayPause.setOnClickListener {
+            if (playbackController.isPlaying()) {
+                playbackController.pause()
+                nowPlayPause.setImageResource(R.drawable.ic_audio_play_24dp)
+                nowPlayPause.contentDescription = getString(R.string.audio_player_play)
+            } else {
+                playbackController.play()
+                nowPlayPause.setImageResource(R.drawable.ic_audio_pause_24dp)
+                nowPlayPause.contentDescription = getString(R.string.audio_player_pause)
+            }
+        }
+        nowTransport.addView(nowPrevious)
+        nowTransport.addView(nowPlayPause)
+        nowTransport.addView(nowNext)
+        nowPlayingContainer.addView(nowArtwork)
+        nowPlayingContainer.addView(nowTitle)
+        nowPlayingContainer.addView(nowArtist)
+        nowPlayingContainer.addView(nowPosition)
+        nowPlayingContainer.addView(nowTransport)
+        root.addView(nowPlayingContainer)
+
+        // Queue pane with drag-to-reorder.
+        var queueAdapter: QueueAdapter? = null
+        val touchCallback = object : ItemTouchHelper.SimpleCallback(
+            ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0
+        ) {
+            private var dragFrom = -1
+            private var dragTo = -1
+
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean {
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION) return false
+                if (to == RecyclerView.NO_POSITION) return false
+                if (dragFrom == -1) dragFrom = from
+                dragTo = to
+                val moved = items.removeAt(from)
+                items.add(to, moved)
+                queueAdapter?.notifyItemMoved(from, to)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+            override fun clearView(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder
+            ) {
+                super.clearView(recyclerView, viewHolder)
+                val from = dragFrom
+                val to = dragTo
+                dragFrom = -1
+                dragTo = -1
+                if (from >= 0 && to >= 0 && from != to) {
+                    playbackController.moveQueueItem(
+                        from,
+                        to,
+                        onSuccess = {
+                            refreshQueueFromSession()
+                            queueAdapter?.notifyDataSetChanged()
+                        },
+                        onError = {
+                            refreshQueueFromSession()
+                            queueAdapter?.notifyDataSetChanged()
+                        }
+                    )
+                }
+            }
+        }
+        val touchHelper = ItemTouchHelper(touchCallback)
+        val adapter = QueueAdapter(
+            onPlay = { dialog.dismiss() },
+            onDragStart = { holder -> touchHelper.startDrag(holder) },
+            onDataChanged = { queueAdapter?.notifyDataSetChanged() }
+        )
+        queueAdapter = adapter
+        val recyclerView = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@AudioPlayerActivity)
+            this.adapter = adapter
+            setBackgroundColor(0xFF101116.toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        touchHelper.attachToRecyclerView(recyclerView)
+        root.addView(recyclerView)
+
+        fun selectTab(showQueue: Boolean) {
+            nowPlayingTab.background =
+                if (showQueue) null else roundedBg(accent)
+            nowPlayingTab.setTextColor(
+                if (showQueue) dimText else 0xFFFFFFFF.toInt()
+            )
+            queueTab.background =
+                if (showQueue) roundedBg(accent) else null
+            queueTab.setTextColor(
+                if (showQueue) 0xFFFFFFFF.toInt() else dimText
+            )
+            nowPlayingContainer.isVisible = !showQueue
+            recyclerView.isVisible = showQueue
+        }
+        nowPlayingTab.setOnClickListener { selectTab(false) }
+        queueTab.setOnClickListener { selectTab(true) }
+
+        // Bottom bar: Shuffle / Repeat / Clear.
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), dp(10), dp(16), dp(14))
+            background = roundedBg(0xFF14161D.toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(12), dp(6), dp(12), dp(12)) }
+        }
+        fun bottomItem(
+            iconRes: Int,
+            labelRes: Int,
+            onClick: () -> Unit
+        ): Pair<LinearLayout, ImageView> {
+            val icon = ImageView(this).apply {
+                setImageResource(iconRes)
+                isClickable = false
+                isFocusable = false
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+            }
+            val label = TextView(this).apply {
+                text = getString(labelRes)
+                textSize = 13f
+                isClickable = false
+                isFocusable = false
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) }
+            }
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+                addView(icon)
+                addView(label)
+                setOnClickListener { onClick() }
+            }
+            return item to icon
+        }
+        val (shuffleItem, shuffleIcon) = bottomItem(
+            R.drawable.ic_audio_shuffle_24dp, R.string.audio_player_shuffle
+        ) { toggleShuffle() }
+        val (repeatItem, repeatIcon) = bottomItem(
+            R.drawable.ic_audio_repeat_24dp, R.string.audio_player_repeat
+        ) {
+            cycleRepeatMode()
+            refreshBottom()
+        }
+        val (clearItem, clearIcon) = bottomItem(
+            R.drawable.ic_close_white_24dp, R.string.audio_player_queue_clear
+        ) { confirmClearQueue() }
+        clearIcon.setColorFilter(dimText)
+        bottomRefs = arrayOf(shuffleIcon, repeatIcon)
+        bottomLabels = arrayOf(
+            shuffleItem.getChildAt(1) as TextView,
+            repeatItem.getChildAt(1) as TextView
+        )
+        bottomBar.addView(shuffleItem)
+        bottomBar.addView(repeatItem)
+        bottomBar.addView(clearItem)
+        root.addView(bottomBar)
+
+        // Now-playing snapshot.
+        val metadata = playbackController.currentMediaMetadata()
+        val metadataTitle = (metadata?.title ?: metadata?.displayTitle)?.toString()
+            ?.takeIf { it.isNotBlank() }
+        nowTitle.text = metadataTitle ?: currentItem.userFacingName
+        nowArtist.text = metadata?.artist?.toString()?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.audio_player_unknown_artist)
+        nowPosition.text = getString(
+            R.string.audio_player_position, currentIndex + 1, items.size
+        )
+        if (playbackController.isPlaying()) {
+            nowPlayPause.setImageResource(R.drawable.ic_audio_pause_24dp)
+            nowPlayPause.contentDescription = getString(R.string.audio_player_pause)
+        }
+
+        dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(root)
+            setCanceledOnTouchOutside(true)
+            window?.apply {
+                setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setBackgroundDrawable(ColorDrawable(0xFF101116.toInt()))
+            }
+            show()
+        }
+        selectTab(true)
+        refreshBottom()
+        val startPosition = playbackController.currentSourceIndex()
+            .coerceIn(0, (items.size - 1).coerceAtLeast(0))
+        recyclerView.scrollToPosition(startPosition)
+    }
+
+    private inner class QueueAdapter(
+        private val onPlay: () -> Unit,
+        private val onDragStart: (RecyclerView.ViewHolder) -> Unit,
+        private val onDataChanged: () -> Unit
+    ) : RecyclerView.Adapter<QueueAdapter.Row>() {
+
+        inner class Row(root: LinearLayout) : RecyclerView.ViewHolder(root) {
+            val rootLayout: LinearLayout = root
+            val handle: ImageView = root.findViewById(101)
+            val indexText: TextView = root.findViewById(102)
+            val eqIcon: ImageView = root.findViewById(103)
+            val titleText: TextView = root.findViewById(104)
+            val subtitleText: TextView = root.findViewById(105)
+            val removeButton: ImageButton = root.findViewById(106)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Row {
+            val context = parent.context
+            fun dp(value: Int): Int =
+                (value * context.resources.displayMetrics.density).toInt()
+            val root = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(10), dp(8), dp(10))
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val handle = ImageView(context).apply {
+                id = 101
+                setImageResource(R.drawable.ic_drag_handle_white_24dp)
+                setColorFilter(0xFF8A8F9E.toInt())
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+            }
+            val indexText = TextView(context).apply {
+                id = 102
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setTextColor(0xFF9AA0AE.toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    dp(34), ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val eqIcon = ImageView(context).apply {
+                id = 103
+                setImageResource(R.drawable.ic_player_eq_bars_24dp)
+                setColorFilter(0xFF00AAFF.toInt())
+                layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+                visibility = View.GONE
+            }
+            val texts = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                ).apply { marginStart = dp(6); marginEnd = dp(6) }
+            }
+            val title = TextView(context).apply {
+                id = 104
+                textSize = 17f
+                setTextColor(0xFFFFFFFF.toInt())
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            val subtitle = TextView(context).apply {
+                id = 105
+                textSize = 14f
+                setTextColor(0xFFA7ACB8.toInt())
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            texts.addView(title)
+            texts.addView(subtitle)
+            val remove = ImageButton(context).apply {
+                id = 106
+                setImageResource(R.drawable.ic_close_white_24dp)
+                setColorFilter(0xFFC6CAD4.toInt())
+                background = null
+                contentDescription = getString(R.string.audio_player_queue_remove)
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            }
+            root.addView(handle)
+            root.addView(indexText)
+            root.addView(eqIcon)
+            root.addView(texts)
+            root.addView(remove)
+            val holder = Row(root)
+            handle.setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_DOWN) {
+                    onDragStart(holder)
+                    true
+                } else {
+                    false
+                }
+            }
+            remove.setOnClickListener {
+                val position = holder.bindingAdapterPosition
+                if (position in items.indices) {
+                    playbackController.removeQueueItem(
+                        position,
+                        onSuccess = { refreshQueueFromSession(); onDataChanged() },
+                        onError = { refreshQueueFromSession(); onDataChanged() }
+                    )
+                }
+            }
+            root.setOnClickListener {
+                val position = holder.bindingAdapterPosition
+                if (position in items.indices) {
+                    playbackController.playSourceIndex(position)
+                    onPlay()
+                }
+            }
+            return holder
+        }
+
+        override fun onBindViewHolder(holder: Row, position: Int) {
+            if (position !in items.indices) return
+            val item = items[position]
+            val isCurrent = position == playbackController.currentSourceIndex()
+            holder.rootLayout.setBackgroundColor(
+                if (isCurrent) 0xFF152A3F.toInt() else 0x00000000
+            )
+            holder.titleText.text = item.userFacingName
+            holder.subtitleText.text = queueSubtitle(item, isCurrent)
+            if (isCurrent) {
+                holder.indexText.visibility = View.GONE
+                holder.eqIcon.visibility = View.VISIBLE
+            } else {
+                holder.indexText.visibility = View.VISIBLE
+                holder.eqIcon.visibility = View.GONE
+                holder.indexText.text = (position + 1).toString()
+            }
+            holder.removeButton.visibility = if (isCurrent) View.GONE else View.VISIBLE
+            holder.handle.alpha = if (isCurrent) 1f else 0.55f
+        }
+
+        override fun getItemCount(): Int = items.size
+    }
+
 
     private fun showSleepTimerDialog() {
         val options = intArrayOf(0, 5, 10, 15, 30, 45, 60)

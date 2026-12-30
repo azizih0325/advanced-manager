@@ -165,6 +165,80 @@ class AudioPlaybackController(context: Context) {
         )
     }
 
+    /** Removes a queue entry by source index; the service rebuilds its playlist. */
+    fun removeQueueItem(
+        sourceIndex: Int,
+        onSuccess: () -> Unit = {},
+        onError: (Throwable) -> Unit = {}
+    ) {
+        sendQueueCommand(
+            AudioPlaybackService.COMMAND_QUEUE_REMOVE,
+            Bundle().apply {
+                putInt(AudioPlaybackService.ARG_QUEUE_INDEX, sourceIndex)
+            },
+            onSuccess,
+            onError
+        )
+    }
+
+    /** Moves a queue entry; the service rebuilds its playlist. */
+    fun moveQueueItem(
+        fromIndex: Int,
+        toIndex: Int,
+        onSuccess: () -> Unit = {},
+        onError: (Throwable) -> Unit = {}
+    ) {
+        sendQueueCommand(
+            AudioPlaybackService.COMMAND_QUEUE_MOVE,
+            Bundle().apply {
+                putInt(AudioPlaybackService.ARG_QUEUE_FROM, fromIndex)
+                putInt(AudioPlaybackService.ARG_QUEUE_TO, toIndex)
+            },
+            onSuccess,
+            onError
+        )
+    }
+
+    /** Clears the queue down to the currently playing track. */
+    fun clearQueue(
+        onSuccess: () -> Unit = {},
+        onError: (Throwable) -> Unit = {}
+    ) {
+        sendQueueCommand(
+            AudioPlaybackService.COMMAND_QUEUE_CLEAR,
+            Bundle.EMPTY,
+            onSuccess,
+            onError
+        )
+    }
+
+    private fun sendQueueCommand(
+        action: String,
+        arguments: Bundle,
+        onSuccess: () -> Unit,
+        onError: (Throwable) -> Unit
+    ) {
+        val activeController = controller ?: return
+        val future = activeController.sendCustomCommand(
+            SessionCommand(action, Bundle.EMPTY),
+            arguments
+        )
+        future.addListener(
+            {
+                runCatching { future.get() }
+                    .onSuccess { result ->
+                        if (result.resultCode == SessionResult.RESULT_SUCCESS) {
+                            onSuccess()
+                        } else {
+                            onError(IllegalStateException("Audio command failed: $action"))
+                        }
+                    }
+                    .onFailure(onError)
+            },
+            ContextCompat.getMainExecutor(appContext)
+        )
+    }
+
     fun stopPlayback(onError: (Throwable) -> Unit = {}) {
         sendCommand(AudioPlaybackService.COMMAND_STOP_PLAYBACK, Bundle.EMPTY, onError)
     }

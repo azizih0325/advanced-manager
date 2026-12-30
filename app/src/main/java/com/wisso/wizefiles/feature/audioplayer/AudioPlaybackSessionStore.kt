@@ -46,6 +46,18 @@ object AudioPlaybackSessionStore {
     @Synchronized
     fun get(id: String?): AudioPlaybackSession? = id?.let(sessions::get)
 
+    /** Replaces a session's queue (used after queue remove/move/clear edits). */
+    @Synchronized
+    fun replace(id: String?, items: List<AudioPlaybackItem>, initialIndex: Int) {
+        if (id == null) return
+        val safeIndex = if (items.isEmpty()) {
+            0
+        } else {
+            initialIndex.coerceIn(0, items.lastIndex)
+        }
+        sessions[id] = AudioPlaybackSession(items, safeIndex)
+    }
+
     @Synchronized
     fun remove(id: String?) {
         if (id != null) sessions.remove(id)

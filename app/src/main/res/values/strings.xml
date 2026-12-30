@@ -1774,5 +1774,9 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="sound_effect_surround">Surround sound</string>
     <string name="sound_effect_magic">Magic sound</string>
     <string name="sound_effect_live_treble">Live treble</string>
+    <string name="audio_player_now_playing">Now playing</string>
+    <string name="audio_player_queue_clear">Clear queue</string>
+    <string name="audio_player_queue_remove">Remove from queue</string>
+    <string name="audio_player_queue_clear_confirm">Clear the queue? Only the currently playing track will remain.</string>
 </resources>
 

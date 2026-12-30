@@ -34,6 +34,11 @@ class AudioArtworkPagerAdapter(
 
     override fun getItemCount(): Int = items.size
 
+    /** Re-reads [items] after the queue was edited (remove/move/clear). */
+    fun refreshDataSet() {
+        notifyDataSetChanged()
+    }
+
     fun setArtwork(position: Int, data: ByteArray?) {
         if (position !in items.indices) return
         val normalized = data?.takeIf { it.isNotEmpty() }

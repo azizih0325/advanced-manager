@@ -1813,4 +1813,8 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="sound_effect_surround">صدای فراگیر</string>
     <string name="sound_effect_magic">Magic sound</string>
     <string name="sound_effect_live_treble">Live treble</string>
+    <string name="audio_player_now_playing">در حال پخش</string>
+    <string name="audio_player_queue_clear">پاک‌کردن صف</string>
+    <string name="audio_player_queue_remove">حذف از صف</string>
+    <string name="audio_player_queue_clear_confirm">صف پاک شود؟ فقط قطعهٔ در حال پخش باقی می‌ماند.</string>
 </resources>

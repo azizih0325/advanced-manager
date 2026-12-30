@@ -8,6 +8,7 @@ import com.wisso.wizefiles.feature.audioplayer.MusicPlayerSettingsStore
 import android.content.Context
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
@@ -253,7 +254,12 @@ object AudioFxSettingsStore {
             .apply()
     }
 
-    const val MAX_LOUDNESS_MB = 2000
+    /**
+     * Loudness boost ceiling (+12 dB). The previous +20 dB ceiling pushed most
+     * material into hard clipping, which sounded harsh and distorted; +12 dB
+     * plus the limiter stage keeps the boost clean.
+     */
+    const val MAX_LOUDNESS_MB = 1200
 
     private fun parseInts(value: String?): List<Int> =
         value.orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }
@@ -277,6 +283,7 @@ class AudioFxEngine(context: Context) {
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
+    private var dynamicsProcessing: DynamicsProcessing? = null
     private var presetReverb: PresetReverb? = null
 
     @Synchronized
@@ -319,6 +326,26 @@ class AudioFxEngine(context: Context) {
         bassBoost = runCatching { BassBoost(0, audioSessionId) }.getOrNull()
         virtualizer = runCatching { Virtualizer(0, audioSessionId) }.getOrNull()
         loudnessEnhancer = runCatching { LoudnessEnhancer(audioSessionId) }.getOrNull()
+        // Limiter stage that keeps the loudness boost from clipping: it is only
+        // enabled while the booster is on (see applyLocked). The platform
+        // default EQ/multiband stages are disabled so the effect only limits.
+        dynamicsProcessing = runCatching {
+            val processing = DynamicsProcessing(audioSessionId)
+            val channels = runCatching { processing.channelCount }.getOrDefault(0)
+            for (channel in 0 until channels) {
+                runCatching { processing.getPreEqByChannelIndex(channel)?.setEnabled(false) }
+                runCatching { processing.getMbcByChannelIndex(channel)?.setEnabled(false) }
+                runCatching { processing.getPostEqByChannelIndex(channel)?.setEnabled(false) }
+            }
+            runCatching {
+                processing.setLimiterAllChannelsTo(
+                    DynamicsProcessing.Limiter(
+                        true, true, 0, 5f, 100f, 20f, -1f, 0f
+                    )
+                )
+            }
+            processing
+        }.getOrNull()
         presetReverb = runCatching { PresetReverb(0, audioSessionId) }.getOrNull()
     }
 
@@ -356,6 +383,11 @@ class AudioFxEngine(context: Context) {
                 effect.enabled = settings.enabled && settings.loudnessGainMb > 0
             }
         }
+        dynamicsProcessing?.let { effect ->
+            runCatching {
+                effect.enabled = settings.enabled && settings.loudnessGainMb > 0
+            }
+        }
         presetReverb?.let { effect ->
             runCatching {
                 effect.preset = settings.reverbPreset.toShort()
@@ -370,11 +402,13 @@ class AudioFxEngine(context: Context) {
         bassBoost?.let { runCatching { it.release() } }
         virtualizer?.let { runCatching { it.release() } }
         loudnessEnhancer?.let { runCatching { it.release() } }
+        dynamicsProcessing?.let { runCatching { it.release() } }
         presetReverb?.let { runCatching { it.release() } }
         equalizer = null
         bassBoost = null
         virtualizer = null
         loudnessEnhancer = null
+        dynamicsProcessing = null
         presetReverb = null
     }
 }

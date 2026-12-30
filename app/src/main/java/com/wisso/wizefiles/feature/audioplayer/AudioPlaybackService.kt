@@ -175,6 +175,9 @@ class AudioPlaybackService : MediaSessionService() {
                     .add(SessionCommand(COMMAND_SET_AB_LOOP, Bundle.EMPTY))
                     .add(SessionCommand(COMMAND_CLEAR_AB_LOOP, Bundle.EMPTY))
                     .add(SessionCommand(COMMAND_SET_SPEED_PITCH, Bundle.EMPTY))
+                    .add(SessionCommand(COMMAND_QUEUE_REMOVE, Bundle.EMPTY))
+                    .add(SessionCommand(COMMAND_QUEUE_MOVE, Bundle.EMPTY))
+                    .add(SessionCommand(COMMAND_QUEUE_CLEAR, Bundle.EMPTY))
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commandsBuilder.build())
@@ -224,6 +227,31 @@ class AudioPlaybackService : MediaSessionService() {
                         args.getFloat(ARG_PITCH, 1f)
                     )
                     SessionResult.RESULT_SUCCESS
+                }
+                COMMAND_QUEUE_REMOVE -> {
+                    if (removeFromQueue(args.getInt(ARG_QUEUE_INDEX, -1))) {
+                        SessionResult.RESULT_SUCCESS
+                    } else {
+                        SessionResult.RESULT_ERROR_BAD_VALUE
+                    }
+                }
+                COMMAND_QUEUE_MOVE -> {
+                    if (moveInQueue(
+                            args.getInt(ARG_QUEUE_FROM, -1),
+                            args.getInt(ARG_QUEUE_TO, -1)
+                        )
+                    ) {
+                        SessionResult.RESULT_SUCCESS
+                    } else {
+                        SessionResult.RESULT_ERROR_BAD_VALUE
+                    }
+                }
+                COMMAND_QUEUE_CLEAR -> {
+                    if (clearQueue()) {
+                        SessionResult.RESULT_SUCCESS
+                    } else {
+                        SessionResult.RESULT_ERROR_BAD_VALUE
+                    }
                 }
                 else -> SessionResult.RESULT_ERROR_NOT_SUPPORTED
             }
@@ -606,6 +634,86 @@ class AudioPlaybackService : MediaSessionService() {
         return true
     }
 
+    /** Removes one queue entry (never the currently playing track). */
+    private fun removeFromQueue(sourceIndex: Int): Boolean {
+        if (sourceIndex !in activeItems.indices) return false
+        val currentSourceIndex = player.currentMediaItem?.mediaId?.toIntOrNull() ?: return false
+        if (sourceIndex == currentSourceIndex) return false
+        val newItems = activeItems.toMutableList().apply { removeAt(sourceIndex) }
+        return rebuildQueue(newItems)
+    }
+
+    /** Moves one queue entry to a new position. */
+    private fun moveInQueue(fromIndex: Int, toIndex: Int): Boolean {
+        if (fromIndex !in activeItems.indices || toIndex !in activeItems.indices) return false
+        if (fromIndex == toIndex) return true
+        val newItems = activeItems.toMutableList()
+        val moved = newItems.removeAt(fromIndex)
+        newItems.add(toIndex, moved)
+        return rebuildQueue(newItems)
+    }
+
+    /** Clears the queue down to just the currently playing track. */
+    private fun clearQueue(): Boolean {
+        if (activeItems.size <= 1) return true
+        val currentSourceIndex = player.currentMediaItem?.mediaId?.toIntOrNull() ?: return false
+        val currentItem = activeItems.getOrNull(currentSourceIndex) ?: return false
+        return rebuildQueue(listOf(currentItem))
+    }
+
+    /**
+     * Applies a queue edit by rebuilding the playlist with fresh sequential
+     * mediaIds (mediaId == queue index, the invariant the activity and the
+     * notification position text rely on), preserving the current track,
+     * position and playback state. Items that cannot be built are dropped
+     * from both the playlist and the stored session so every view agrees.
+     */
+    private fun rebuildQueue(newItems: List<AudioPlaybackItem>): Boolean {
+        val currentSourceIndex = player.currentMediaItem?.mediaId?.toIntOrNull() ?: return false
+        val currentItem = activeItems.getOrNull(currentSourceIndex) ?: return false
+        val filtered = mutableListOf<AudioPlaybackItem>()
+        val built = mutableListOf<MediaItem>()
+        newItems.forEach { item ->
+            val mediaItem = item.toMediaItem(filtered.size)
+            if (mediaItem != null) {
+                filtered += item
+                built += mediaItem
+            }
+        }
+        if (built.isEmpty()) return false
+        val newIndex = filtered.indexOfFirst { it.path == currentItem.path }.coerceAtLeast(0)
+        val withSubtitles = built.mapIndexed { queueIndex, item ->
+            val positionText = trackPositionText(queueIndex + 1, built.size)
+            if (positionText == null) {
+                item
+            } else {
+                val metadata = item.mediaMetadata?.buildUpon()
+                    ?.setSubtitle(positionText)
+                    ?.build()
+                    ?: MediaMetadata.Builder().setSubtitle(positionText).build()
+                item.buildUpon().setMediaMetadata(metadata).build()
+            }
+        }
+        val rebuiltSession = AudioPlaybackSession(filtered, newIndex)
+        val enriched = enrichInitialItem(withSubtitles, newIndex, rebuiltSession)
+        val savedPosition = player.currentPosition.coerceAtLeast(0L)
+        val savedPlayWhenReady = player.playWhenReady
+        val savedRepeatMode = player.repeatMode
+        val savedShuffle = player.shuffleModeEnabled
+        val savedParameters = player.playbackParameters
+        val savedVolume = player.volume
+        activeItems = filtered
+        AudioPlaybackSessionStore.replace(activeSessionId, filtered, newIndex)
+        player.setMediaItems(enriched, newIndex, savedPosition)
+        player.prepare()
+        player.repeatMode = savedRepeatMode
+        player.shuffleModeEnabled = savedShuffle
+        player.playbackParameters = savedParameters
+        player.volume = savedVolume
+        player.playWhenReady = savedPlayWhenReady
+        return true
+    }
+
     private fun enrichInitialItem(
         mediaItems: List<MediaItem>,
         playerIndex: Int,
@@ -743,6 +851,15 @@ class AudioPlaybackService : MediaSessionService() {
             "com.wisso.wizefiles.command.CLEAR_AB_LOOP"
         internal const val COMMAND_SET_SPEED_PITCH =
             "com.wisso.wizefiles.command.SET_SPEED_PITCH"
+        internal const val COMMAND_QUEUE_REMOVE =
+            "com.wisso.wizefiles.command.QUEUE_REMOVE"
+        internal const val COMMAND_QUEUE_MOVE =
+            "com.wisso.wizefiles.command.QUEUE_MOVE"
+        internal const val COMMAND_QUEUE_CLEAR =
+            "com.wisso.wizefiles.command.QUEUE_CLEAR"
+        internal const val ARG_QUEUE_INDEX = "com.wisso.wizefiles.argument.QUEUE_INDEX"
+        internal const val ARG_QUEUE_FROM = "com.wisso.wizefiles.argument.QUEUE_FROM"
+        internal const val ARG_QUEUE_TO = "com.wisso.wizefiles.argument.QUEUE_TO"
         internal const val ARG_SPEED = "com.wisso.wizefiles.argument.SPEED"
         internal const val ARG_PITCH = "com.wisso.wizefiles.argument.PITCH"
         internal const val ARG_AB_START_MS =
