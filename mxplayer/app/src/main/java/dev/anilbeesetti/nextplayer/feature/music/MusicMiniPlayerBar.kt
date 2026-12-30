@@ -68,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1138,7 +1139,7 @@ fun MusicMiniPlayerBar(
                             onSeekTo(sliderPosition.toLong())
                         },
                         valueRange = 0f..durationMs.toFloat(),
-                        colors = SliderDefaults.sliderColors(
+                        colors = SliderDefaults.colors(
                             thumbColor = accentColors.first,
                             activeTrackColor = accentColors.first,
                         ),
@@ -2466,7 +2467,7 @@ private fun LiveSpectrumVisualizer(
         val waveform = ByteArray(viz.captureSize)
         while (true) {
             val result = runCatching { viz.getWaveForm(waveform) }
-                .getOrDefault(Visualizer.ERROR_INTERNAL_SERVER_ERROR)
+                .getOrDefault(Visualizer.ERROR_BAD_VALUE)
             if (result == Visualizer.SUCCESS) {
                 val bucketSize = (waveform.size / barCount).coerceAtLeast(1)
                 levels = FloatArray(barCount) { bar ->

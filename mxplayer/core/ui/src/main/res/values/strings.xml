@@ -249,7 +249,7 @@
     <string name="disc_number">Disc</string>
     <string name="edit_track_details">Edit track details</string>
     <string name="track_details_saved">Track details saved</string>
-    <string name="track_details_save_failed">Couldn't save track details</string>
+    <string name="track_details_save_failed">"Couldn't save track details"</string>
     <string name="online_lyrics">Online lyrics (LRCLIB)</string>
     <string name="scrobble">Scrobble to ListenBrainz</string>
     <string name="listenbrainz_token">ListenBrainz token</string>
