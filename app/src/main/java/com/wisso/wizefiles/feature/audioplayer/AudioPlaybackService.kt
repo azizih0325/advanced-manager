@@ -49,8 +49,8 @@ class AudioPlaybackService : MediaSessionService() {
     private var activeSessionId: String? = null
     private val audioFxEngine by lazy { AudioFxEngine(applicationContext) }
 
-    // A-B loop state (VLC-style section repeat). Polled on the main handler so
-    // it works for both the Media3 and the LibVLC fallback engines, and keeps
+    // A-B loop state (section repeat). Polled on the main handler so
+    // it works for both the Media3 and the mpv fallback engines, and keeps
     // working while the player screen is closed.
     private var abStartMs = -1L
     private var abEndMs = -1L

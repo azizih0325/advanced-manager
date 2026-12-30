@@ -217,8 +217,9 @@ dependencies {
     implementation "androidx.media3:media3-session:$media3_version"
     implementation "androidx.media3:media3-ui:$media3_version"
 
-    // Stable LibVLC fallback for containers and codecs Media3 cannot decode.
-    implementation 'org.videolan.android:libvlc-all:3.7.5'
+    // libmpv fallback for containers and codecs Media3 cannot decode (replaces LibVLC).
+    // Native mpv/FFmpeg libraries plus the dev.jdtech.mpv.MPVLib Kotlin binding.
+    implementation 'dev.jdtech.mpv:libmpv:1.1.0'
 
     implementation 'com.caverock:androidsvg-aar:1.4'
     implementation 'com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0'

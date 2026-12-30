@@ -236,7 +236,7 @@ class AudioFxEngine(context: Context) {
     @Synchronized
     fun apply(player: FallbackMediaPlayer, settings: AudioFxSettings) {
         player.setStereoBalance(if (settings.enabled) settings.balance else 0f)
-        // Keep the LibVLC fallback engine in sync too: platform audio effects
+        // Keep the mpv fallback engine in sync too: platform audio effects
         // cannot reach its output, so it receives the same EQ curve natively.
         runCatching { player.setAudioFxSettings(settings) }
         val currentSessionId = runCatching { player.audioSessionId() }
