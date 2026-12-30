@@ -368,6 +368,54 @@ object AudioFxDialog {
             )
         }
 
+        val characterLabel = makeLabel(R.string.audio_fx2_character, 16f, textWhite)
+        volContent.addView(
+            characterLabel,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(18); bottomMargin = dp(10) }
+        )
+        val characterButtons = mutableListOf<Pair<TextView, String>>()
+        fun refreshCharacterButtons() {
+            characterButtons.forEach { (button, name) ->
+                val selected = settings.characterPreset == name
+                button.background = roundedBackground(
+                    buttonBackground,
+                    if (selected) accentBlue else buttonStroke
+                )
+                button.setTextColor(if (selected) accentBlue else textDim)
+            }
+        }
+        AudioFxPresets.characterPresets.chunked(2).forEach { rowPresets ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            rowPresets.forEach { preset ->
+                val button = makeLabel(preset.labelRes, 14f, textDim).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(dp(4), dp(12), dp(4), dp(12))
+                    isClickable = true
+                    setOnClickListener {
+                        val next = if (settings.characterPreset == preset.name) "" else preset.name
+                        persist(settings.copy(characterPreset = next))
+                        refreshCharacterButtons()
+                    }
+                }
+                characterButtons += button to preset.name
+                row.addView(
+                    button,
+                    LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    ).apply { marginStart = dp(5); marginEnd = dp(5); bottomMargin = dp(10) }
+                )
+            }
+            volContent.addView(row)
+        }
+        refreshCharacterButtons()
+
         var boosterOn = settings.loudnessGainMb > 0
         val boosterRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -383,7 +431,7 @@ object AudioFxDialog {
             initialValue = (settings.loudnessGainMb / 20).coerceIn(0, 100),
             onLive = {},
             onSettled = { value ->
-                if (boosterOn) persist(settings.copy(loudnessGainMb = value * 20))
+                if (boosterOn) persist(settings.copy(loudnessGainMb = value * 20, characterPreset = ""))
             }
         ).apply {
             isEnabled = boosterOn
@@ -396,7 +444,7 @@ object AudioFxDialog {
             val sliderGainMb = boosterSlider.progress * 20
             persist(
                 settings.copy(
-                    loudnessGainMb = if (checked) maxOf(sliderGainMb, 20) else 0
+                    loudnessGainMb = if (checked) maxOf(sliderGainMb, 20) else 0, characterPreset = ""
                 )
             )
         }
@@ -460,7 +508,7 @@ object AudioFxDialog {
                         } else {
                             preset
                         }
-                        persist(settings.copy(reverbPreset = nextPreset))
+                        persist(settings.copy(reverbPreset = nextPreset, characterPreset = ""))
                         refreshReverbButtons()
                     }
                 }
@@ -630,11 +678,11 @@ object AudioFxDialog {
         val (bassColumn, _) = strengthKnobColumn(
             labelRes = R.string.audio_fx2_bass_boost,
             initialStrength = settings.bassStrength
-        ) { strength -> persist(settings.copy(bassStrength = strength)) }
+        ) { strength -> persist(settings.copy(bassStrength = strength, characterPreset = "")) }
         val (virtualizerColumn, _) = strengthKnobColumn(
             labelRes = R.string.audio_fx2_virtualizer,
             initialStrength = settings.virtualizerStrength
-        ) { strength -> persist(settings.copy(virtualizerStrength = strength)) }
+        ) { strength -> persist(settings.copy(virtualizerStrength = strength, characterPreset = "")) }
 
         val knobsRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL

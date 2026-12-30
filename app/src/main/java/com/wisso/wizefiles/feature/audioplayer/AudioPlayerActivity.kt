@@ -82,6 +82,10 @@ class AudioPlayerActivity : BaseThemedActivity() {
     private var sleepTimerEndAtMillis = 0L
     private var abStartMs = -1L
     private var abEndMs = -1L
+    // Combined repeat / AB-loop mode for the single repeat button:
+    // 0 = off, 1 = repeat all, 2 = repeat one, 3 = AB loop.
+    private var loopMode = 0
+    private var loopModeInitialized = false
 
     private val sensorManager: SensorManager by lazy {
         getSystemService(SENSOR_SERVICE) as SensorManager
@@ -165,6 +169,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             abStartMs = -1L
             abEndMs = -1L
+            if (loopMode == 3) loopMode = 0
             updateTransportModesUi()
             val sourceIndex = mediaItem?.mediaId?.toIntOrNull() ?: return
             selectSource(sourceIndex)
@@ -223,8 +228,8 @@ class AudioPlayerActivity : BaseThemedActivity() {
 
         binding.backButton.setOnClickListener { finish() }
         binding.moreButton.setOnClickListener { showMoreDialog() }
-        binding.abLoopButton.setOnClickListener { showAbLoopDialog() }
-        binding.speedButton.setOnClickListener { showSoundPanel(AudioFxDialog.TAB_PITCH) }
+        binding.eqButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_EQ) }
+        binding.pitchButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_PITCH) }
         setupPageDots()
         sizeArtworkContainer()
 
@@ -257,24 +262,39 @@ class AudioPlayerActivity : BaseThemedActivity() {
             playbackController.seekBy(stepMs)
         }
         binding.repeatButton.setOnClickListener {
-            val nextMode = when (playbackController.repeatMode()) {
-                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                else -> Player.REPEAT_MODE_OFF
-            }
-            playbackController.setRepeatMode(nextMode)
-            updateTransportModesUi()
-            showToast(
-                getString(
-                    when (nextMode) {
-                        Player.REPEAT_MODE_ALL -> R.string.audio_player_repeat_all
-                        Player.REPEAT_MODE_ONE -> R.string.audio_player_repeat_one
-                        else -> R.string.audio_player_repeat_off
+            // One button cycles repeat-all -> repeat-one -> AB loop -> off;
+            // reaching the AB state opens the A/B picker when no range is set.
+            when (loopMode) {
+                0 -> {
+                    loopMode = 1
+                    playbackController.setRepeatMode(Player.REPEAT_MODE_ALL)
+                    showToast(getString(R.string.audio_player_repeat_all))
+                }
+                1 -> {
+                    loopMode = 2
+                    playbackController.setRepeatMode(Player.REPEAT_MODE_ONE)
+                    showToast(getString(R.string.audio_player_repeat_one))
+                }
+                2 -> {
+                    loopMode = 3
+                    playbackController.setRepeatMode(Player.REPEAT_MODE_OFF)
+                    if (!(abStartMs >= 0L && abEndMs > abStartMs)) {
+                        showAbLoopDialog()
                     }
-                )
-            )
+                    showToast(getString(R.string.audio_player_ab_loop))
+                }
+                else -> {
+                    loopMode = 0
+                    playbackController.setRepeatMode(Player.REPEAT_MODE_OFF)
+                    abStartMs = -1L
+                    abEndMs = -1L
+                    playbackController.clearAbLoop()
+                    showToast(getString(R.string.audio_player_repeat_off))
+                }
+            }
+            updateTransportModesUi()
         }
-        binding.effectsButton.setOnClickListener { showSoundPanel(AudioFxDialog.TAB_EQ) }
+        binding.effectsButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_EFFECTS) }
         binding.queueButton.setOnClickListener { showQueueDialog() }
         binding.favoriteButton.setOnClickListener { toggleFavorite() }
         binding.dislikeButton.setOnClickListener { playbackController.next() }
@@ -359,8 +379,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         }
         if (::binding.isInitialized) {
             binding.artworkPager.adapter = null
-            binding.soundPanelContainer.removeAllViews()
-        }
+            }
         super.onDestroy()
     }
 
@@ -560,14 +579,12 @@ class AudioPlayerActivity : BaseThemedActivity() {
     }.getOrDefault(fallback)
 
     /**
-     * Embeds the tabbed EQ / Effects / Pitch panel directly in the player
-     * page (below the transport controls) and scrolls it into view. The
-     * panel is rebuilt on every open so it always reflects the latest
-     * persisted settings and the current speed/pitch values.
+     * Opens the tabbed EQ / Effects / Pitch dialog (full-screen) on the
+     * requested tab. The panel used to be embedded at the bottom of this
+     * page; it now opens from the dedicated EQ / Effects / Pitch buttons.
      */
-    private fun showSoundPanel(initialTab: Int) {
-        binding.soundPanelContainer.removeAllViews()
-        val panelRoot = AudioFxDialog.createRootView(
+    private fun showAudioFx(initialTab: Int) {
+        AudioFxDialog.show(
             activity = this,
             getVolume = { playbackController.volumeRatio() },
             setVolume = { volume -> playbackController.setVolumeRatio(volume) },
@@ -578,29 +595,8 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 playbackController.setSpeedAndPitch(speed, pitch)
                 updateTransportModesUi()
             },
-            onSettingsChanged = { playbackController.applyAudioFx() },
-            onClose = { hideSoundPanel() },
-            onReset = { showSoundPanel(initialTab) }
+            onSettingsChanged = { playbackController.applyAudioFx() }
         )
-        binding.soundPanelContainer.addView(
-            panelRoot,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-        binding.soundPanelContainer.isVisible = true
-        binding.playerScrollView.post {
-            binding.playerScrollView.smoothScrollTo(0, binding.soundPanelContainer.top)
-        }
-    }
-
-    private fun hideSoundPanel() {
-        binding.soundPanelContainer.removeAllViews()
-        binding.soundPanelContainer.isVisible = false
-        binding.playerScrollView.post {
-            binding.playerScrollView.smoothScrollTo(0, 0)
-        }
     }
 
     private fun showMoreDialog() {
@@ -758,13 +754,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
             ) {
                 dismissSheet()
                 openLibraryMode("ALBUMS")
-            },
-            cell(
-                R.drawable.ic_image_white_24dp,
-                getString(R.string.audio_more_artwork)
-            ) {
-                dismissSheet()
-                showArtworkDialog()
             }
         )
         rowOf(
@@ -781,13 +770,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
                         currentItem.userFacingName
                     )
                 )
-            },
-            cell(
-                R.drawable.ic_music_more_hide_24dp,
-                getString(R.string.audio_more_hide)
-            ) {
-                dismissSheet()
-                hideCurrentTrack()
             },
             cell(
                 R.drawable.ic_share_control_normal_24dp,
@@ -818,21 +800,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
             ) {
                 dismissSheet()
                 openExternally()
-            },
-            cell(
-                R.drawable.ic_audio_white_24dp,
-                getString(R.string.music_library_title)
-            ) {
-                dismissSheet()
-                startActivity(Intent(this, MusicLibraryActivity::class.java))
-            },
-            cell(
-                R.drawable.ic_music_more_stop_24dp,
-                getString(R.string.audio_player_stop)
-            ) {
-                dismissSheet()
-                playbackController.stopPlayback(::handleControllerError)
-                finish()
             }
         )
         rowOf(
@@ -900,49 +867,8 @@ class AudioPlayerActivity : BaseThemedActivity() {
         }
     }
 
-    private fun showArtworkDialog() {
-        val image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            adjustViewBounds = true
-            setPadding(playerDp(16), playerDp(16), playerDp(16), playerDp(16))
-        }
-        val artworkData = runCatching { playbackController.currentMediaMetadata() }
-            .getOrNull()?.artworkData
-        val bitmap = artworkData?.let { data ->
-            val options = android.graphics.BitmapFactory.Options()
-                .apply { inSampleSize = 2 }
-            runCatching {
-                android.graphics.BitmapFactory.decodeByteArray(
-                    data,
-                    0,
-                    data.size,
-                    options
-                )
-            }.getOrNull()
-        }
-        if (bitmap != null) {
-            image.setImageBitmap(bitmap)
-        } else {
-            image.setImageResource(R.drawable.ic_audio_artwork_placeholder_24dp)
-            image.setColorFilter(Color.WHITE)
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.audio_more_artwork)
-            .setView(image)
-            .show()
-    }
-
     private fun currentTrackPathString(): String? =
         currentItem.path.toLegacyPathOrNull()?.toString()
-
-    private fun hideCurrentTrack() {
-        val path = currentTrackPathString() ?: run {
-            showToast(R.string.audio_player_unavailable)
-            return
-        }
-        HiddenTracksStore.hide(this, path)
-        showToast(R.string.audio_more_hidden)
-    }
 
     private fun deleteCurrentTrack() {
         MaterialAlertDialogBuilder(this)
@@ -1034,30 +960,41 @@ class AudioPlayerActivity : BaseThemedActivity() {
         if (!::binding.isInitialized) return
         val white = android.graphics.Color.WHITE
         val dimWhite = 0x61FFFFFF.toInt()
-        val repeatMode = if (controllerReady) {
-            playbackController.repeatMode()
-        } else {
-            Player.REPEAT_MODE_OFF
+        if (controllerReady && !loopModeInitialized) {
+            loopMode = when (playbackController.repeatMode()) {
+                Player.REPEAT_MODE_ALL -> 1
+                Player.REPEAT_MODE_ONE -> 2
+                else -> 0
+            }
+            loopModeInitialized = true
         }
-        binding.repeatButton.setColorFilter(
-            if (repeatMode == Player.REPEAT_MODE_OFF) dimWhite else white
+        binding.repeatButton.setColorFilter(if (loopMode != 0) white else dimWhite)
+        binding.repeatButton.setImageResource(
+            if (loopMode == 3) R.drawable.ic_music_more_loop_24dp
+            else R.drawable.ic_audio_repeat_24dp
+        )
+        binding.repeatButton.contentDescription = getString(
+            when (loopMode) {
+                1 -> R.string.audio_player_repeat_all
+                2 -> R.string.audio_player_repeat_one
+                3 -> R.string.audio_player_ab_loop
+                else -> R.string.audio_player_repeat
+            }
         )
         binding.shuffleButton.setColorFilter(
             if (controllerReady && playbackController.isShuffleEnabled()) white else dimWhite
         )
         binding.effectsButton.setColorFilter(white)
+        binding.eqButton.setColorFilter(white)
         binding.queueButton.setColorFilter(white)
-        binding.abLoopButton.setColorFilter(
-            if (abStartMs >= 0L) white else dimWhite
-        )
         binding.sleepButton.setColorFilter(
             if (sleepTimerEndAtMillis > System.currentTimeMillis()) white else dimWhite
         )
-        val speedActive = controllerReady && (
+        val pitchActive = controllerReady && (
             kotlin.math.abs(playbackController.playbackSpeed() - 1f) > 0.001f ||
                 kotlin.math.abs(playbackController.playbackPitch() - 1f) > 0.001f
             )
-        binding.speedButton.setColorFilter(if (speedActive) white else dimWhite)
+        binding.pitchButton.setColorFilter(if (pitchActive) white else dimWhite)
         val isFavorite = currentPathString()?.let { FavoritesStore.contains(this, it) } == true
         binding.favoriteButton.setImageResource(
             if (isFavorite) R.drawable.ic_audio_favorite_24dp
@@ -1170,6 +1107,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
                             } else {
                                 abEndMs = endMs
                                 playbackController.setAbLoop(abStartMs, abEndMs)
+                                loopMode = 3
                                 showToast(
                                     getString(
                                         R.string.audio_player_ab_active,
@@ -1184,6 +1122,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
                         abStartMs = -1L
                         abEndMs = -1L
                         playbackController.clearAbLoop()
+                        loopMode = 0
                         showToast(R.string.audio_player_ab_not_set)
                     }
                 }

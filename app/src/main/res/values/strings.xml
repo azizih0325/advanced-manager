@@ -1472,6 +1472,12 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="media_preview_auto_next">Auto-play next video</string>
     <string name="media_preview_subtitle_none">No subtitles</string>
     <string name="media_preview_no_subtitle_found">No subtitle tracks found for this video</string>
+    <string name="media_preview_audio_tracks">Audio tracks</string>
+    <string name="media_preview_no_audio_found">No audio tracks found for this video</string>
+    <string name="media_preview_audio_default">Default</string>
+    <string name="media_preview_screenshot">Screenshot</string>
+    <string name="media_preview_screenshot_saved">Screenshot saved to Pictures</string>
+    <string name="media_preview_screenshot_failed">Could not capture screenshot</string>
     <string name="text_editor_highlight_code">Code highlighting</string>
     <string name="text_editor_word_wrap">Word wrap</string>
     <string name="tool_music_library">Music library</string>
@@ -1689,6 +1695,13 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="audio_fx2_tab_pitch">Pitch</string>
     <string name="audio_pitch_title">Pitch</string>
     <string name="audio_fx2_volume">VOLUME</string>
+    <string name="audio_fx2_character">Character effects</string>
+    <string name="audio_fx2_char_tube">Electronic Tube</string>
+    <string name="audio_fx2_char_rotate3d">3D Rotate</string>
+    <string name="audio_fx2_char_tonelow">Tone Low</string>
+    <string name="audio_fx2_char_surround">Surround</string>
+    <string name="audio_fx2_char_magic">Magic Sound</string>
+    <string name="audio_fx2_char_livetreble">Live Treble</string>
     <string name="audio_fx2_booster">Booster</string>
     <string name="audio_fx2_reverb">Reverb</string>
     <string name="audio_fx2_balance">Balance</string>

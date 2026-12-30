@@ -5,9 +5,13 @@ package com.wisso.wizefiles.feature.mediapreview
 
 import com.wisso.wizefiles.core.files.mime.isImage
 import android.content.pm.ActivityInfo
+import android.content.ContentValues
 import android.app.PictureInPictureParams
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
+import android.provider.MediaStore
 import android.os.Build
 import android.os.SystemClock
 import android.util.Rational
@@ -52,6 +56,7 @@ import com.wisso.wizefiles.databinding.ActivityMediaPreviewBinding
 import com.wisso.wizefiles.feature.details.FilePropertiesDialogFragment
 import com.wisso.wizefiles.feature.filebrowser.EXTRA_EXTERNAL_DISPLAY_NAME
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
+import com.wisso.wizefiles.feature.audioplayer.AudioPlaybackController
 import com.wisso.wizefiles.feature.audioplayer.AudioPlayerIntents
 import com.wisso.wizefiles.feature.playback.AudioFxDialog
 import com.wisso.wizefiles.feature.playback.AudioFxEngine
@@ -81,6 +86,13 @@ class MediaPreviewActivity : BaseThemedActivity() {
     private var sessionId: String? = null
     private var currentIndex = 0
     private var player: FallbackMediaPlayer? = null
+    private var activePlayerView: View? = null
+    private var pinchStartSpan = 0f
+    private var pinchStartScale = 1f
+    private var pinchStartMidX = 0f
+    private var pinchStartMidY = 0f
+    private var pinchStartTranslationX = 0f
+    private var pinchStartTranslationY = 0f
     private var activeVideoIndex: Int? = null
     private var isFullscreen = false
     private val externalSubtitles = mutableMapOf<Int, android.net.Uri>()
@@ -247,6 +259,8 @@ class MediaPreviewActivity : BaseThemedActivity() {
         val isVideo = target == InternalOpenPolicy.Target.VIDEO_PREVIEW
         menu.findItem(R.id.action_media_speed)?.isVisible = isVideo
         menu.findItem(R.id.action_media_subtitles)?.isVisible = isVideo
+        menu.findItem(R.id.action_media_audio_tracks)?.isVisible = isVideo
+        menu.findItem(R.id.action_media_screenshot)?.isVisible = isVideo
         menu.findItem(R.id.action_media_auto_next)?.apply {
             isVisible = isVideo
             isChecked = autoPlayNextVideo
@@ -278,6 +292,14 @@ class MediaPreviewActivity : BaseThemedActivity() {
             }
             R.id.action_media_subtitles -> {
                 showSubtitleDialog()
+                true
+            }
+            R.id.action_media_audio_tracks -> {
+                showAudioTrackDialog()
+                true
+            }
+            R.id.action_media_screenshot -> {
+                captureVideoScreenshot()
                 true
             }
             R.id.action_media_auto_next -> {
@@ -799,6 +821,12 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 .build()
         ).also { fallbackPlayer ->
             activeVideoIndex = preparingIndex
+            activePlayerView = page.playerView
+            page.playerView.scaleX = 1f
+            page.playerView.scaleY = 1f
+            page.playerView.translationX = 0f
+            page.playerView.translationY = 0f
+            pinchStartSpan = 0f
             page.playerView.setFullscreenButtonClickListener(::setFullscreen)
             page.playerView.player = fallbackPlayer
             installGestureControls(page.playerView)
@@ -815,6 +843,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
                     if (player !== fallbackPlayer) return
                     if (isPlaying) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        pauseMusicPlaybackForVideo()
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
@@ -947,6 +976,102 @@ class MediaPreviewActivity : BaseThemedActivity() {
         }
     }
 
+    /** Opening/playing a video pauses the music session so sounds never mix. */
+    private fun pauseMusicPlaybackForVideo() {
+        val controller = AudioPlaybackController(applicationContext)
+        controller.connect(
+            onReady = {
+                controller.pause()
+                controller.release()
+            },
+            onError = { controller.release() }
+        )
+    }
+
+    private fun showAudioTrackDialog() {
+        val currentPlayer = player ?: return
+        val audioTracks = mutableListOf<Pair<String, String?>>()
+        runCatching {
+            currentPlayer.currentTracks.groups
+                .filter { it.type == C.TRACK_TYPE_AUDIO }
+                .forEach { group ->
+                    for (trackIndex in 0 until group.length) {
+                        val format = group.mediaTrackGroup.getFormat(trackIndex)
+                        val label = listOfNotNull(
+                            format.label?.takeIf { it.isNotBlank() },
+                            format.language?.takeIf { it.isNotBlank() }
+                        ).joinToString(" \u2022 ")
+                            .ifBlank { format.id.orEmpty() }
+                            .ifBlank { "Track ${audioTracks.size + 1}" }
+                        audioTracks += label to format.language
+                    }
+                }
+        }.onFailure { audioTracks.clear() }
+        if (audioTracks.isEmpty()) {
+            showToast(getString(R.string.media_preview_no_audio_found))
+            return
+        }
+        val labels = mutableListOf(getString(R.string.media_preview_audio_default))
+        labels += audioTracks.map { it.first }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.media_preview_audio_tracks)
+            .setItems(labels.toTypedArray()) { dialog, which ->
+                val language = if (which == 0) null else audioTracks.getOrNull(which - 1)?.second
+                runCatching {
+                    currentPlayer.trackSelectionParameters =
+                        currentPlayer.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                            .setPreferredAudioLanguage(language)
+                            .build()
+                }
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun captureVideoScreenshot() {
+        val view = activePlayerView
+        val activePlayer = player
+        if (view == null || activePlayer == null || view.width <= 0 || view.height <= 0) {
+            showToast(getString(R.string.media_preview_screenshot_failed))
+            return
+        }
+        runCatching {
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            view.draw(canvas)
+            val name = "screenshot_" + System.currentTimeMillis() + ".jpg"
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AdvancedManager")
+            }
+            val uri = contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values
+            ) ?: error("no uri")
+            contentResolver.openOutputStream(uri)?.use { out ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)) {
+                    error("compress failed")
+                }
+            } ?: error("no stream")
+            bitmap.recycle()
+            showToast(getString(R.string.media_preview_screenshot_saved))
+        }.onFailure {
+            showToast(getString(R.string.media_preview_screenshot_failed))
+        }
+    }
+
+    private fun spanOf(event: MotionEvent): Float {
+        val dx = event.getX(0) - event.getX(1)
+        val dy = event.getY(0) - event.getY(1)
+        return kotlin.math.sqrt(dx * dx + dy * dy)
+    }
+
+    private fun midXOf(event: MotionEvent): Float = (event.getX(0) + event.getX(1)) / 2f
+
+    private fun midYOf(event: MotionEvent): Float = (event.getY(0) + event.getY(1)) / 2f
+
     private fun showSubtitleDialog() {
         val legacyPath = legacyPathOrNull(currentItem) ?: return
         val external = findExternalSubtitles(legacyPath)
@@ -1016,12 +1141,50 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 gestureDownX = event.x
                 gestureDownY = event.y
                 gestureMode = 0
+                pinchStartSpan = 0f
                 view.removeCallbacks(longPressRunnable)
                 view.postDelayed(longPressRunnable, LONG_PRESS_DELAY_MS)
                 return false
             }
 
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount >= 2) {
+                    view.removeCallbacks(longPressRunnable)
+                    pinchStartSpan = spanOf(event)
+                    pinchStartScale = view.scaleX
+                    pinchStartMidX = midXOf(event)
+                    pinchStartMidY = midYOf(event)
+                    pinchStartTranslationX = view.translationX
+                    pinchStartTranslationY = view.translationY
+                    gestureMode = 0
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                if (event.pointerCount <= 2) pinchStartSpan = 0f
+                return true
+            }
+
             MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount >= 2 && pinchStartSpan > 0f) {
+                    val scale = (pinchStartScale * spanOf(event) / pinchStartSpan)
+                        .coerceIn(1f, 3f)
+                    view.scaleX = scale
+                    view.scaleY = scale
+                    if (scale <= 1.01f) {
+                        view.translationX = 0f
+                        view.translationY = 0f
+                    } else {
+                        val maxX = view.width * (scale - 1f) / 2f
+                        val maxY = view.height * (scale - 1f) / 2f
+                        view.translationX = (pinchStartTranslationX +
+                            (midXOf(event) - pinchStartMidX)).coerceIn(-maxX, maxX)
+                        view.translationY = (pinchStartTranslationY +
+                            (midYOf(event) - pinchStartMidY)).coerceIn(-maxY, maxY)
+                    }
+                    return true
+                }
                 val dx = event.x - gestureDownX
                 val dy = event.y - gestureDownY
                 val threshold = 24 * density

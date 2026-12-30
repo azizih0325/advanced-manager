@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 package com.wisso.wizefiles.feature.playback
+import com.wisso.wizefiles.R
 import com.wisso.wizefiles.feature.audioplayer.MusicPlayerSettingsStore
 
 import android.content.Context
@@ -26,13 +27,66 @@ data class AudioFxSettings(
     val virtualizerStrength: Int = 0,
     val loudnessGainMb: Int = 0,
     val balance: Float = 0f,
-    val reverbPreset: Int = PresetReverb.PRESET_NONE.toInt()
+    val reverbPreset: Int = PresetReverb.PRESET_NONE.toInt(),
+    val characterPreset: String = ""
 )
 
 /** Preset EQ curves defined in log-frequency space so they adapt to any device band layout. */
 object AudioFxPresets {
     const val FLAT_NAME = "Flat"
     const val CUSTOM_NAME = "Custom"
+
+    const val CHAR_TUBE = "Electronic Tube"
+    const val CHAR_ROTATE = "3D Rotate"
+    const val CHAR_TONE_LOW = "Tone Low"
+    const val CHAR_SURROUND = "Surround"
+    const val CHAR_MAGIC = "Magic Sound"
+    const val CHAR_LIVE_TREBLE = "Live Treble"
+
+    /**
+     * Named character effects (Effects tab). Each maps onto the platform
+     * effects the engine already applies: bass boost, virtualizer
+     * (3D/surround), loudness enhancement and an EQ curve where needed.
+     */
+    data class CharacterPreset(
+        val name: String,
+        val labelRes: Int,
+        val bass: Int,
+        val virtualizer: Int,
+        val loudnessMb: Int,
+        val reverb: Int? = null,
+        val eqPresetName: String? = null
+    )
+
+    val characterPresets: List<CharacterPreset> = listOf(
+        CharacterPreset(CHAR_TUBE, R.string.audio_fx2_char_tube, bass = 300, virtualizer = 0, loudnessMb = 200),
+        CharacterPreset(CHAR_ROTATE, R.string.audio_fx2_char_rotate3d, bass = 0, virtualizer = 700, loudnessMb = 100),
+        CharacterPreset(CHAR_TONE_LOW, R.string.audio_fx2_char_tonelow, bass = 800, virtualizer = 0, loudnessMb = 0),
+        CharacterPreset(CHAR_SURROUND, R.string.audio_fx2_char_surround, bass = 100, virtualizer = 1000, loudnessMb = 100),
+        CharacterPreset(CHAR_MAGIC, R.string.audio_fx2_char_magic, bass = 300, virtualizer = 300, loudnessMb = 800),
+        CharacterPreset(
+            CHAR_LIVE_TREBLE,
+            R.string.audio_fx2_char_livetreble,
+            bass = 0,
+            virtualizer = 0,
+            loudnessMb = 150,
+            eqPresetName = "Treble boost"
+        )
+    )
+
+    /** Returns [settings] with the selected character preset's parameters applied. */
+    fun withCharacter(settings: AudioFxSettings): AudioFxSettings {
+        if (settings.characterPreset.isBlank()) return settings
+        val preset = characterPresets.firstOrNull { it.name == settings.characterPreset }
+            ?: return settings
+        return settings.copy(
+            bassStrength = preset.bass,
+            virtualizerStrength = preset.virtualizer,
+            loudnessGainMb = preset.loudnessMb,
+            reverbPreset = preset.reverb ?: settings.reverbPreset,
+            presetName = preset.eqPresetName ?: settings.presetName
+        )
+    }
 
     data class Preset(val name: String, val points: List<Pair<Int, Float>>)
 
@@ -165,6 +219,7 @@ object AudioFxSettingsStore {
     private const val KEY_LOUDNESS = "loudness_mb"
     private const val KEY_BALANCE = "balance"
     private const val KEY_REVERB = "reverb"
+    private const val KEY_CHARACTER = "character"
 
     fun load(context: Context): AudioFxSettings {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -178,7 +233,8 @@ object AudioFxSettingsStore {
             virtualizerStrength = prefs.getInt(KEY_VIRTUALIZER, 0).coerceIn(0, 1000),
             loudnessGainMb = prefs.getInt(KEY_LOUDNESS, 0).coerceIn(0, MAX_LOUDNESS_MB),
             balance = prefs.getFloat(KEY_BALANCE, 0f).coerceIn(-1f, 1f),
-            reverbPreset = prefs.getInt(KEY_REVERB, PresetReverb.PRESET_NONE.toInt())
+            reverbPreset = prefs.getInt(KEY_REVERB, PresetReverb.PRESET_NONE.toInt()),
+            characterPreset = prefs.getString(KEY_CHARACTER, "").orEmpty()
         )
     }
 
@@ -193,6 +249,7 @@ object AudioFxSettingsStore {
             .putInt(KEY_LOUDNESS, settings.loudnessGainMb.coerceIn(0, MAX_LOUDNESS_MB))
             .putFloat(KEY_BALANCE, settings.balance.coerceIn(-1f, 1f))
             .putInt(KEY_REVERB, settings.reverbPreset)
+            .putString(KEY_CHARACTER, settings.characterPreset)
             .apply()
     }
 
@@ -235,10 +292,11 @@ class AudioFxEngine(context: Context) {
 
     @Synchronized
     fun apply(player: FallbackMediaPlayer, settings: AudioFxSettings) {
-        player.setStereoBalance(if (settings.enabled) settings.balance else 0f)
+        val effective = AudioFxPresets.withCharacter(settings)
+        player.setStereoBalance(if (effective.enabled) effective.balance else 0f)
         // Keep the mpv fallback engine in sync too: platform audio effects
         // cannot reach its output, so it receives the same EQ curve natively.
-        runCatching { player.setAudioFxSettings(settings) }
+        runCatching { player.setAudioFxSettings(effective) }
         val currentSessionId = runCatching { player.audioSessionId() }
             .getOrDefault(C.AUDIO_SESSION_ID_UNSET)
         if (currentSessionId == C.AUDIO_SESSION_ID_UNSET || currentSessionId == 0) return
@@ -247,7 +305,7 @@ class AudioFxEngine(context: Context) {
             sessionId = currentSessionId
             createLocked(currentSessionId)
         }
-        applyLocked(settings)
+        applyLocked(effective)
     }
 
     @Synchronized

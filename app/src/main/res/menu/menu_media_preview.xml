@@ -38,6 +38,16 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_media_audio_tracks"
+        android:title="@string/media_preview_audio_tracks"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_media_screenshot"
+        android:title="@string/media_preview_screenshot"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_media_auto_next"
         android:checkable="true"
         android:checked="true"
