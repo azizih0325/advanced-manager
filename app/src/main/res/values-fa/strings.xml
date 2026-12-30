@@ -1680,6 +1680,7 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="text_editor_word_wrap">شکستن خطوط</string>
     <string name="tool_music_library">کتابخانهٔ موسیقی</string>
     <string name="audio_player_shuffle">پخش تصادفی</string>
+    <string name="audio_player_dislike_skip">نپسندیدن (رد کردن آهنگ)</string>
     <string name="audio_player_repeat">تکرار</string>
     <string name="audio_player_repeat_all">تکرار همه</string>
     <string name="audio_player_repeat_one">تکرار یکی</string>

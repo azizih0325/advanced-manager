@@ -1476,6 +1476,7 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="text_editor_word_wrap">Word wrap</string>
     <string name="tool_music_library">Music library</string>
     <string name="audio_player_shuffle">Shuffle</string>
+    <string name="audio_player_dislike_skip">Dislike (skip track)</string>
     <string name="audio_player_repeat">Repeat</string>
     <string name="audio_player_repeat_all">Repeat all</string>
     <string name="audio_player_repeat_one">Repeat one</string>

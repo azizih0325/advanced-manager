@@ -274,23 +274,24 @@ class AudioPlayerActivity : BaseThemedActivity() {
         binding.effectsButton.setOnClickListener { showAudioFx() }
         binding.queueButton.setOnClickListener { showQueueDialog() }
         binding.favoriteButton.setOnClickListener { toggleFavorite() }
-        binding.seekBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (fromUser) binding.elapsedText.text = formatDuration(progress.toLong() * 1000)
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar) {
-                    userSeeking = true
-                }
-
-                override fun onStopTrackingTouch(seekBar: SeekBar) {
-                    userSeeking = false
-                    playbackController.seekTo(seekBar.progress.toLong() * 1000)
-                    updateProgress()
-                }
+        binding.dislikeButton.setOnClickListener { playbackController.next() }
+        binding.sleepButton.setOnClickListener { showSleepTimerDialog() }
+        binding.shuffleButton.setOnClickListener {
+            playbackController.setShuffleEnabled(!playbackController.isShuffleEnabled())
+            updateTransportModesUi()
+        }
+        binding.seekBar.onScrubListener = { fraction, finished ->
+            val duration = playbackController.duration().coerceAtLeast(0L)
+            if (finished) {
+                userSeeking = false
+                playbackController.seekTo((fraction * duration).toLong())
+                updateProgress()
+            } else {
+                userSeeking = true
+                binding.elapsedText.text =
+                    formatDuration((fraction * duration).toLong()) + lockClockSuffix()
             }
-        )
+        }
 
         updateItemFallbackUi()
         playbackController = AudioPlaybackController(this)
@@ -441,6 +442,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         binding.playPauseButton.contentDescription = getString(
             if (isPlaying) R.string.audio_player_pause else R.string.audio_player_play
         )
+        binding.ringsView.setPlaying(isPlaying)
         binding.previousButton.isEnabled = playbackController.hasPrevious()
         val showSkipButtons = MusicPlayerSettingsStore.showSkipButtons(this)
         binding.seekBackwardButton.isVisible = showSkipButtons
@@ -454,6 +456,28 @@ class AudioPlayerActivity : BaseThemedActivity() {
         updateMetadata(playbackController.currentMediaMetadata())
         updateProgress()
         updateTransportModesUi()
+    }
+
+    /** Seeds the waveform seek bar for the current track and shows its format badge. */
+    private fun updateTrackBadgeAndWaveform() {
+        val pathString = currentItem.path.toLegacyPathOrNull()?.toString().orEmpty()
+        binding.seekBar.setSeed(pathString.hashCode().toLong())
+        val mime = currentItem.mimeType.toString().lowercase()
+        val extension = pathString.substringAfterLast('.', "").uppercase()
+        val label = when {
+            mime.contains("flac") -> "FLAC"
+            mime.contains("mpeg") || mime.contains("mp3") -> "MP3"
+            mime.contains("mp4") || mime.contains("m4a") || mime.contains("aac") -> "AAC"
+            mime.contains("ogg") || mime.contains("opus") -> "OGG"
+            mime.contains("wav") -> "WAV"
+            mime.contains("amr") -> "AMR"
+            mime.contains("3gpp") -> "3GP"
+            mime.contains("webm") -> "WEBM"
+            extension.length in 2..5 -> extension
+            else -> ""
+        }
+        binding.formatText.text = label
+        binding.formatText.isVisible = label.isNotBlank()
     }
 
     private fun updateMetadata(metadata: MediaMetadata?) {
@@ -474,6 +498,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         ).joinToString(" - ")
             .ifBlank { getString(R.string.audio_player_unknown_artist) }
         binding.albumText.isVisible = false
+        updateTrackBadgeAndWaveform()
         artworkAdapter.setArtwork(currentIndex, metadata?.artworkData)
     }
 
@@ -487,18 +512,17 @@ class AudioPlayerActivity : BaseThemedActivity() {
             currentIndex + 1,
             items.size
         )
+        updateTrackBadgeAndWaveform()
     }
 
     private fun updateProgress() {
         if (!controllerReady) return
         val duration = playbackController.duration()
         val position = playbackController.position().coerceIn(0L, duration.coerceAtLeast(0L))
-        val durationSeconds = (duration / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        binding.seekBar.max = durationSeconds
-        binding.seekBar.isEnabled = durationSeconds > 0
+        binding.seekBar.durationMs = duration
+        binding.seekBar.isEnabled = duration > 0
         if (!userSeeking) {
-            binding.seekBar.progress =
-                (position / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            binding.seekBar.positionMs = position
             binding.elapsedText.text = formatDuration(position) + lockClockSuffix()
         }
         binding.durationText.text = formatDuration(duration)
@@ -1061,6 +1085,9 @@ class AudioPlayerActivity : BaseThemedActivity() {
         }
         binding.repeatButton.setColorFilter(
             if (repeatMode == Player.REPEAT_MODE_OFF) dimWhite else white
+        )
+        binding.shuffleButton.setColorFilter(
+            if (controllerReady && playbackController.isShuffleEnabled()) white else dimWhite
         )
         binding.effectsButton.setColorFilter(white)
         binding.queueButton.setColorFilter(white)
