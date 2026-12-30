@@ -39,6 +39,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.common.Metadata as CommonMetadata
 import androidx.media3.extractor.metadata.Metadata
 import androidx.media3.extractor.metadata.id3.Id3Frame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
@@ -84,6 +85,7 @@ import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import dev.anilbeesetti.nextplayer.feature.player.R
 import dev.anilbeesetti.nextplayer.feature.player.extensions.addAdditionalSubtitleConfiguration
 import dev.anilbeesetti.nextplayer.feature.player.extensions.audioDecoderMode
+import dev.anilbeesetti.nextplayer.feature.player.extensions.audioDelayMilliseconds
 import dev.anilbeesetti.nextplayer.feature.player.extensions.audioTrackIndex
 import dev.anilbeesetti.nextplayer.feature.player.extensions.copy
 import dev.anilbeesetti.nextplayer.feature.player.extensions.externalAudio
@@ -647,7 +649,7 @@ class PlayerService : MediaLibraryService() {
             }
         }
 
-        override fun onMetadata(metadata: Metadata) {
+        override fun onMetadata(metadata: CommonMetadata) {
             super.onMetadata(metadata)
             var replayGainDb: Float? = null
             for (index in 0 until metadata.length()) {
@@ -928,7 +930,6 @@ class PlayerService : MediaLibraryService() {
             MediaMetadata.Builder()
                 .setTitle(getString(coreUiR.string.app_name))
                 .setIsBrowsable(true)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER)
                 .build(),
         )
         .build()
@@ -943,7 +944,6 @@ class PlayerService : MediaLibraryService() {
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setIsBrowsable(true)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER)
                 .apply {
                     if (artworkUriString.isNotBlank()) {
                         setArtworkUri(Uri.parse(artworkUriString))
@@ -1753,6 +1753,7 @@ class PlayerService : MediaLibraryService() {
             mediaSession = MediaLibraryService.MediaLibrarySession.Builder(
                 this,
                 SkipAwareForwardingPlayer(castPlayer ?: player),
+                mediaSessionCallback,
             ).apply {
                 // Some Android 15 ROMs recycle shared artwork when resizing it above 500px.
                 setBitmapLoader(
@@ -1775,7 +1776,6 @@ class PlayerService : MediaLibraryService() {
                         PendingIntent.FLAG_IMMUTABLE,
                     ),
                 )
-                setCallback(mediaSessionCallback)
                 setCustomLayout(
                     listOf(
                         CommandButton.Builder(ICON_UNDEFINED)
@@ -2448,7 +2448,7 @@ private class SkipAwareForwardingPlayer(player: Player) : ForwardingPlayer(playe
             super.seekToNextMediaItem()
             setRepeatMode(Player.REPEAT_MODE_ONE)
         } else if (mediaItemCount > 1) {
-            seekToMediaItem(0)
+            seekTo(0, 0L)
         }
     }
 

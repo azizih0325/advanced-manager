@@ -1,7 +1,6 @@
 package dev.anilbeesetti.nextplayer.feature.player.service
 
 import androidx.media3.common.C
-import androidx.media3.common.audio.AudioFormat
 import androidx.media3.common.audio.AudioProcessor
 import java.nio.ByteBuffer
 
@@ -23,12 +22,14 @@ class AudioDelayAudioProcessor : AudioProcessor {
     @Volatile
     var delayMs: Long = 0L
 
-    private var inputFormat: AudioFormat? = null
+    private var inputFormat: AudioProcessor.AudioFormat? = null
     private var pending: ByteArray = ByteArray(0)
     private var output: ByteArray = ByteArray(0)
     private var endOfStream: Boolean = false
 
-    override fun configure(inputFormat: AudioFormat): AudioFormat {
+    override fun configure(
+        inputFormat: AudioProcessor.AudioFormat,
+    ): AudioProcessor.AudioFormat {
         this.inputFormat = inputFormat
         pending = ByteArray(0)
         output = ByteArray(0)
