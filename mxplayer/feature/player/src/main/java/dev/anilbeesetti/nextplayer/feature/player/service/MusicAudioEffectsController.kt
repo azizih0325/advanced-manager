@@ -2,7 +2,6 @@ package dev.anilbeesetti.nextplayer.feature.player.service
 
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
-import android.media.audiofx.PresenceEffect
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import androidx.media3.common.C
@@ -22,7 +21,6 @@ class MusicAudioEffectsController {
     private var bassBoostFx: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var presetReverb: PresetReverb? = null
-    private var presenceEffect: PresenceEffect? = null
 
     var state: AudioFxState = AudioFxState()
         private set
@@ -34,7 +32,6 @@ class MusicAudioEffectsController {
         bassBoostFx = runCatching { BassBoost(0, audioSessionId) }.getOrNull()
         virtualizer = runCatching { Virtualizer(0, audioSessionId) }.getOrNull()
         presetReverb = runCatching { PresetReverb(0, audioSessionId) }.getOrNull()
-        presenceEffect = runCatching { PresenceEffect(0, audioSessionId) }.getOrNull()
         apply(state)
     }
 
@@ -48,13 +45,12 @@ class MusicAudioEffectsController {
     }
 
     private fun releaseEffects() {
-        listOf(equalizer, bassBoostFx, virtualizer, presetReverb, presenceEffect)
+        listOf(equalizer, bassBoostFx, virtualizer, presetReverb)
             .forEach { effect -> runCatching { effect?.release() } }
         equalizer = null
         bassBoostFx = null
         virtualizer = null
         presetReverb = null
-        presenceEffect = null
     }
 
     private data class ResolvedFx(
@@ -62,7 +58,6 @@ class MusicAudioEffectsController {
         val bassBoost: Int,
         val virtualizerStrength: Int,
         val reverbEnabled: Boolean,
-        val presenceEnabled: Boolean,
     )
 
     private fun resolve(fxState: AudioFxState): ResolvedFx = when (fxState.effect) {
@@ -71,7 +66,6 @@ class MusicAudioEffectsController {
             bassBoost = fxState.bassBoost,
             virtualizerStrength = 0,
             reverbEnabled = false,
-            presenceEnabled = false,
         )
 
         AudioFxEffect.TUBE -> ResolvedFx(
@@ -79,7 +73,6 @@ class MusicAudioEffectsController {
             bassBoost = 45,
             virtualizerStrength = 0,
             reverbEnabled = false,
-            presenceEnabled = false,
         )
 
         AudioFxEffect.ROTATE_3D -> ResolvedFx(
@@ -87,7 +80,6 @@ class MusicAudioEffectsController {
             bassBoost = fxState.bassBoost,
             virtualizerStrength = 850,
             reverbEnabled = false,
-            presenceEnabled = false,
         )
 
         AudioFxEffect.BASS_TONE -> ResolvedFx(
@@ -95,7 +87,6 @@ class MusicAudioEffectsController {
             bassBoost = 85,
             virtualizerStrength = 0,
             reverbEnabled = false,
-            presenceEnabled = false,
         )
 
         AudioFxEffect.SURROUND -> ResolvedFx(
@@ -103,7 +94,6 @@ class MusicAudioEffectsController {
             bassBoost = 20,
             virtualizerStrength = 550,
             reverbEnabled = true,
-            presenceEnabled = false,
         )
 
         AudioFxEffect.MAGIC -> ResolvedFx(
@@ -111,7 +101,6 @@ class MusicAudioEffectsController {
             bassBoost = 30,
             virtualizerStrength = 350,
             reverbEnabled = false,
-            presenceEnabled = true,
         )
 
         AudioFxEffect.LIVE_TREBLE -> ResolvedFx(
@@ -119,7 +108,6 @@ class MusicAudioEffectsController {
             bassBoost = 10,
             virtualizerStrength = 0,
             reverbEnabled = false,
-            presenceEnabled = true,
         )
     }
 
@@ -161,9 +149,7 @@ class MusicAudioEffectsController {
 
         virtualizer?.let { virt ->
             runCatching {
-                val supported = runCatching { virt.virtualizerStrengthSupported }
-                    .getOrDefault(false)
-                val strength = if (!supported) 0 else resolved.virtualizerStrength
+                val strength = resolved.virtualizerStrength
                 virt.enabled = strength > 0
                 if (strength > 0) {
                     virt.setStrength(strength.coerceIn(0, 1000).toShort())
@@ -175,15 +161,10 @@ class MusicAudioEffectsController {
             runCatching {
                 reverb.enabled = resolved.reverbEnabled
                 if (resolved.reverbEnabled) {
-                    reverb.preset = PresetReverb.PRESET_LARGE_HALL.toShort()
+                    reverb.preset = 5.toShort() // PresetReverb.PRESET_LARGE_HALL
                 }
             }
         }
 
-        presenceEffect?.let { presence ->
-            runCatching {
-                presence.enabled = resolved.presenceEnabled
-            }
-        }
     }
 }

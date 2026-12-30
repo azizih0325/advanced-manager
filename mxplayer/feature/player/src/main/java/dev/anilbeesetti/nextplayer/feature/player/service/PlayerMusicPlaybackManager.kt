@@ -732,7 +732,6 @@ class PlayerMusicPlaybackManager(
                 MediaMetadata.Builder()
                     .setTitle(title)
                     .setArtist(artistWithPosition)
-                    .setDisplaySubtitle(artistWithPosition)
                     .setAlbumTitle(album.ifBlank { null })
                     .setArtworkUri(artworkUri)
                     .setDurationMs(duration)
