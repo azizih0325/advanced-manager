@@ -276,3 +276,34 @@ internal class FxKnobView(context: Context) : View(context) {
         return true
     }
 }
+
+/**
+ * Decorative equalizer-bars strip drawn behind the drawer title, matching
+ * the reference side-menu header.
+ */
+internal class EqBarsDecorView(context: Context) : View(context) {
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
+
+    private val heights = floatArrayOf(
+        0.55f, 0.80f, 0.65f, 0.95f, 0.70f, 0.88f, 0.60f, 0.92f, 0.75f,
+        0.85f, 0.62f, 0.97f, 0.72f, 0.83f, 0.58f, 0.90f, 0.68f, 0.79f
+    )
+
+    override fun onDraw(canvas: Canvas) {
+        if (width == 0 || height == 0) return
+        val barWidth = width / (heights.size * 2f - 1f)
+        heights.forEachIndexed { index, fraction ->
+            val left = index * barWidth * 2f
+            val barHeight = height * fraction
+            canvas.drawRoundRect(
+                left,
+                height - barHeight,
+                left + barWidth,
+                height.toFloat(),
+                barWidth / 2f,
+                barWidth / 2f,
+                barPaint
+            )
+        }
+    }
+}

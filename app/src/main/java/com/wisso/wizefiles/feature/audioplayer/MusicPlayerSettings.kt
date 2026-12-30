@@ -21,7 +21,7 @@ object MusicPlayerSettingsStore {
     enum class QueueAfterSearch { OPEN_PLAYER, ADD_TO_QUEUE }
     enum class ReplayGainMode { NONE, TRACK, ALBUM }
     enum class HeadsetControlMode { SYSTEM, DOUBLE_NEXT }
-    enum class LibrarySort { TITLE, ARTIST, ALBUM, DURATION }
+    enum class LibrarySort { TITLE, ARTIST, ALBUM, DURATION, DATE_ADDED }
     enum class LockArtwork { ARTWORK, NONE }
 
     fun preferences(context: Context): SharedPreferences =

@@ -227,6 +227,9 @@ class MusicSettingsActivity : BaseThemedActivity() {
                         MusicPlayerSettingsStore.LibrarySort.ALBUM ->
                             R.string.music_settings_sort_album
 
+                        MusicPlayerSettingsStore.LibrarySort.DATE_ADDED ->
+                            R.string.music_settings_sort_date_added
+
                         MusicPlayerSettingsStore.LibrarySort.DURATION ->
                             R.string.music_settings_sort_duration
                     }
@@ -243,7 +246,9 @@ class MusicSettingsActivity : BaseThemedActivity() {
                         getString(R.string.music_settings_sort_album) to
                             MusicPlayerSettingsStore.LibrarySort.ALBUM,
                         getString(R.string.music_settings_sort_duration) to
-                            MusicPlayerSettingsStore.LibrarySort.DURATION
+                            MusicPlayerSettingsStore.LibrarySort.DURATION,
+                        getString(R.string.music_settings_sort_date_added) to
+                            MusicPlayerSettingsStore.LibrarySort.DATE_ADDED
                     ),
                     current = MusicPlayerSettingsStore.librarySort(this),
                     apply = { MusicPlayerSettingsStore.setLibrarySort(this, it) }

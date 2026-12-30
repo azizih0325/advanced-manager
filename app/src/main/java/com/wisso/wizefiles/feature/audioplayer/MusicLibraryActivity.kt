@@ -70,7 +70,8 @@ class MusicLibraryActivity : AppCompatActivity() {
         val album: String,
         val durationMs: Long,
         val filePath: String,
-        val mimeType: String
+        val mimeType: String,
+        val dateAddedSec: Long = 0
     )
 
     private data class LibraryVideo(
@@ -96,6 +97,7 @@ class MusicLibraryActivity : AppCompatActivity() {
     // Opening the player/library starts on the combined folders list
     // (all song folders and all video folders).
     private var mode = LibraryMode.FOLDERS
+    private var sortOverride: MusicPlayerSettingsStore.LibrarySort? = null
     private var groupFilterKey: String? = null
     private var tracks: List<LibraryTrack> = emptyList()
     private var allTracks: List<LibraryTrack> = emptyList()
@@ -139,6 +141,17 @@ class MusicLibraryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = getString(R.string.music_library_title)
+        intent.getStringExtra(MusicLibraryIntents.EXTRA_MODE)?.let { modeName ->
+            runCatching { mode = LibraryMode.valueOf(modeName) }
+        }
+        intent.getStringExtra(MusicLibraryIntents.EXTRA_GROUP)?.let { group ->
+            groupFilterKey = group
+        }
+        intent.getStringExtra(MusicLibraryIntents.EXTRA_SORT)?.let { sortName ->
+            runCatching {
+                sortOverride = MusicPlayerSettingsStore.LibrarySort.valueOf(sortName)
+            }
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -291,6 +304,9 @@ class MusicLibraryActivity : AppCompatActivity() {
 
         setContentView(root)
         refreshChips()
+        intent.getStringExtra(MusicLibraryIntents.EXTRA_QUERY)?.let { query ->
+            if (query.isNotBlank()) searchEditText.setText(query)
+        }
         musicController = AudioPlaybackController(this).also { controller ->
             controller.connect({}, {})
         }
@@ -359,6 +375,10 @@ class MusicLibraryActivity : AppCompatActivity() {
         }
         R.id.action_music_player_settings -> {
             startActivity(Intent(this, MusicSettingsActivity::class.java))
+            true
+        }
+        R.id.action_music_home -> {
+            startActivity(Intent(this, MusicHomeActivity::class.java))
             true
         }
         else -> super.onOptionsItemSelected(item)
@@ -553,13 +573,17 @@ class MusicLibraryActivity : AppCompatActivity() {
 
     /** Library order chosen in the player settings (default: title). */
     private fun trackComparator(): Comparator<LibraryTrack> =
-        when (MusicPlayerSettingsStore.librarySort(this)) {
+        when (sortOverride ?: MusicPlayerSettingsStore.librarySort(this)) {
             MusicPlayerSettingsStore.LibrarySort.ARTIST ->
                 compareBy<LibraryTrack> { artistKey(it).lowercase() }
                     .thenBy { it.title.lowercase() }
 
             MusicPlayerSettingsStore.LibrarySort.ALBUM ->
                 compareBy<LibraryTrack> { albumKey(it).lowercase() }
+                    .thenBy { it.title.lowercase() }
+
+            MusicPlayerSettingsStore.LibrarySort.DATE_ADDED ->
+                compareByDescending<LibraryTrack> { it.dateAddedSec }
                     .thenBy { it.title.lowercase() }
 
             MusicPlayerSettingsStore.LibrarySort.DURATION ->
@@ -702,6 +726,10 @@ class MusicLibraryActivity : AppCompatActivity() {
     }
 
     private fun playlistSongs(key: String): List<LibraryTrack> {
+        if (key == MusicLibraryIntents.MOST_PLAYED_KEY) {
+            val byPath = searchedTracks().associateBy { track -> track.filePath }
+            return PlayCountStore.sortedPaths(this).mapNotNull { path -> byPath[path] }
+        }
         val paths = when (key) {
             FAVORITES_KEY -> FavoritesStore.paths(this)
             RECENT_KEY -> {
@@ -715,11 +743,10 @@ class MusicLibraryActivity : AppCompatActivity() {
                 }
             }
 
-            else -> PlaylistStore.trackPaths(this, key)
+            else -> PlaylistStore.trackPaths(this, key).toSet()
         }
-        return searchedTracks().filter { it.filePath in paths }
+        return searchedTracks().filter { track -> track.filePath in paths }
     }
-
     private fun albumKey(track: LibraryTrack): String =
         track.album.ifBlank { getString(R.string.music_library_unknown_album) }
 
@@ -1054,7 +1081,8 @@ class MusicLibraryActivity : AppCompatActivity() {
                 MediaStore.Audio.Media.ALBUM,
                 MediaStore.Audio.Media.DURATION,
                 MediaStore.Audio.Media.DATA,
-                MediaStore.Audio.Media.MIME_TYPE
+                MediaStore.Audio.Media.MIME_TYPE,
+                MediaStore.Audio.Media.DATE_ADDED
             )
             contentResolver.query(
                 MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -1069,6 +1097,7 @@ class MusicLibraryActivity : AppCompatActivity() {
                 val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
                 val mimeColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+                val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 while (cursor.moveToNext()) {
                     val path = cursor.getString(dataColumn).orEmpty()
                     if (path.isBlank()) continue
@@ -1085,7 +1114,8 @@ class MusicLibraryActivity : AppCompatActivity() {
                         album = cursor.getString(albumColumn).orEmpty(),
                         durationMs = cursor.getLong(durationColumn),
                         filePath = path,
-                        mimeType = cursor.getString(mimeColumn).orEmpty().ifBlank { "audio/*" }
+                        mimeType = cursor.getString(mimeColumn).orEmpty().ifBlank { "audio/*" },
+                        dateAddedSec = cursor.getLong(dateColumn)
                     )
                 }
             }

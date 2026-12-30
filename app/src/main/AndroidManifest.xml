@@ -324,6 +324,30 @@
             android:theme="@style/Theme.WizeFiles" />
 
         <activity
+            android:name="com.wisso.wizefiles.feature.audioplayer.MusicHomeActivity"
+            android:exported="false"
+            android:label="@string/music_home_title"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
+            android:name="com.wisso.wizefiles.feature.audioplayer.DriveModeActivity"
+            android:exported="false"
+            android:label="@string/music_drive_title"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <receiver
+            android:name="com.wisso.wizefiles.feature.audioplayer.MusicWidgetProvider"
+            android:exported="false"
+            android:label="@string/music_home_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_music_info" />
+        </receiver>
+
+        <activity
             android:name="com.wisso.wizefiles.feature.audioplayer.SetRingtoneActivity"
             android:exported="false"
             android:theme="@style/Theme.WizeFiles.Translucent" />

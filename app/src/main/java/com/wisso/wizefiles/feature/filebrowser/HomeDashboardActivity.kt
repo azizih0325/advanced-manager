@@ -55,6 +55,7 @@ import com.wisso.wizefiles.feature.audioplayer.AudioPlaybackSessionStore
 import com.wisso.wizefiles.feature.audioplayer.AudioPlayerActivity
 import com.wisso.wizefiles.feature.audioplayer.AudioPlayerIntents
 import com.wisso.wizefiles.feature.audioplayer.MusicLibraryActivity
+import com.wisso.wizefiles.feature.audioplayer.MusicHomeActivity
 import com.wisso.wizefiles.feature.tools.SimilarPhotosActivity
 import com.wisso.wizefiles.feature.tools.VideoToolsActivity
 import com.wisso.wizefiles.recyclebin.RecycleBinEntry
@@ -180,7 +181,7 @@ class HomeDashboardActivity : AppCompatActivity() {
             Triple(R.string.tool_lan_scan, R.drawable.ic_search_control_normal_24dp, LanScannerActivity::class.java),
             Triple(R.string.tool_shizuku, R.drawable.ic_terminal_control_normal_24dp, ShizukuToolsActivity::class.java),
             Triple(R.string.tool_access_center, R.drawable.ic_lock_white_24dp, AccessCenterActivity::class.java),
-            Triple(R.string.tool_music_library, R.drawable.ic_audio_white_24dp, MusicLibraryActivity::class.java)
+            Triple(R.string.tool_music_library, R.drawable.ic_audio_white_24dp, MusicHomeActivity::class.java)
         )
         val tiles = tools.mapIndexed { index, (labelRes, iconRes, activityClass) ->
             toolTile(iconRes, palette[index % palette.size], getString(labelRes)) {

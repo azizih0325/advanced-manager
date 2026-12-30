@@ -22,4 +22,9 @@
         android:title="@string/music_settings_title"
         app:icon="@drawable/ic_music_settings_palette_24dp"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_music_home"
+        android:icon="@drawable/ic_audio_white_24dp"
+        android:title="@string/music_home_open"
+        app:showAsAction="never" />
 </menu>

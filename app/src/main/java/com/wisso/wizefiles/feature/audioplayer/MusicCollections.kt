@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 package com.wisso.wizefiles.feature.audioplayer
+import android.content.Intent
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -75,6 +76,7 @@ object RecentTracksStore {
             KEY_TIMES,
             times.entries.map { entry -> entry.key + "\t" + entry.value }
         )
+        PlayCountStore.record(context, path)
     }
 
     /**
@@ -96,6 +98,65 @@ object RecentTracksStore {
             val millis = parts[1].toLongOrNull() ?: return@mapNotNull null
             parts[0] to millis
         }.toMap()
+}
+
+
+/** Per-track play counts backing the home screen "Most Play" tile. */
+object PlayCountStore {
+    private const val KEY = "play_counts"
+
+    fun counts(context: Context): Map<String, Int> =
+        MusicCollectionsPrefs.readJoined(context, KEY).mapNotNull { line ->
+            val parts = line.split('\t')
+            if (parts.size != 2) return@mapNotNull null
+            val count = parts[1].toIntOrNull() ?: return@mapNotNull null
+            parts[0] to count
+        }.toMap()
+
+    fun count(context: Context, path: String): Int = counts(context)[path] ?: 0
+
+    fun record(context: Context, path: String) {
+        if (path.isBlank()) return
+        val updated = counts(context).toMutableMap()
+        updated[path] = (updated[path] ?: 0) + 1
+        MusicCollectionsPrefs.writeJoined(
+            context,
+            KEY,
+            updated.entries.map { entry -> entry.key + "\t" + entry.value }
+        )
+    }
+
+    fun sortedPaths(context: Context): List<String> =
+        counts(context).entries.sortedByDescending { it.value }.map { it.key }
+}
+
+/**
+ * Deep-link extras used to open the music library in a preset view
+ * (home tiles, search, most-played and custom playlists).
+ */
+internal object MusicLibraryIntents {
+    const val EXTRA_MODE = "music_library_mode"
+    const val EXTRA_GROUP = "music_library_group"
+    const val EXTRA_SORT = "music_library_sort"
+    const val EXTRA_QUERY = "music_library_query"
+
+    const val FAVORITES_KEY = "__favorites__"
+    const val RECENT_KEY = "__recent__"
+    const val MOST_PLAYED_KEY = "__most_played__"
+    const val DEFAULT_PLAYLIST = "Default list"
+
+    fun create(
+        context: Context,
+        mode: String,
+        group: String? = null,
+        sort: String? = null,
+        query: String? = null
+    ): Intent = Intent(context, MusicLibraryActivity::class.java).apply {
+        putExtra(EXTRA_MODE, mode)
+        if (group != null) putExtra(EXTRA_GROUP, group)
+        if (sort != null) putExtra(EXTRA_SORT, sort)
+        if (query != null) putExtra(EXTRA_QUERY, query)
+    }
 }
 
 /** User-created playlists with ordered track paths. */

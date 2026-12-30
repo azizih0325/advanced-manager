@@ -251,6 +251,7 @@ class AudioPlaybackService : MediaSessionService() {
                 audioFxEngine.applyFromPrefs(player)
                 applyReplayGainForCurrentItem()
             }
+            MusicWidgetProvider.updateAll(this@AudioPlaybackService, player.isPlaying)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -258,6 +259,7 @@ class AudioPlaybackService : MediaSessionService() {
             clearAbLoop()
             fadeGain = 1f
             updatePlayerVolume()
+            MusicWidgetProvider.updateAll(this@AudioPlaybackService, player.isPlaying)
             if (
                 !MusicPlayerSettingsStore.gaplessPlayback(this@AudioPlaybackService) &&
                     reason == Player.TRANSITION_REASON_AUTO && player.isPlaying
