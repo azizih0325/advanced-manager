@@ -1148,13 +1148,13 @@ class AudioPlayerActivity : BaseThemedActivity() {
             repeatIcon.setColorFilter(if (loopOn) accent else dimText)
             repeatLabel.setTextColor(if (loopOn) accent else dimText)
         }
-        lateinit var bottomRefs: Array<ImageView>
-        lateinit var bottomLabels: Array<TextView>
+        var bottomRefs: Array<ImageView>? = null
+        var bottomLabels: Array<TextView>? = null
         fun refreshBottom() {
-            if (::bottomRefs.isInitialized && ::bottomLabels.isInitialized) {
-                refreshBottomBar(
-                    bottomRefs[0], bottomLabels[0], bottomRefs[1], bottomLabels[1]
-                )
+            val refs = bottomRefs
+            val labels = bottomLabels
+            if (refs != null && labels != null) {
+                refreshBottomBar(refs[0], labels[0], refs[1], labels[1])
             }
         }
         fun toggleShuffle() {
