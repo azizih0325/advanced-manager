@@ -1039,6 +1039,9 @@ class PlayerService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        setMediaNotificationProvider(
+            QueueAwareMediaNotificationProvider(context = applicationContext),
+        )
         decoderManager = DecoderManager()
         val renderersFactory = NextRenderersFactory(
             context = applicationContext,

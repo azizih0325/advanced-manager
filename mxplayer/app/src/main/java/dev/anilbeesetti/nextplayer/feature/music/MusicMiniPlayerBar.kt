@@ -274,7 +274,7 @@ fun MusicMiniPlayerBar(
     }
 
     if (showNowPlayingSheet && playbackState.currentTrack != null) {
-        val track = playbackState.currentTrack ?: return
+        val track = playbackState.currentTrack ?: return@CompositionLocalProvider
         val isFavorite = track.uriString in favoriteUris
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -1181,12 +1181,21 @@ private fun setAsRingtone(context: Context, track: AudioTrack): Int = try {
         context.startActivity(intent)
         RINGTONE_RESULT_PERMISSION
     } else {
-        val success = RingtoneManager.setActualDefaultRingtoneUri(
+        val uri = track.uriString.toUri()
+        RingtoneManager.setActualDefaultRingtoneUri(
             context,
             RingtoneManager.TYPE_RINGTONE,
-            track.uriString.toUri(),
+            uri,
         )
-        if (success) RINGTONE_RESULT_SET else RINGTONE_RESULT_FAILED
+        val actualUri = RingtoneManager.getActualDefaultRingtoneUri(
+            context,
+            RingtoneManager.TYPE_RINGTONE,
+        )
+        if (actualUri == uri || actualUri?.path == uri.path) {
+            RINGTONE_RESULT_SET
+        } else {
+            RINGTONE_RESULT_FAILED
+        }
     }
 } catch (e: Exception) {
     RINGTONE_RESULT_FAILED

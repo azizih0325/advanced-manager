@@ -252,10 +252,17 @@ class PlayerMusicPlaybackManager(
                     0,
                     controller.mediaItemCount,
                 )
+            val totalAfterInsert = newQueue.size
             controller.addMediaItems(
                 insertAt,
-                incomingToInsert.map { it.toMediaItem() },
+                incomingToInsert.mapIndexed { offset, track ->
+                    track.toMediaItem(
+                        index = insertAt + offset,
+                        total = totalAfterInsert,
+                    )
+                },
             )
+            refreshQueuePositionSuffixes(controller = controller)
             syncFromPlayer(controller)
         }
     }
@@ -281,7 +288,17 @@ class PlayerMusicPlaybackManager(
 
         applicationScope.launch(Dispatchers.Main) {
             val controller = getOrCreateController() ?: return@launch
-            controller.addMediaItems(toAppend.map { it.toMediaItem() })
+            val appendStartIndex = controller.mediaItemCount
+            val totalAfterAppend = newQueue.size
+            controller.addMediaItems(
+                toAppend.mapIndexed { offset, track ->
+                    track.toMediaItem(
+                        index = appendStartIndex + offset,
+                        total = totalAfterAppend,
+                    )
+                },
+            )
+            refreshQueuePositionSuffixes(controller = controller)
             syncFromPlayer(controller)
         }
     }
@@ -355,6 +372,7 @@ class PlayerMusicPlaybackManager(
                     controller.removeMediaItem(playerIdx)
                 }
             }
+            refreshQueuePositionSuffixes(controller = controller)
             syncFromPlayer(controller)
         }
     }
@@ -394,6 +412,7 @@ class PlayerMusicPlaybackManager(
                     fromIndex,
                     toIndex,
                 )
+                refreshQueuePositionSuffixes(controller = controller)
             }
         }
     }
@@ -739,6 +758,37 @@ class PlayerMusicPlaybackManager(
                     .build(),
             )
             .build()
+    }
+
+    private val QUEUE_POSITION_SUFFIX_REGEX = Regex("\\s*•\\s*\\d+/\\d+\\s*$")
+
+    private fun MediaItem.withQueuePosition(index: Int, total: Int): MediaItem {
+        val metadata = mediaMetadata
+        if (metadata.mediaType != MediaMetadata.MEDIA_TYPE_MUSIC) return this
+        val baseArtist = metadata.artist?.toString().orEmpty()
+            .replace(QUEUE_POSITION_SUFFIX_REGEX, "")
+            .trimEnd()
+        val updatedArtist = (baseArtist + " • ${index + 1}/$total").ifBlank { null }
+        if (updatedArtist == metadata.artist?.toString()) return this
+        return buildUpon()
+            .setMediaMetadata(metadata.buildUpon().setArtist(updatedArtist).build())
+            .build()
+    }
+
+    private fun refreshQueuePositionSuffixes(controller: MediaController) {
+        val count = controller.mediaItemCount
+        if (count == 0) return
+        val currentIndex = controller.currentMediaItemIndex
+        for (index in 0 until count) {
+            // Replacing the item that is currently loaded would restart playback,
+            // so the current item keeps the suffix it was queued with.
+            if (index == currentIndex) continue
+            val item = controller.getMediaItemAt(index)
+            val updated = item.withQueuePosition(index = index, total = count)
+            if (updated !== item) {
+                controller.replaceMediaItem(index, updated)
+            }
+        }
     }
 
     private fun MediaItem.toFallbackAudioTrack(fallbackDuration: Long): AudioTrack = AudioTrack(
