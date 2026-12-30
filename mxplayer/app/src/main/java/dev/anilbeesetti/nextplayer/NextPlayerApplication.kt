@@ -18,7 +18,9 @@ import org.koin.core.qualifier.named
 import org.koin.plugin.module.dsl.startKoin
 
 @KoinApplication(modules = [AppModule::class])
-class NextPlayerApplication :
+// Integration glue (Advanced Manager host): open so the host Application can
+// attach this instance to the host context and initialize MXPro alongside it.
+open class NextPlayerApplication :
     Application(),
     SingletonImageLoader.Factory {
 
