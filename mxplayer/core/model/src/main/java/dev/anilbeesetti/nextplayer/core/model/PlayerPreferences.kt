@@ -54,6 +54,15 @@ data class PlayerPreferences(
     val vibrateOnTrackChange: Boolean = false,
     val shakeToSkipEnabled: Boolean = false,
     val shakeToSkipCooldownSeconds: Int = 2,
+
+    // Now Playing appearance (selectable from the playback screen menu)
+    val nowPlayingBlurredBackdropEnabled: Boolean = true,
+    val nowPlayingVinylArtworkEnabled: Boolean = true,
+    val nowPlayingVisualizerEnabled: Boolean = true,
+    val nowPlayingPulseRingsEnabled: Boolean = true,
+    val nowPlayingQueueLinesEnabled: Boolean = true,
+    val nowPlayingDynamicAccentColorsEnabled: Boolean = true,
+    val nowPlayingGlassControlsEnabled: Boolean = true,
     val fadeOnStartOrSeek: Boolean = false,
 
     // Subtitle Preferences

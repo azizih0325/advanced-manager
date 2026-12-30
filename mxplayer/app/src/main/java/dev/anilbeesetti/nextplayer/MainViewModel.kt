@@ -16,6 +16,7 @@ import dev.anilbeesetti.nextplayer.core.model.AudioFxState
 import dev.anilbeesetti.nextplayer.core.model.AudioPlaylistSummary
 import dev.anilbeesetti.nextplayer.core.model.AudioTrack
 import dev.anilbeesetti.nextplayer.core.model.MediaViewMode
+import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
 import dev.anilbeesetti.nextplayer.core.model.SleepTimerMode
 import dev.anilbeesetti.nextplayer.core.model.Video
 import dev.anilbeesetti.nextplayer.core.ui.base.MviViewModel
@@ -111,6 +112,16 @@ class MainViewModel(
     val musicAudioFxState: StateFlow<AudioFxState> = musicPlaybackManager.audioFxState
 
     val musicAudioSessionId: StateFlow<Int> = musicPlaybackManager.audioSessionId
+
+    val playerPreferences: StateFlow<PlayerPreferences> = preferencesRepository.playerPreferences
+
+    fun updatePlayerPreferences(transform: (PlayerPreferences) -> PlayerPreferences) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences { preferences ->
+                transform(preferences)
+            }
+        }
+    }
 
     fun updateMusicAudioFx(audioFxState: AudioFxState) {
         musicPlaybackManager.updateAudioFx(audioFxState)

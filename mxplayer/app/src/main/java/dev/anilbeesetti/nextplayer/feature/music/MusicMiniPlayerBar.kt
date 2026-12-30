@@ -123,6 +123,7 @@ import dev.anilbeesetti.nextplayer.core.common.Utils
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackState
 import dev.anilbeesetti.nextplayer.core.model.AudioRepeatMode
 import dev.anilbeesetti.nextplayer.core.model.AudioTrack
+import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
 import dev.anilbeesetti.nextplayer.core.model.SleepTimerMode
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
@@ -164,6 +165,8 @@ fun MusicMiniPlayerBar(
     onLoadCollectionTracks: suspend (AudioTrack, Boolean) -> List<AudioTrack> =
         { _, _ -> emptyList() },
     audioSessionId: Int = -1,
+    playerPreferences: PlayerPreferences = PlayerPreferences(),
+    onUpdatePlayerPreferences: ((PlayerPreferences) -> PlayerPreferences) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showNowPlayingSheet by rememberSaveable { mutableStateOf(false) }
@@ -307,7 +310,12 @@ fun MusicMiniPlayerBar(
         val track = playbackState.currentTrack ?: return@CompositionLocalProvider
         val isFavorite = track.uriString in favoriteUris
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val accentColors = rememberArtworkAccentColors(artUri = track.albumArtUriString)
+        val extractedAccentColors = rememberArtworkAccentColors(artUri = track.albumArtUriString)
+        val accentColors = if (playerPreferences.nowPlayingDynamicAccentColorsEnabled) {
+            extractedAccentColors
+        } else {
+            MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.secondary
+        }
         ModalBottomSheet(
             onDismissRequest = { showNowPlayingSheet = false },
             sheetState = sheetState,
@@ -320,6 +328,7 @@ fun MusicMiniPlayerBar(
                 artUri = track.albumArtUriString,
                 accent = accentColors.first,
                 accentSecondary = accentColors.second,
+                enabled = playerPreferences.nowPlayingBlurredBackdropEnabled,
             )
             Column(
                 modifier = Modifier
@@ -388,6 +397,104 @@ fun MusicMiniPlayerBar(
                                     showArtworkDialog = true
                                 },
                             )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.now_playing_effects)) },
+                                onClick = {},
+                                enabled = false,
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_blurred_background),
+                                icon = NextIcons.Background,
+                                selected = playerPreferences.nowPlayingBlurredBackdropEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingBlurredBackdropEnabled =
+                                                !preferences.nowPlayingBlurredBackdropEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_vinyl_artwork),
+                                icon = NextIcons.Album,
+                                selected = playerPreferences.nowPlayingVinylArtworkEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingVinylArtworkEnabled =
+                                                !preferences.nowPlayingVinylArtworkEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_live_visualizer),
+                                icon = NextIcons.GraphicEq,
+                                selected = playerPreferences.nowPlayingVisualizerEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingVisualizerEnabled =
+                                                !preferences.nowPlayingVisualizerEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_pulse_rings),
+                                icon = NextIcons.Focus,
+                                selected = playerPreferences.nowPlayingPulseRingsEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingPulseRingsEnabled =
+                                                !preferences.nowPlayingPulseRingsEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_queue_lines),
+                                icon = NextIcons.QueueMusic,
+                                selected = playerPreferences.nowPlayingQueueLinesEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingQueueLinesEnabled =
+                                                !preferences.nowPlayingQueueLinesEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_dynamic_colors),
+                                icon = NextIcons.Appearance,
+                                selected = playerPreferences.nowPlayingDynamicAccentColorsEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingDynamicAccentColorsEnabled =
+                                                !preferences.nowPlayingDynamicAccentColorsEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            NowPlayingEffectMenuItem(
+                                text = stringResource(R.string.now_playing_glass_controls),
+                                icon = NextIcons.Style,
+                                selected = playerPreferences.nowPlayingGlassControlsEnabled,
+                                onClick = {
+                                    onUpdatePlayerPreferences { preferences ->
+                                        preferences.copy(
+                                            nowPlayingGlassControlsEnabled =
+                                                !preferences.nowPlayingGlassControlsEnabled,
+                                        )
+                                    }
+                                },
+                            )
+                            HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.album)) },
                                 leadingIcon = {
@@ -499,7 +606,7 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
-                var vinylMode by remember { mutableStateOf(true) }
+                val vinylMode = playerPreferences.nowPlayingVinylArtworkEnabled
                 val vinylRotation = remember { Animatable(0f) }
                 LaunchedEffect(playbackState.isPlaying) {
                     if (playbackState.isPlaying) {
@@ -518,7 +625,9 @@ fun MusicMiniPlayerBar(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (playbackState.isPlaying) {
+                    if (playbackState.isPlaying &&
+                        playerPreferences.nowPlayingPulseRingsEnabled
+                    ) {
                         PulseRings(
                             modifier = Modifier.size(252.dp),
                         )
@@ -528,7 +637,14 @@ fun MusicMiniPlayerBar(
                             .size(236.dp)
                             .clip(if (vinylMode) CircleShape else RoundedCornerShape(24.dp))
                             .background(MxCardSurface)
-                            .clickable { vinylMode = !vinylMode },
+                            .clickable {
+                                onUpdatePlayerPreferences { preferences ->
+                                    preferences.copy(
+                                        nowPlayingVinylArtworkEnabled =
+                                            !preferences.nowPlayingVinylArtworkEnabled,
+                                    )
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -579,18 +695,22 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
-                LiveSpectrumVisualizer(
-                    audioSessionId = audioSessionId,
-                    isPlaying = playbackState.isPlaying,
-                    accent = accentColors.first,
-                    accentSecondary = accentColors.second,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .padding(horizontal = 10.dp),
-                )
+                if (playerPreferences.nowPlayingVisualizerEnabled) {
+                    LiveSpectrumVisualizer(
+                        audioSessionId = audioSessionId,
+                        isPlaying = playbackState.isPlaying,
+                        accent = accentColors.first,
+                        accentSecondary = accentColors.second,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .padding(horizontal = 10.dp),
+                    )
+                }
 
-                if (playbackState.queue.size > 1 && playbackState.currentIndex >= 0) {
+                if (playbackState.queue.size > 1 && playbackState.currentIndex >= 0 &&
+                    playerPreferences.nowPlayingQueueLinesEnabled
+                ) {
                     val queueTracks = playbackState.queue
                     val queueIndex = playbackState.currentIndex
                     Text(
@@ -656,7 +776,9 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
-                if (playbackState.queue.size > 1 && playbackState.currentIndex >= 0) {
+                if (playbackState.queue.size > 1 && playbackState.currentIndex >= 0 &&
+                    playerPreferences.nowPlayingQueueLinesEnabled
+                ) {
                     val queueTracks = playbackState.queue
                     val queueIndex = playbackState.currentIndex
                     Text(
@@ -722,9 +844,20 @@ fun MusicMiniPlayerBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(Color.White.copy(alpha = 0.07f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                        .then(
+                            if (playerPreferences.nowPlayingGlassControlsEnabled) {
+                                Modifier
+                                    .clip(RoundedCornerShape(28.dp))
+                                    .background(Color.White.copy(alpha = 0.07f))
+                                    .border(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.12f),
+                                        RoundedCornerShape(28.dp),
+                                    )
+                            } else {
+                                Modifier
+                            },
+                        )
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1833,7 +1966,20 @@ private fun MusicCollectionDialog(
 }
 
 @Composable
-private fun NowPlayingBackdrop(artUri: String, accent: Color, accentSecondary: Color) {
+private fun NowPlayingBackdrop(
+    artUri: String,
+    accent: Color,
+    accentSecondary: Color,
+    enabled: Boolean = true,
+) {
+    if (!enabled) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MxAmoledBlack),
+        )
+        return
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         if (artUri.isNotBlank()) {
             val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -2100,5 +2246,34 @@ private fun extractAccentColors(bitmap: Bitmap): Pair<Color, Color>? {
     }
     val secondColor = second?.let { vivid(averageColor(it)) } ?: firstColor
     return firstColor to secondColor
+}
+
+@Composable
+private fun NowPlayingEffectMenuItem(
+    text: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        leadingIcon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+            )
+        },
+        trailingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = NextIcons.Check,
+                    contentDescription = null,
+                )
+            }
+        } else {
+            null
+        },
+        onClick = onClick,
+    )
 }
 

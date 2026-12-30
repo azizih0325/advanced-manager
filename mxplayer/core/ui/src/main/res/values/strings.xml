@@ -235,6 +235,14 @@
     <string name="shake_to_skip_description">Shake the phone while music is playing to jump to the next track</string>
     <string name="shake_to_skip_cooldown">Shake cooldown</string>
     <string name="shake_to_skip_cooldown_description">Minimum time between two shakes: %1$d s</string>
+    <string name="now_playing_effects">Now playing effects</string>
+    <string name="now_playing_blurred_background">Blurred artwork background</string>
+    <string name="now_playing_vinyl_artwork">Vinyl artwork</string>
+    <string name="now_playing_live_visualizer">Live visualizer</string>
+    <string name="now_playing_pulse_rings">Pulse rings</string>
+    <string name="now_playing_queue_lines">Previous / next track lines</string>
+    <string name="now_playing_dynamic_colors">Dynamic colors from artwork</string>
+    <string name="now_playing_glass_controls">Glass control bar</string>
     <string name="equalizer">Equalizer</string>
     <string name="audio_effects">Audio effects</string>
     <string name="sound_settings">Sound &amp; speed</string>

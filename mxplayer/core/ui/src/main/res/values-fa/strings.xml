@@ -168,6 +168,14 @@
     <string name="shake_to_skip_description">وقتی موزیک پخش می‌شود، با تکان دادن گوشی به آهنگ بعدی بروید</string>
     <string name="shake_to_skip_cooldown">زمان بین تکان‌ها</string>
     <string name="shake_to_skip_cooldown_description">حداقل فاصلهٔ زمانی بین دو تکان: %1$d ثانیه</string>
+    <string name="now_playing_effects">جلوه‌های صفحهٔ پخش</string>
+    <string name="now_playing_blurred_background">پس‌زمینهٔ تار کاور</string>
+    <string name="now_playing_vinyl_artwork">کاور به شکل صفحهٔ گرامافون</string>
+    <string name="now_playing_live_visualizer">ویژوالایزر زنده</string>
+    <string name="now_playing_pulse_rings">حلقه‌های پالس</string>
+    <string name="now_playing_queue_lines">خطوط آهنگ قبلی و بعدی</string>
+    <string name="now_playing_dynamic_colors">رنگ پویا از روی کاور</string>
+    <string name="now_playing_glass_controls">نوار کنترل شیشه‌ای</string>
     <string name="equalizer">اکولایزر</string>
     <string name="audio_effects">افکت‌های صوتی</string>
     <string name="sound_settings">صدا و سرعت</string>
