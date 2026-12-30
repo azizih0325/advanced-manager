@@ -42,9 +42,20 @@ jobs:
           APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs "$APK"
 
+      - name: Read app version
+        id: app_version
+        run: |
+          VERSION=$(grep -oP "appVersionName\s*=\s*'\K[^']+" app/build.gradle || true)
+          if [ -z "$VERSION" ]; then
+            VERSION=$(grep -oP 'appVersionName\s*=\s*"\K[^"]+' app/build.gradle || true)
+          fi
+          if [ -z "$VERSION" ]; then echo "appVersionName not found" >&2; exit 1; fi
+          echo "Detected app version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v5
         with:
-          name: Advanced-Manager-v7.0.14-signed-arm64
+          name: Advanced-Manager-v${{ steps.app_version.outputs.version }}-signed-arm64
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
