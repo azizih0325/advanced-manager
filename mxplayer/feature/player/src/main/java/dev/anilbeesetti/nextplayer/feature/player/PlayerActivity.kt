@@ -40,6 +40,7 @@ import dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
 import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.core.ui.theme.skinColorScheme
 import dev.anilbeesetti.nextplayer.feature.player.extensions.OpenDocumentAtInitialUri
 import dev.anilbeesetti.nextplayer.feature.player.extensions.uriToSubtitleConfiguration
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
@@ -242,9 +243,12 @@ class PlayerActivity : ComponentActivity() {
             if (!playerApi.launchInBackground) {
                 val preferences by preferencesRepository.applicationPreferences
                     .collectAsStateWithLifecycle()
+                val playerState by viewModel.state.collectAsStateWithLifecycle()
                 NextPlayerTheme(
                     darkTheme = true,
                     dynamicColor = preferences.useDynamicColors,
+                    colorSchemeOverride =
+                    playerState.playerPreferences.playerSkin?.skinColorScheme(),
                 ) {
                     MediaPlayerScreen(
                         viewModel = viewModel,

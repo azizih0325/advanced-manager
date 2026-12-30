@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.core.ui.theme
 import android.os.Build
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
@@ -245,9 +246,10 @@ fun NextPlayerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     highContrastDarkTheme: Boolean = true,
     dynamicColor: Boolean = false,
+    colorSchemeOverride: ColorScheme? = null,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
+    val colorScheme = colorSchemeOverride ?: when {
         dynamicColor && supportsDynamicTheming() -> {
             val context = LocalContext.current
             when {

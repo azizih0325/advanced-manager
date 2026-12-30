@@ -756,4 +756,15 @@
         <item quantity="one">%d آهنگ انتخاب‌شده به سطل زباله منتقل شود؟</item>
         <item quantity="other">%d آهنگ انتخاب‌شده به سطل زباله منتقل شود؟</item>
     </plurals>
+    <string name="player_skin">پوسته</string>
+    <string name="player_skin_mx_classic">آبی کلاسیک</string>
+    <string name="player_skin_midnight_neon">نئون نیمه‌شب</string>
+    <string name="player_skin_amoled_black">مشکی مطلق AMOLED</string>
+    <string name="player_skin_ocean_glass">شیشهٔ اقیانوس</string>
+    <string name="player_skin_sunset_cinema">سینمای غروب</string>
+    <string name="player_skin_emerald_pro">زمرد حرفه‌ای</string>
+    <string name="player_skin_chrome_light">روشن کروم</string>
+    <string name="player_skin_rose_gold">رزگلد لوکس</string>
+    <string name="player_skin_cyber_grid">شبکهٔ سایبری</string>
+    <string name="player_skin_mono_minimal">مینیمال مونو</string>
 </resources>

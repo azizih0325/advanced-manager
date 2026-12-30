@@ -841,4 +841,15 @@
     <string name="about_gplv3_title">Open Source • GPLv3 License</string>
     <string name="about_gplv3_description">MXPro is built on open-source software licensed under the GNU General Public License v3.0 (GPLv3), powered by Jetpack Media3 &amp; FFmpeg. Full source code is publicly available.</string>
     <string name="about_source_repository">View Source Repository</string>
+    <string name="player_skin">Skin</string>
+    <string name="player_skin_mx_classic">MX Classic Blue</string>
+    <string name="player_skin_midnight_neon">Midnight Neon</string>
+    <string name="player_skin_amoled_black">Pure AMOLED Black</string>
+    <string name="player_skin_ocean_glass">Ocean Glass</string>
+    <string name="player_skin_sunset_cinema">Sunset Cinema</string>
+    <string name="player_skin_emerald_pro">Emerald Pro</string>
+    <string name="player_skin_chrome_light">Chrome Light</string>
+    <string name="player_skin_rose_gold">Rose Gold</string>
+    <string name="player_skin_cyber_grid">Cyber Grid</string>
+    <string name="player_skin_mono_minimal">Mono Minimal</string>
 </resources>

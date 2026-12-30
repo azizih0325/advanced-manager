@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.PlayerSurface
+import dev.anilbeesetti.nextplayer.core.model.PlayerSkin
+import dev.anilbeesetti.nextplayer.core.ui.theme.PlayerSkinSceneBackground
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
@@ -40,6 +42,7 @@ fun PlayerContentFrame(
     subtitleConfiguration: SubtitleConfiguration,
     cuesState: CuesState,
     subtitlePositionState: SubtitlePositionState,
+    playerSkin: PlayerSkin? = null,
     videoVisible: Boolean = true,
     displayAspectRatio: Float? = null,
 ) {
@@ -68,6 +71,12 @@ fun PlayerContentFrame(
             translationY = videoZoomAndContentScaleState.offset.y
         }
     Box(modifier.fillMaxSize()) {
+        playerSkin?.let { skin ->
+            PlayerSkinSceneBackground(
+                skin = skin,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         if (videoVisible) {
             PlayerSurface(
                 player = player,
