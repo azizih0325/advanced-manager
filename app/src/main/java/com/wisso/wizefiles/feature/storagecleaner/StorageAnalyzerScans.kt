@@ -6,7 +6,7 @@ package com.wisso.wizefiles.storagecleaner
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
-import com.wisso.wizefiles.data.recyclebin.RecycleBinManager
+import com.wisso.wizefiles.recyclebin.RecycleBinManager
 import java.io.File
 
 /** One row shown by the storage analyzer (scan screen previews and details). */

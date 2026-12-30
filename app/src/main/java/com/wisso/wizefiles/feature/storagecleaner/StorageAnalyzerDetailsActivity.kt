@@ -24,7 +24,7 @@ import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.files.mime.MimeType
 import com.wisso.wizefiles.core.files.mime.guessFromPath
 import com.wisso.wizefiles.core.files.mime.iconRes
-import com.wisso.wizefiles.data.recyclebin.RecycleBinManager
+import com.wisso.wizefiles.recyclebin.RecycleBinManager
 import com.wisso.wizefiles.feature.filebrowser.FileListActivity
 import com.wisso.wizefiles.feature.filebrowser.OpenFileActivity
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenIntents
