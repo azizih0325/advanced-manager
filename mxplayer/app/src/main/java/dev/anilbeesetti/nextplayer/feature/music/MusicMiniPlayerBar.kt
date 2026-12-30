@@ -417,11 +417,6 @@ fun MusicMiniPlayerBar(
                                 },
                             )
                             HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.now_playing_effects)) },
-                                onClick = {},
-                                enabled = false,
-                            )
                             NowPlayingEffectMenuItem(
                                 text = stringResource(R.string.now_playing_blurred_background),
                                 icon = NextIcons.Background,
@@ -2556,11 +2551,11 @@ private fun NowPlayingEffectMenuItem(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        text = { Text(text) },
+        text = {},
         leadingIcon = {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = text,
             )
         },
         trailingIcon = if (selected) {
