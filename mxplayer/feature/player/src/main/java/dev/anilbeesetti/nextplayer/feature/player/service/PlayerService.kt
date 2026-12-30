@@ -172,6 +172,7 @@ class PlayerService : MediaLibraryService() {
     private var currentVolumeGain: Int = 0
     private var currentReplayGainMillibels: Int = 0
     private var lastRecordedMusicMediaId: String? = null
+    private var lastVideoDurationSyncKey: Pair<String, Long?>? = null
 
     private data class ScrobbleCandidate(
         val mediaId: String,
@@ -594,18 +595,27 @@ class PlayerService : MediaLibraryService() {
             }
             val duration = player.duration.validDurationOrNull()
             applyAudioDelayFromMediaItem(mediaItem = currentMediaItem)
-            // Update the media metadata duration so that it will be used later in position discontinuity handling
-            player.replaceMediaItem(
-                player.currentMediaItemIndex,
-                currentMediaItem.copy(durationMs = duration ?: 0),
-            )
-
-            serviceScope.launch {
-                mediaRepository.updateMediumLastPlayedTime(
-                    uri = currentMediaItem.mediaId,
-                    lastPlayedTime = System.currentTimeMillis(),
-                    duration = duration,
+            // Updating the item duration via replaceMediaItem resets the
+            // current period (back to BUFFERING). Doing it on every READY
+            // event loops BUFFERING<->READY forever, so the video never
+            // plays (black screen with a loading spinner). Sync only
+            // once per (mediaId, duration) pair instead.
+            val durationSyncKey = currentMediaItem.mediaId to duration
+            if (durationSyncKey != lastVideoDurationSyncKey) {
+                lastVideoDurationSyncKey = durationSyncKey
+                // Update the media metadata duration so that it will be used later in position discontinuity handling
+                player.replaceMediaItem(
+                    player.currentMediaItemIndex,
+                    currentMediaItem.copy(durationMs = duration ?: 0),
                 )
+
+                serviceScope.launch {
+                    mediaRepository.updateMediumLastPlayedTime(
+                        uri = currentMediaItem.mediaId,
+                        lastPlayedTime = System.currentTimeMillis(),
+                        duration = duration,
+                    )
+                }
             }
         }
 

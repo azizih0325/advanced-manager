@@ -476,19 +476,6 @@ fun MusicMiniPlayerBar(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.add_to_playlist)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = NextIcons.PlaylistAdd,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showMenu = false
-                                    showAddPlaylistSheet = true
-                                },
-                            )
-                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.share)) },
                                 leadingIcon = {
                                     Icon(
@@ -1064,62 +1051,35 @@ fun MusicMiniPlayerBar(
                         audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat(),
                     )
                 }
-                var showVerticalVolume by remember { mutableStateOf(false) }
-                LaunchedEffect(showVerticalVolume, volumeLevel) {
-                    if (showVerticalVolume) {
-                        delay(2_600)
-                        showVerticalVolume = false
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    IconButton(onClick = { showVerticalVolume = !showVerticalVolume }) {
-                        Icon(
-                            imageVector = NextIcons.VolumeUp,
-                            contentDescription = stringResource(R.string.volume),
-                            tint = if (showVerticalVolume) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                Color.White
-                            },
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = NextIcons.VolumeUp,
+                        contentDescription = stringResource(R.string.volume),
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp),
+                    )
                     Text(
                         text = stringResource(R.string.volume),
                         style = MaterialTheme.typography.bodyLarge,
                         color = Color.White,
                     )
-                    if (showVerticalVolume) {
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier.size(width = 52.dp, height = 176.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Slider(
-                                    value = volumeLevel,
-                                    onValueChange = { newVolume ->
-                                        volumeLevel = newVolume
-                                        audioManager.setStreamVolume(
-                                            AudioManager.STREAM_MUSIC,
-                                            newVolume.toInt(),
-                                            0,
-                                        )
-                                    },
-                                    valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
-                                    modifier = Modifier
-                                        .width(176.dp)
-                                        .rotate(-90f),
-                                )
-                            }
-                        }
-                    }
+                    Slider(
+                        value = volumeLevel,
+                        onValueChange = { newVolume ->
+                            volumeLevel = newVolume
+                            audioManager.setStreamVolume(
+                                AudioManager.STREAM_MUSIC,
+                                newVolume.toInt(),
+                                0,
+                            )
+                        },
+                        valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
+                        modifier = Modifier.weight(1f),
+                    )
                 }
 
                 Row(
@@ -1131,6 +1091,11 @@ fun MusicMiniPlayerBar(
                         icon = NextIcons.QueueMusic,
                         label = stringResource(R.string.queue),
                         onClick = { showQueueSheet = true },
+                    )
+                    NowPlayingActionButton(
+                        icon = NextIcons.PlaylistAdd,
+                        label = stringResource(R.string.add_to_playlist),
+                        onClick = { showAddPlaylistSheet = true },
                     )
                     NowPlayingActionButton(
                         icon = NextIcons.GraphicEq,
@@ -1679,15 +1644,27 @@ private fun MusicAudioFxBottomSheet(
                 color = Color.White,
             )
             effects.chunked(3).forEach { rowEffects ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     rowEffects.forEach { (effect, labelRes) ->
                         FilterChip(
                             selected = audioFxState.effect == effect,
                             onClick = {
                                 onUpdate(audioFxState.copy(effect = effect))
                             },
-                            label = { Text(stringResource(labelRes)) },
+                            label = {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    maxLines = 1,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
                         )
+                    }
+                    repeat(3 - rowEffects.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -1710,36 +1687,53 @@ private fun MusicAudioFxBottomSheet(
                     },
                 )
             }
-            bandLabels.forEachIndexed { index, label ->
-                val bandDb = audioFxState.eqBandsDb.getOrElse(index) { 0f }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MxMutedText,
-                        modifier = Modifier.width(52.dp),
-                    )
-                    Slider(
-                        value = bandDb,
-                        onValueChange = { newValue ->
-                            val newBands = audioFxState.eqBandsDb.toMutableList().apply {
-                                if (index <= lastIndex) this[index] = newValue
-                            }
-                            onUpdate(audioFxState.copy(eqBandsDb = newBands))
-                        },
-                        enabled = audioFxState.eqEnabled,
-                        valueRange = AudioFxState.EQ_MIN_DB..AudioFxState.EQ_MAX_DB,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                bandLabels.forEachIndexed { index, label ->
+                    val bandDb = audioFxState.eqBandsDb.getOrElse(index) { 0f }
+                    Column(
                         modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "${bandDb.toInt()}dB",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.width(44.dp),
-                    )
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "${bandDb.toInt()}dB",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                        Box(
+                            modifier = Modifier.size(
+                                width = 36.dp,
+                                height = 150.dp,
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Slider(
+                                value = bandDb,
+                                onValueChange = { newValue ->
+                                    val newBands =
+                                        audioFxState.eqBandsDb.toMutableList().apply {
+                                            if (index <= lastIndex) this[index] = newValue
+                                        }
+                                    onUpdate(audioFxState.copy(eqBandsDb = newBands))
+                                },
+                                enabled = audioFxState.eqEnabled,
+                                valueRange = AudioFxState.EQ_MIN_DB..AudioFxState.EQ_MAX_DB,
+                                modifier = Modifier
+                                    .width(150.dp)
+                                    .rotate(-90f),
+                            )
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MxMutedText,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
             Row(

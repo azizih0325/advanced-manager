@@ -14,8 +14,13 @@ object AudioDelayProcessorHolder {
 
 /**
  * Delays PCM16 audio by [delayMs] milliseconds by buffering samples.
- * Non-PCM16 formats are passed through untouched (the sink bypasses this
- * processor when [isActive] is false).
+ *
+ * When [delayMs] is 0 (the default) the processor reports itself inactive
+ * so the audio sink bypasses it completely: no copies, and the sink chain
+ * falls back to the stock SilenceSkipping + Sonic processors. Note the
+ * sink only re-checks [isActive] when it reconfigures (track/format
+ * change), so a delay engaged mid-playback applies from the next
+ * reconfiguration.
  */
 class AudioDelayAudioProcessor : AudioProcessor {
 
@@ -23,7 +28,9 @@ class AudioDelayAudioProcessor : AudioProcessor {
     var delayMs: Long = 0L
 
     private var inputFormat: AudioProcessor.AudioFormat? = null
-    private var pending: ByteArray = ByteArray(0)
+    private val pendingChunks = ArrayDeque<ByteArray>()
+    private var pendingChunkOffset: Int = 0
+    private var pendingBytes: Int = 0
     private var output: ByteArray = ByteArray(0)
     private var endOfStream: Boolean = false
 
@@ -31,13 +38,16 @@ class AudioDelayAudioProcessor : AudioProcessor {
         inputFormat: AudioProcessor.AudioFormat,
     ): AudioProcessor.AudioFormat {
         this.inputFormat = inputFormat
-        pending = ByteArray(0)
+        pendingChunks.clear()
+        pendingChunkOffset = 0
+        pendingBytes = 0
         output = ByteArray(0)
         endOfStream = false
         return inputFormat
     }
 
     override fun isActive(): Boolean {
+        if (delayMs <= 0L) return false
         val format = inputFormat ?: return false
         return format.encoding == C.ENCODING_PCM_16BIT &&
             format.sampleRate > 0 &&
@@ -49,13 +59,14 @@ class AudioDelayAudioProcessor : AudioProcessor {
         if (remaining <= 0) return
         val chunk = ByteArray(remaining)
         inputBuffer.get(chunk)
-        pending = pending + chunk
-        computeOutput()
+        pendingChunks.addLast(chunk)
+        pendingBytes += chunk.size
+        drain()
     }
 
     override fun queueEndOfStream() {
         endOfStream = true
-        computeOutput()
+        drain()
     }
 
     override fun getOutput(): ByteBuffer {
@@ -65,10 +76,12 @@ class AudioDelayAudioProcessor : AudioProcessor {
     }
 
     override fun isEnded(): Boolean =
-        endOfStream && pending.isEmpty() && output.isEmpty()
+        endOfStream && pendingBytes == 0 && output.isEmpty()
 
     override fun flush() {
-        pending = ByteArray(0)
+        pendingChunks.clear()
+        pendingChunkOffset = 0
+        pendingBytes = 0
         output = ByteArray(0)
         endOfStream = false
     }
@@ -78,21 +91,41 @@ class AudioDelayAudioProcessor : AudioProcessor {
         flush()
     }
 
-    private fun computeOutput() {
+    private fun drain() {
         val format = inputFormat ?: return
         val available = if (endOfStream) {
-            pending.size
+            pendingBytes
         } else {
             val frameSizeBytes = format.channelCount * 2 // PCM16 = 2 bytes/sample
             val delayFrames = delayMs.coerceAtLeast(0L) * format.sampleRate / 1_000L
-            val delayBytes = (delayFrames * frameSizeBytes).toInt()
-            (pending.size - delayBytes).coerceAtLeast(0)
+            val delayBytes = (delayFrames * frameSizeBytes)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            (pendingBytes - delayBytes).coerceAtLeast(0)
         }
-        if (available <= 0) {
-            output = ByteArray(0)
-            return
+        if (available <= 0) return
+        val assembled = ByteArray(available)
+        var copied = 0
+        var toCopy = available
+        while (toCopy > 0 && pendingChunks.isNotEmpty()) {
+            val head = pendingChunks.first()
+            val count = minOf(toCopy, head.size - pendingChunkOffset)
+            head.copyInto(
+                destination = assembled,
+                destinationOffset = copied,
+                startIndex = pendingChunkOffset,
+                endIndex = pendingChunkOffset + count,
+            )
+            copied += count
+            toCopy -= count
+            pendingBytes -= count
+            pendingChunkOffset += count
+            if (pendingChunkOffset == head.size) {
+                pendingChunks.removeFirst()
+                pendingChunkOffset = 0
+            }
         }
-        output = pending.copyOfRange(0, available)
-        pending = pending.copyOfRange(available, pending.size)
+        // The pipeline normally drains getOutput() after every queueInput(),
+        // but append defensively so assembled audio is never overwritten.
+        output = if (output.isEmpty()) assembled else output + assembled
     }
 }
