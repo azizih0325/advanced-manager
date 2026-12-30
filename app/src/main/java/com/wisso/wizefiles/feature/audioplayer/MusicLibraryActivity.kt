@@ -553,6 +553,8 @@ class MusicLibraryActivity : AppCompatActivity() {
         LibraryMode.PLAYLISTS -> when (key) {
             FAVORITES_KEY -> getString(R.string.music_library_favorites)
             RECENT_KEY -> getString(R.string.music_library_recent)
+            MusicLibraryIntents.DEFAULT_PLAYLIST ->
+                getString(R.string.music_home_default_list)
             else -> key
         }
 

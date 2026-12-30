@@ -185,6 +185,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
 
         binding = ActivityAudioPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        MusicBackgrounds.applyTo(this, binding.playerBgImage, binding.playerBgOverlay)
         applySystemBarInsets()
 
         artworkAdapter = AudioArtworkPagerAdapter(items)

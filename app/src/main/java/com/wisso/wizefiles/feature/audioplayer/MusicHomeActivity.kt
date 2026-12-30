@@ -114,6 +114,7 @@ class MusicHomeActivity : BaseThemedActivity() {
         loadCounts()
         rebuildPlaylistTiles()
         refreshMiniPlayer()
+        MusicBackgrounds.applyTo(this, binding.homeBgImage, binding.homeBgOverlay)
     }
 
     override fun onDestroy() {
@@ -218,10 +219,12 @@ class MusicHomeActivity : BaseThemedActivity() {
         )
         val label = TextView(this).apply {
             text = getString(spec.labelRes)
-            textSize = 15f
+            textSize = 13f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(10))
+            setPadding(dp(2), 0, dp(2), dp(10))
         }
         tile.addView(
             label,
@@ -350,7 +353,11 @@ class MusicHomeActivity : BaseThemedActivity() {
             }
         )
         val labelBand = TextView(this).apply {
-            text = name
+            text = if (name == MusicLibraryIntents.DEFAULT_PLAYLIST) {
+                getString(R.string.music_home_default_list)
+            } else {
+                name
+            }
             textSize = 14f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -442,7 +449,7 @@ class MusicHomeActivity : BaseThemedActivity() {
         }
         binding.drawerThemes.setOnClickListener {
             closeDrawer()
-            showThemeChooser()
+            startActivity(Intent(this, MusicThemesActivity::class.java))
         }
         binding.drawerWidgets.setOnClickListener {
             closeDrawer()
@@ -548,39 +555,6 @@ class MusicHomeActivity : BaseThemedActivity() {
             .show()
     }
 
-    private fun showThemeChooser() {
-        val options = listOf(
-            getString(R.string.music_settings_accent_default) to 0,
-            getString(R.string.music_settings_accent_teal) to Color.parseColor("#009688"),
-            getString(R.string.music_settings_accent_blue) to Color.parseColor("#2196F3"),
-            getString(R.string.music_settings_accent_indigo) to Color.parseColor("#3F51B5"),
-            getString(R.string.music_settings_accent_purple) to Color.parseColor("#9C27B0"),
-            getString(R.string.music_settings_accent_red) to Color.parseColor("#F44336"),
-            getString(R.string.music_settings_accent_orange) to Color.parseColor("#FF9800"),
-            getString(R.string.music_settings_accent_green) to Color.parseColor("#4CAF50"),
-            getString(R.string.music_settings_accent_pink) to Color.parseColor("#E91E63")
-        )
-        val checked = options.indexOfFirst { option ->
-            option.second == MusicPlayerSettingsStore.accentColor(this)
-        }.coerceAtLeast(0)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.music_home_themes)
-            .setSingleChoiceItems(
-                options.map { option -> option.first }.toTypedArray(),
-                checked
-            ) { dialog, which ->
-                val color = options[which].second
-                MusicPlayerSettingsStore.setAccentColor(this, color)
-                window.statusBarColor = if (color == 0) {
-                    themeColor(com.google.android.material.R.attr.colorPrimary)
-                } else {
-                    color
-                }
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
 
     private fun pinWidget() {
         val manager = AppWidgetManager.getInstance(this)
@@ -798,14 +772,6 @@ class MusicHomeActivity : BaseThemedActivity() {
             setColor(color)
         }
 
-    private fun themeColor(attrRes: Int): Int {
-        val typed = obtainStyledAttributes(intArrayOf(attrRes))
-        return try {
-            typed.getColor(0, 0)
-        } finally {
-            typed.recycle()
-        }
-    }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()

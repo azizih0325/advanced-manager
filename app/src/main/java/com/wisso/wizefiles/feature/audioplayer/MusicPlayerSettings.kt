@@ -83,6 +83,21 @@ object MusicPlayerSettingsStore {
     fun setAccentColor(context: Context, value: Int) =
         putInt(context, "accent_color", value)
 
+    fun backgroundPreset(context: Context): String =
+        preferences(context).getString("background_preset", "").orEmpty()
+
+    fun setBackgroundPreset(context: Context, value: String) {
+        preferences(context).edit().putString("background_preset", value).apply()
+    }
+
+    fun backgroundCustomPath(context: Context): String =
+        preferences(context).getString("background_custom_path", "").orEmpty()
+
+    fun setBackgroundCustomPath(context: Context, value: String) {
+        preferences(context).edit().putString("background_custom_path", value).apply()
+    }
+
+
     fun librarySort(context: Context): LibrarySort =
         enumValue(context, "library_sort", LibrarySort.TITLE)
     fun setLibrarySort(context: Context, value: LibrarySort) =
