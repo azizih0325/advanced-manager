@@ -7,6 +7,14 @@
     tools:ignore="AlwaysShowAction">
 
     <item
+        android:id="@+id/action_home"
+        android:icon="@drawable/ic_home_white_24dp"
+        app:iconTint="@color/file_browser_menu_icon_tint"
+        android:orderInCategory="99"
+        android:title="@string/navigation_home"
+        app:showAsAction="always" />
+
+    <item
         android:id="@+id/action_search"
         android:icon="@drawable/ic_search_control_normal_24dp"
         app:iconTint="@color/file_browser_menu_icon_tint"
@@ -22,14 +30,6 @@
         android:orderInCategory="100"
         android:title="@string/file_list_action_view_sort"
         app:showAsAction="always" />
-
-    <item
-        android:id="@+id/action_home"
-        android:icon="@drawable/ic_home_white_24dp"
-        app:iconTint="@color/file_browser_menu_icon_tint"
-        android:orderInCategory="100"
-        android:title="@string/navigation_home"
-        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_new_task"

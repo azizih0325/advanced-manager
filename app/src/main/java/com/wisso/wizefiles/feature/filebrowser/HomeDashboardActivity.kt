@@ -4,19 +4,24 @@
 package com.wisso.wizefiles.feature.filebrowser
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.Environment
 import com.wisso.wizefiles.util.extraPath
 import com.wisso.wizefiles.storage.path.toAppPathOrNull
+import android.util.TypedValue
 import android.view.View
 import android.widget.Toast
 import android.provider.MediaStore
 import android.widget.ArrayAdapter
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import com.wisso.wizefiles.core.files.mime.MimeType
 import com.wisso.wizefiles.core.files.mime.guessFromPath
+import com.wisso.wizefiles.core.files.mime.iconRes
 import com.wisso.wizefiles.settings.Settings
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import com.wisso.wizefiles.util.valueCompat
@@ -144,24 +149,41 @@ class HomeDashboardActivity : AppCompatActivity() {
     private fun setupMoreTools() {
         val container = findViewById<LinearLayout>(R.id.homeMoreToolsContainer) ?: return
         container.removeAllViews()
-        val tools: List<Pair<Int, Class<*>>> = listOf(
-            R.string.tool_ocr to OcrActivity::class.java,
-            R.string.tool_similar_photos to SimilarPhotosActivity::class.java,
-            R.string.tool_image_tools to ImageToolsActivity::class.java,
-            R.string.tool_video_tools to VideoToolsActivity::class.java,
-            R.string.tool_deep_clean to DeepCleanActivity::class.java,
-            R.string.tool_folder_sizes to FolderSizesActivity::class.java,
-            R.string.tool_lan_scan to LanScannerActivity::class.java,
-            R.string.tool_shizuku to ShizukuToolsActivity::class.java
+        // Each tool gets its own icon on a colored circle (dashboard palette).
+        val palette = intArrayOf(
+            R.drawable.bg_cat_docs,
+            R.drawable.bg_cat_images,
+            R.drawable.bg_cat_movies,
+            R.drawable.bg_cat_music,
+            R.drawable.bg_cat_apps
         )
-        tools.forEach { (labelRes, activityClass) ->
-            container.addView(quickRow(getString(labelRes)) {
-                startActivity(Intent(this, activityClass))
-            })
+        val tools: List<Triple<Int, Int, Class<*>>> = listOf(
+            Triple(R.string.tool_ocr, R.drawable.ic_text_control_normal_24dp, OcrActivity::class.java),
+            Triple(R.string.tool_similar_photos, R.drawable.ic_copy_control_normal_24dp, SimilarPhotosActivity::class.java),
+            Triple(R.string.tool_image_tools, R.drawable.ic_image_white_24dp, ImageToolsActivity::class.java),
+            Triple(R.string.tool_video_tools, R.drawable.ic_video_white_24dp, VideoToolsActivity::class.java),
+            Triple(R.string.tool_deep_clean, R.drawable.ic_bs_trash_24dp, DeepCleanActivity::class.java),
+            Triple(R.string.tool_folder_sizes, R.drawable.ic_folder_white_24dp, FolderSizesActivity::class.java),
+            Triple(R.string.tool_lan_scan, R.drawable.ic_search_control_normal_24dp, LanScannerActivity::class.java),
+            Triple(R.string.tool_shizuku, R.drawable.ic_terminal_control_normal_24dp, ShizukuToolsActivity::class.java)
+        )
+        tools.forEachIndexed { index, (labelRes, iconRes, activityClass) ->
+            container.addView(
+                listRow(iconRes, palette[index % palette.size], getString(labelRes), null) {
+                    startActivity(Intent(this, activityClass))
+                }
+            )
         }
-        container.addView(quickRow(getString(R.string.storage_chart_title)) {
-            startActivity(Intent(this, StorageDiskMapActivity::class.java))
-        })
+        container.addView(
+            listRow(
+                R.drawable.ic_storage_treemap_24dp,
+                palette[tools.size % palette.size],
+                getString(R.string.storage_chart_title),
+                null
+            ) {
+                startActivity(Intent(this, StorageDiskMapActivity::class.java))
+            }
+        )
     }
 
     private fun updateQuickCardVisibility() {
@@ -171,18 +193,93 @@ class HomeDashboardActivity : AppCompatActivity() {
         card.visibility = if (pinnedCount > 0 || recentCount > 0) View.VISIBLE else View.GONE
     }
 
-    private fun quickRow(text: String, onClick: () -> Unit): TextView {
+    /**
+     * One tappable list row: leading icon (colored circle when [iconBg] is
+     * given, standalone file-type icon otherwise), title, optional subtitle,
+     * and a trailing chevron so the row reads as an actionable option.
+     */
+    private fun listRow(
+        icon: Int,
+        iconBg: Int?,
+        title: String,
+        subtitle: String?,
+        onClick: () -> Unit
+    ): LinearLayout {
         val density = resources.displayMetrics.density
-        return TextView(this).apply {
-            this.text = text
-            textSize = 13f
-            setPadding(
-                (8 * density).toInt(), (6 * density).toInt(),
-                (8 * density).toInt(), (6 * density).toInt()
-            )
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+        fun dp(value: Float) = (value * density).toInt()
+        val iconView = ImageView(this).apply {
+            setImageResource(icon)
+            if (iconBg != null) {
+                imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
+            }
+        }
+        val iconBox: View = if (iconBg != null) {
+            FrameLayout(this).apply {
+                background = resources.getDrawable(iconBg, theme)
+                addView(
+                    iconView,
+                    FrameLayout.LayoutParams(dp(22f), dp(22f), android.view.Gravity.CENTER)
+                )
+            }
+        } else {
+            iconView
+        }
+        val iconSize = if (iconBg != null) 40 else 36
+        iconBox.layoutParams = LinearLayout.LayoutParams(dp(iconSize.toFloat()), dp(iconSize.toFloat())).apply {
+            marginEnd = dp(10f)
+        }
+        val textColumn = LinearLayout(this@HomeDashboardActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@HomeDashboardActivity).apply {
+                text = title
+                textSize = 13f
+                setTextColor(0xFF212121.toInt())
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            if (!subtitle.isNullOrBlank()) {
+                addView(TextView(this@HomeDashboardActivity).apply {
+                    text = subtitle
+                    textSize = 11f
+                    setTextColor(0xFF757575.toInt())
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }
+        }
+        val chevron = ImageView(this).apply {
+            setImageResource(R.drawable.ic_chevron_right_24dp)
+            layoutParams = LinearLayout.LayoutParams(dp(18f), dp(18f)).apply {
+                marginStart = dp(6f)
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = dp(52f)
+            setPadding(dp(8f), dp(8f), dp(8f), dp(8f))
+            background = rippleBackground()
+            addView(iconBox)
+            addView(textColumn)
+            addView(chevron)
             setOnClickListener { onClick() }
+        }
+    }
+
+    private fun rippleBackground(): android.graphics.drawable.Drawable? {
+        val typed = TypedValue()
+        if (!theme.resolve("[object Object]", typed, true) || typed.resourceId == 0) return null
+        return resources.getDrawable(typed.resourceId, theme)
+    }
+
+    private fun folderLabelFor(path: String): String {
+        val parent = File(path).parent ?: return ""
+        val storageRoot = Environment.getExternalStorageDirectory().absolutePath
+        return if (parent.startsWith(storageRoot)) {
+            "حافظه داخلی" + parent.removePrefix(storageRoot)
+        } else {
+            parent
         }
     }
 
@@ -199,7 +296,10 @@ class HomeDashboardActivity : AppCompatActivity() {
         container.removeAllViews()
         bookmarks.forEach { bookmark ->
             container.addView(
-                quickRow("\uD83D\uDCC1 ${bookmark.name}") {
+                listRow(
+                    R.drawable.ic_file_type_directory, null, bookmark.name,
+                    bookmark.path.toLegacyPathOrNull()?.let { folderLabelFor(it.toString()) }
+                ) {
                     startActivity(
                         Intent(this, FileListActivity::class.java).apply {
                             extraPath = bookmark.path
@@ -246,7 +346,11 @@ class HomeDashboardActivity : AppCompatActivity() {
         val title = findViewById<TextView>(R.id.homeRecentTitle) ?: return
         container.removeAllViews()
         recents.forEach { file ->
-            container.addView(quickRow(file.name) { openFileWithViewer(file.path, file.mimeType) })
+            container.addView(
+                listRow(MimeType(file.mimeType).iconRes, null, file.name, folderLabelFor(file.path)) {
+                    openFileWithViewer(file.path, file.mimeType)
+                }
+            )
         }
         val show = recents.isNotEmpty()
         title.visibility = if (show) View.VISIBLE else View.GONE
