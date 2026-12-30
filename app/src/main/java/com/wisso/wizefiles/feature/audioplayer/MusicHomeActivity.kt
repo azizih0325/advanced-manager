@@ -152,7 +152,7 @@ class MusicHomeActivity : BaseThemedActivity() {
             TileSpec(
                 key = "most",
                 color = 0xFF9B7ED9.toInt(),
-                iconRes = R.drawable.ic_player_wave_24dp,
+                iconRes = R.drawable.ic_music_most_played_24dp,
                 labelRes = R.string.music_home_most_play
             ) { openLibrary("PLAYLISTS", group = MusicLibraryIntents.MOST_PLAYED_KEY) },
             TileSpec(

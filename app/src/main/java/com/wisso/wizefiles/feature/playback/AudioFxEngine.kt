@@ -8,8 +8,6 @@ import com.wisso.wizefiles.feature.audioplayer.MusicPlayerSettingsStore
 import android.content.Context
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
-import android.media.audiofx.DynamicsProcessing
-import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import androidx.media3.common.C
@@ -268,9 +266,11 @@ object AudioFxSettingsStore {
 /**
  * Applies [AudioFxSettings] to a [FallbackMediaPlayer] audio session using
  * Android AudioEffect APIs: multi-band Equalizer with presets and custom
- * curves, BassBoost, Virtualizer (3D surround), LoudnessEnhancer (volume
- * boost intended gain), PresetReverb, plus the software stereo-balance
- * processor inside the player sink. Everything is best-effort: devices
+ * curves, BassBoost, Virtualizer (3D surround), PresetReverb, plus the
+ * software booster-gain/stereo-balance processor inside the player sink.
+ * The platform LoudnessEnhancer was dropped: its internal dynamics
+ * processing often turned the volume DOWN instead of boosting it.
+ * Everything is best-effort: devices
  * without a given effect simply skip it. Effects are (re)created whenever
  * the player's audio session id changes.
  */
@@ -282,8 +282,6 @@ class AudioFxEngine(context: Context) {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
-    private var loudnessEnhancer: LoudnessEnhancer? = null
-    private var dynamicsProcessing: DynamicsProcessing? = null
     private var presetReverb: PresetReverb? = null
 
     @Synchronized
@@ -301,6 +299,10 @@ class AudioFxEngine(context: Context) {
     fun apply(player: FallbackMediaPlayer, settings: AudioFxSettings) {
         val effective = AudioFxPresets.withCharacter(settings)
         player.setStereoBalance(if (effective.enabled) effective.balance else 0f)
+        // Booster gain is applied deterministically in the software sink chain.
+        runCatching {
+            player.setFxGainDb(if (effective.enabled) effective.loudnessGainMb / 100f else 0f)
+        }
         // Keep the mpv fallback engine in sync too: platform audio effects
         // cannot reach its output, so it receives the same EQ curve natively.
         runCatching { player.setAudioFxSettings(effective) }
@@ -325,27 +327,6 @@ class AudioFxEngine(context: Context) {
         equalizer = runCatching { Equalizer(0, audioSessionId) }.getOrNull()
         bassBoost = runCatching { BassBoost(0, audioSessionId) }.getOrNull()
         virtualizer = runCatching { Virtualizer(0, audioSessionId) }.getOrNull()
-        loudnessEnhancer = runCatching { LoudnessEnhancer(audioSessionId) }.getOrNull()
-        // Limiter stage that keeps the loudness boost from clipping: it is only
-        // enabled while the booster is on (see applyLocked). The platform
-        // default EQ/multiband stages are disabled so the effect only limits.
-        dynamicsProcessing = runCatching {
-            val processing = DynamicsProcessing(audioSessionId)
-            val channels = runCatching { processing.channelCount }.getOrDefault(0)
-            for (channel in 0 until channels) {
-                runCatching { processing.getPreEqByChannelIndex(channel)?.setEnabled(false) }
-                runCatching { processing.getMbcByChannelIndex(channel)?.setEnabled(false) }
-                runCatching { processing.getPostEqByChannelIndex(channel)?.setEnabled(false) }
-            }
-            runCatching {
-                processing.setLimiterAllChannelsTo(
-                    DynamicsProcessing.Limiter(
-                        true, true, 0, 5f, 100f, 20f, -1f, 0f
-                    )
-                )
-            }
-            processing
-        }.getOrNull()
         presetReverb = runCatching { PresetReverb(0, audioSessionId) }.getOrNull()
     }
 
@@ -356,13 +337,18 @@ class AudioFxEngine(context: Context) {
                 val minLevel = if (range.size >= 2) range[0].toInt() else AudioFxDeviceInfo.DEFAULT_RANGE_MB.first
                 val maxLevel = if (range.size >= 2) range[1].toInt() else AudioFxDeviceInfo.DEFAULT_RANGE_MB.last
                 val bands = effect.numberOfBands
+                var anyGain = false
                 for (band in 0 until bands) {
                     val freqHz = effect.getCenterFreq(band.toShort()) / 1000
                     val gain = AudioFxPresets.gainMbFor(settings, freqHz)
                         .coerceIn(minLevel, maxLevel)
+                    if (gain != 0) anyGain = true
                     effect.setBandLevel(band.toShort(), gain.toShort())
                 }
-                effect.enabled = settings.enabled
+                // Only power the EQ effect when the curve actually changes
+                // something; a flat curve leaves it bypassed so it cannot
+                // eat level on any device.
+                effect.enabled = settings.enabled && anyGain
             }
         }
         bassBoost?.let { effect ->
@@ -375,17 +361,6 @@ class AudioFxEngine(context: Context) {
             runCatching {
                 effect.setStrength(settings.virtualizerStrength.coerceIn(0, 1000).toShort())
                 effect.enabled = settings.enabled && settings.virtualizerStrength > 0
-            }
-        }
-        loudnessEnhancer?.let { effect ->
-            runCatching {
-                effect.setTargetGain(settings.loudnessGainMb.coerceIn(0, AudioFxSettingsStore.MAX_LOUDNESS_MB))
-                effect.enabled = settings.enabled && settings.loudnessGainMb > 0
-            }
-        }
-        dynamicsProcessing?.let { effect ->
-            runCatching {
-                effect.enabled = settings.enabled && settings.loudnessGainMb > 0
             }
         }
         presetReverb?.let { effect ->
@@ -401,14 +376,10 @@ class AudioFxEngine(context: Context) {
         equalizer?.let { runCatching { it.release() } }
         bassBoost?.let { runCatching { it.release() } }
         virtualizer?.let { runCatching { it.release() } }
-        loudnessEnhancer?.let { runCatching { it.release() } }
-        dynamicsProcessing?.let { runCatching { it.release() } }
         presetReverb?.let { runCatching { it.release() } }
         equalizer = null
         bassBoost = null
         virtualizer = null
-        loudnessEnhancer = null
-        dynamicsProcessing = null
         presetReverb = null
     }
 }

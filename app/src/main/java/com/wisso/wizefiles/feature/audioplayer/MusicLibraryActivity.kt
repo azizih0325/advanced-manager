@@ -709,14 +709,6 @@ class MusicLibraryActivity : AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        R.id.action_music_open_url -> {
-            showOpenUrlDialog()
-            true
-        }
-        R.id.action_music_library_folders -> {
-            showLibraryFoldersDialog()
-            true
-        }
         R.id.action_music_library_rescan -> {
             val audioPermitted = hasAudioPermission()
             val videoPermitted = hasVideoPermission()
@@ -725,38 +717,10 @@ class MusicLibraryActivity : AppCompatActivity() {
             if (!audioPermitted && !videoPermitted) updateContent()
             true
         }
-        R.id.action_music_home -> {
-            startActivity(Intent(this, MusicHomeActivity::class.java))
-            true
-        }
         else -> super.onOptionsItemSelected(item)
     }
 
-    /** Asks for a stream URL and plays it in the audio player (Open URL). */
-    private fun showOpenUrlDialog() {
-        val input = EditText(this).apply {
-            hint = getString(R.string.media_preview_open_url_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.music_library_open_url)
-            .setView(input)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val intent = AudioPlayerIntents.createForUrl(this, input.text.toString())
-                if (intent != null) {
-                    startActivity(intent)
-                } else {
-                    Toast.makeText(
-                        this,
-                        R.string.media_preview_open_url_invalid,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-            .show()
-    }
+
 
     private fun selectMode(newMode: LibraryMode) {
         mode = newMode
@@ -1531,49 +1495,7 @@ class MusicLibraryActivity : AppCompatActivity() {
      * belong to the library. Ticking everything (or "All folders") stores an
      * empty selection, which means no filtering.
      */
-    private fun showLibraryFoldersDialog() {
-        val counts = allTracks.groupBy { File(it.filePath).parent.orEmpty() }
-            .mapValues { entry -> entry.value.size }
-        val folders = counts.keys.sorted()
-        if (folders.isEmpty()) {
-            Toast.makeText(this, R.string.music_library_empty, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val selected = LibraryFoldersStore.selectedFolders(this)
-        val checked = BooleanArray(folders.size) { index ->
-            selected.isEmpty() || folders[index] in selected
-        }
-        val labels = folders.map { path ->
-            val name = File(path).name.ifBlank { path }
-            "$name \u2022 " + getString(
-                R.string.music_library_tracks_count,
-                counts[path] ?: 0
-            )
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.music_library_folders_select)
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            .setNeutralButton(R.string.music_library_folders_all) { _, _ ->
-                LibraryFoldersStore.saveSelectedFolders(this, emptySet())
-                applyFolderFilter()
-                groupFilterKey = null
-                updateContent()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val picked = folders.filterIndexed { index, _ -> checked[index] }.toSet()
-                LibraryFoldersStore.saveSelectedFolders(
-                    this,
-                    if (picked.size == folders.size) emptySet() else picked
-                )
-                applyFolderFilter()
-                groupFilterKey = null
-                updateContent()
-            }
-            .show()
-    }
+
 
     private fun loadTracks() {
         lifecycleScope.launch(Dispatchers.IO) {

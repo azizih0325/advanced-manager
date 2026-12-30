@@ -111,6 +111,11 @@ class FallbackMediaPlayer private constructor(
         stereoBalanceProcessor.balance = balance
     }
 
+    /** Booster pre-gain (dB) applied in the software sink chain before balance. */
+    fun setFxGainDb(gainDb: Float) {
+        stereoBalanceProcessor.gainDb = gainDb
+    }
+
     private var pendingFxSettings: AudioFxSettings? = null
 
     /**
@@ -757,6 +762,7 @@ private class MpvEngine(
         runCatching {
             if (!settings.enabled) {
                 mpv.setPropertyString("af", "")
+                runCatching { mpv.setPropertyDouble("audio-balance", 0.0) }
                 return@runCatching
             }
             val parts = mutableListOf<String>()
@@ -776,6 +782,12 @@ private class MpvEngine(
                 val linear = 10.0.pow(preAmpDb / 20.0)
                 parts += "volume=" + String.format(Locale.US, "%.4f", linear)
                 parts += "alimiter=limit=0.89:attack=5:release=80"
+            }
+            runCatching {
+                mpv.setPropertyDouble(
+                    "audio-balance",
+                    settings.balance.coerceIn(-1f, 1f).toDouble()
+                )
             }
             mpv.setPropertyString("af", parts.joinToString(","))
         }

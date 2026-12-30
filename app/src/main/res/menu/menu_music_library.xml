@@ -5,21 +5,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
-        android:id="@+id/action_music_open_url"
-        android:title="@string/music_library_open_url"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_music_library_folders"
-        android:title="@string/music_library_folders_select"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/action_music_library_rescan"
         android:title="@string/music_library_rescan"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_music_home"
-        android:icon="@drawable/ic_audio_white_24dp"
-        android:title="@string/music_home_open"
         app:showAsAction="never" />
 </menu>

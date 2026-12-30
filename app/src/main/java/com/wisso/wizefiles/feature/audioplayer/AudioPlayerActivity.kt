@@ -33,6 +33,7 @@ import android.text.format.DateUtils
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.SeekBar
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -235,7 +236,15 @@ class AudioPlayerActivity : BaseThemedActivity() {
             }
         )
 
-        binding.backButton.setOnClickListener { finish() }
+        binding.backButton.setOnClickListener { navigateBackToLibrary() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    navigateBackToLibrary()
+                }
+            }
+        )
         binding.moreButton.setOnClickListener { showMoreDialog() }
         binding.eqButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_EQ) }
         binding.pitchButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_PITCH) }
@@ -365,6 +374,17 @@ class AudioPlayerActivity : BaseThemedActivity() {
         super.onSaveInstanceState(outState)
     }
 
+    /** Back from the player always lands on the music library first. */
+    private fun navigateBackToLibrary() {
+        startActivity(
+            Intent(this, MusicLibraryActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+        )
+        finish()
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_audio_player, menu)
         return true
@@ -373,7 +393,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
         when (item.itemId) {
             android.R.id.home -> {
-                finish()
+                navigateBackToLibrary()
                 true
             }
             R.id.action_audio_share -> {
