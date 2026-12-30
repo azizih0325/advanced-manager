@@ -1627,6 +1627,9 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="audio_player_more_options">گزینه‌های بیشتر</string>
     <string name="audio_fx2_tab_vol">صدا</string>
     <string name="audio_fx2_tab_eq">EQ</string>
+    <string name="audio_fx2_tab_effects">افکت‌ها</string>
+    <string name="audio_fx2_tab_pitch">پیچ</string>
+    <string name="audio_pitch_title">پیچ</string>
     <string name="audio_fx2_volume">میزان صدا</string>
     <string name="audio_fx2_booster">تقویت کننده</string>
     <string name="audio_fx2_reverb">ریبِرب</string>
@@ -1770,7 +1773,7 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="music_themes_title">زمینه‌ها</string>
     <string name="music_themes_gallery">گالری</string>
     <string name="music_themes_applied">زمینه اعمال شد</string>
-    <string name="audio_pitch_value">Pitch: %1$d</string>
+    <string name="audio_pitch_value">پیچ: %1$d</string>
     <string name="audio_speed_value">سرعت: x%1$s</string>
     <string name="audio_speed_slow">آهسته</string>
     <string name="audio_speed_normal">معمولی</string>

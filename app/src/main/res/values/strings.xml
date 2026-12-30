@@ -1685,6 +1685,9 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="audio_player_more_options">More options</string>
     <string name="audio_fx2_tab_vol">VOL</string>
     <string name="audio_fx2_tab_eq">EQ</string>
+    <string name="audio_fx2_tab_effects">Effects</string>
+    <string name="audio_fx2_tab_pitch">Pitch</string>
+    <string name="audio_pitch_title">Pitch</string>
     <string name="audio_fx2_volume">VOLUME</string>
     <string name="audio_fx2_booster">Booster</string>
     <string name="audio_fx2_reverb">Reverb</string>

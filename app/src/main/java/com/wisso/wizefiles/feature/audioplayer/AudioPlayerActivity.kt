@@ -223,7 +223,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         binding.backButton.setOnClickListener { finish() }
         binding.moreButton.setOnClickListener { showMoreDialog() }
         binding.abLoopButton.setOnClickListener { showAbLoopDialog() }
-        binding.speedButton.setOnClickListener { showPlaybackSpeedDialog() }
+        binding.speedButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_PITCH) }
         setupPageDots()
         sizeArtworkContainer()
 
@@ -555,11 +555,18 @@ class AudioPlayerActivity : BaseThemedActivity() {
         MaterialColors.getColor(binding.root, attrRes)
     }.getOrDefault(fallback)
 
-    private fun showAudioFx() {
+    private fun showAudioFx(initialTab: Int = AudioFxDialog.TAB_EQ) {
         AudioFxDialog.show(
             activity = this,
             getVolume = { playbackController.volumeRatio() },
             setVolume = { volume -> playbackController.setVolumeRatio(volume) },
+            initialTab = initialTab,
+            getPlaybackSpeed = { playbackController.playbackSpeed() },
+            getPlaybackPitch = { playbackController.playbackPitch() },
+            setPlaybackSpeedPitch = { speed, pitch ->
+                playbackController.setSpeedAndPitch(speed, pitch)
+                updateTransportModesUi()
+            },
             onSettingsChanged = { playbackController.applyAudioFx() }
         )
     }
@@ -1169,214 +1176,6 @@ class AudioPlayerActivity : BaseThemedActivity() {
     private fun playerDp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private fun sheetSlider(): SeekBar = SeekBar(this).apply {
-        progressDrawable = getDrawable(R.drawable.fx_seek_progress)
-        thumb = getDrawable(R.drawable.fx_seek_thumb)
-        thumbOffset = 0
-        splitTrack = false
-    }
-
-    private fun showPlaybackSpeedDialog() {
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(playerDp(22), playerDp(18), playerDp(22), playerDp(16))
-        }
-
-        var speed = playbackController.playbackSpeed().coerceIn(0.5f, 2f)
-        var pitchSemi = Math.round(
-            Math.log(playbackController.playbackPitch().coerceAtLeast(0.01f).toDouble()) /
-                Math.log(2.0) * 12.0
-        ).toInt().coerceIn(-12, 12)
-
-        fun formatSpeed(value: Float): String {
-            var text = String.format(java.util.Locale.US, "%.2f", value)
-                .trimEnd('0').trimEnd('.')
-            if (!text.contains('.')) text += ".0"
-            return text
-        }
-
-        fun applyParams() {
-            val pitch = Math.pow(2.0, pitchSemi / 12.0).toFloat()
-            playbackController.setSpeedAndPitch(speed, pitch)
-        }
-
-        val pitchLabel = TextView(this).apply {
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-
-        fun refreshPitchLabel() {
-            pitchLabel.text = getString(R.string.audio_pitch_value, pitchSemi)
-        }
-
-        val pitchSlider = sheetSlider().apply {
-            max = 24
-            progress = pitchSemi + 12
-        }
-        val speedLabel = TextView(this).apply {
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-
-        fun refreshSpeedLabel() {
-            speedLabel.text = getString(R.string.audio_speed_value, formatSpeed(speed))
-        }
-
-        val speedSlider = sheetSlider().apply {
-            min = 50
-            max = 200
-            progress = Math.round(speed * 100f).toInt()
-        }
-        refreshPitchLabel()
-        refreshSpeedLabel()
-
-        val pitchReset = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_music_more_reset_24dp)
-            setColorFilter(Color.WHITE)
-            background = null
-            borderlessRippleBackground()
-            contentDescription = getString(R.string.reset)
-            setOnClickListener {
-                pitchSemi = 0
-                pitchSlider.progress = 12
-                refreshPitchLabel()
-                applyParams()
-            }
-        }
-        val speedReset = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_music_more_reset_24dp)
-            setColorFilter(Color.WHITE)
-            background = null
-            borderlessRippleBackground()
-            contentDescription = getString(R.string.reset)
-            setOnClickListener {
-                speed = 1f
-                speedSlider.progress = 100
-                refreshSpeedLabel()
-                applyParams()
-            }
-        }
-        pitchSlider.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean
-                ) {
-                    pitchSemi = progress - 12
-                    refreshPitchLabel()
-                    if (fromUser) applyParams()
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-
-                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-            }
-        )
-        speedSlider.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean
-                ) {
-                    speed = progress / 100f
-                    refreshSpeedLabel()
-                    if (fromUser) applyParams()
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-
-                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-            }
-        )
-
-        fun headerRow(label: TextView, reset: ImageButton): LinearLayout {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            row.addView(
-                label,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            )
-            row.addView(
-                reset,
-                LinearLayout.LayoutParams(playerDp(40), playerDp(40))
-            )
-            return row
-        }
-
-        content.addView(headerRow(pitchLabel, pitchReset))
-        content.addView(
-            pitchSlider,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = playerDp(4) }
-        )
-        content.addView(
-            headerRow(speedLabel, speedReset),
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = playerDp(18) }
-        )
-        content.addView(
-            speedSlider,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = playerDp(4) }
-        )
-
-        val labelsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        fun speedCaption(text: String, gravityValue: Int): TextView = TextView(this).apply {
-            this.text = text
-            textSize = 13.5f
-            setTextColor(Color.WHITE)
-            gravity = gravityValue
-        }
-        labelsRow.addView(
-            speedCaption(getString(R.string.audio_speed_slow), Gravity.END),
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        labelsRow.addView(
-            speedCaption(getString(R.string.audio_speed_normal), Gravity.CENTER),
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        labelsRow.addView(
-            speedCaption(getString(R.string.audio_speed_fast), Gravity.START),
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        content.addView(
-            labelsRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = playerDp(6) }
-        )
-
-        val cancel = TextView(this).apply {
-            text = getString(android.R.string.cancel)
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(0, playerDp(14), 0, playerDp(4))
-            isClickable = true
-            borderlessRippleBackground()
-        }
-        content.addView(cancel)
-
-        val dialog = showMusicSheet(content)
-        cancel.setOnClickListener { dialog.dismiss() }
-        dialog.setOnDismissListener { updateTransportModesUi() }
-        dialog.show()
-    }
     private fun shareCurrent() {
         val legacyPath = legacyPathOrNull() ?: run {
             showToast(R.string.audio_player_unavailable)

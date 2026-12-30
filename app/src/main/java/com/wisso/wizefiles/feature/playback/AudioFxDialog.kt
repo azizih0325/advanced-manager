@@ -42,12 +42,22 @@ import kotlin.math.roundToInt
  */
 object AudioFxDialog {
 
+    const val TAB_EQ = 0
+    const val TAB_EFFECTS = 1
+    const val TAB_PITCH = 2
+
     fun show(
         activity: FragmentActivity,
         getVolume: (() -> Float)? = null,
         setVolume: ((Float) -> Unit)? = null,
+        initialTab: Int = TAB_EQ,
+        getPlaybackSpeed: (() -> Float)? = null,
+        getPlaybackPitch: (() -> Float)? = null,
+        setPlaybackSpeedPitch: ((Float, Float) -> Unit)? = null,
         onSettingsChanged: () -> Unit
     ) {
+        val hasPitchControls = getPlaybackSpeed != null &&
+            getPlaybackPitch != null && setPlaybackSpeedPitch != null
         val context = activity
         var settings = AudioFxSettingsStore.load(context)
         val frequencies = AudioFxDeviceInfo.bandFrequenciesHz()
@@ -203,7 +213,16 @@ object AudioFxDialog {
             setOnClickListener {
                 persist(AudioFxSettings())
                 if (runCatching { dialog }.isSuccess) dialog.dismiss()
-                show(activity, getVolume, setVolume, onSettingsChanged)
+                show(
+                    activity,
+                    getVolume,
+                    setVolume,
+                    initialTab,
+                    getPlaybackSpeed,
+                    getPlaybackPitch,
+                    setPlaybackSpeedPitch,
+                    onSettingsChanged
+                )
             }
         }
         header.addView(barsButton, LinearLayout.LayoutParams(dp(26), dp(26)))
@@ -228,13 +247,24 @@ object AudioFxDialog {
             return column to label
         }
 
-        val (volTab, volTabLabel) = makeTab(R.string.audio_fx2_tab_vol)
         val (eqTab, eqTabLabel) = makeTab(R.string.audio_fx2_tab_eq)
+        val (volTab, volTabLabel) = makeTab(R.string.audio_fx2_tab_effects)
+        val pitchTabPair = if (hasPitchControls) {
+            makeTab(R.string.audio_fx2_tab_pitch)
+        } else {
+            null
+        }
+        val pitchTab = pitchTabPair?.first
+        val pitchTabLabel = pitchTabPair?.second
+        val tabWidthDp = if (hasPitchControls) 84 else 92
         val tabsRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            addView(volTab, LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(eqTab, LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(eqTab, LinearLayout.LayoutParams(dp(tabWidthDp), LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(volTab, LinearLayout.LayoutParams(dp(tabWidthDp), LinearLayout.LayoutParams.WRAP_CONTENT))
+            pitchTab?.let { tab ->
+                addView(tab, LinearLayout.LayoutParams(dp(tabWidthDp), LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
         }
         header.addView(
             tabsRow,
@@ -496,6 +526,85 @@ object AudioFxDialog {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(16) }
+        )
+
+        fun strengthKnobColumn(
+            labelRes: Int,
+            initialStrength: Int,
+            onPersist: (Int) -> Unit
+        ): Pair<LinearLayout, FxKnobView> {
+            val column = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
+            var on = initialStrength > 0
+            val switch = makeSwitch(on) { checked -> on = checked }
+            column.addView(
+                switch,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8) }
+            )
+            val knob = FxKnobView(context).apply {
+                value = (initialStrength.coerceIn(0, 1000) / 1000f)
+                alpha = if (on) 1f else 0.45f
+                isEnabled = on
+                onValueSettled = { settled ->
+                    if (on) onPersist((settled * 1000f).roundToInt())
+                }
+            }
+            switch.setOnCheckedChangeListener { _, checked ->
+                on = checked
+                knob.isEnabled = checked
+                knob.alpha = if (checked) 1f else 0.45f
+                onPersist(if (checked) (knob.value * 1000f).roundToInt() else 0)
+            }
+            column.addView(
+                knob,
+                LinearLayout.LayoutParams(dp(92), dp(92)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                }
+            )
+            val label = makeLabel(labelRes, 14f, textFaint).apply {
+                gravity = Gravity.CENTER
+            }
+            column.addView(
+                label,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+            )
+            return column to knob
+        }
+
+        val (bassColumn, _) = strengthKnobColumn(
+            labelRes = R.string.audio_fx2_bass_boost,
+            initialStrength = settings.bassStrength
+        ) { strength -> persist(settings.copy(bassStrength = strength)) }
+        val (virtualizerColumn, _) = strengthKnobColumn(
+            labelRes = R.string.audio_fx2_virtualizer,
+            initialStrength = settings.virtualizerStrength
+        ) { strength -> persist(settings.copy(virtualizerStrength = strength)) }
+
+        val knobsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        knobsRow.addView(
+            bassColumn,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        knobsRow.addView(
+            virtualizerColumn,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        volContent.addView(
+            knobsRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(22) }
         )
 
         val volPage = ScrollView(context).apply { addView(volContent) }
@@ -793,85 +902,6 @@ object AudioFxDialog {
             eqContent.addView(slidersRow)
         }
 
-        fun strengthKnobColumn(
-            labelRes: Int,
-            initialStrength: Int,
-            onPersist: (Int) -> Unit
-        ): Pair<LinearLayout, FxKnobView> {
-            val column = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            var on = initialStrength > 0
-            val switch = makeSwitch(on) { checked -> on = checked }
-            column.addView(
-                switch,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(8) }
-            )
-            val knob = FxKnobView(context).apply {
-                value = (initialStrength.coerceIn(0, 1000) / 1000f)
-                alpha = if (on) 1f else 0.45f
-                isEnabled = on
-                onValueSettled = { settled ->
-                    if (on) onPersist((settled * 1000f).roundToInt())
-                }
-            }
-            switch.setOnCheckedChangeListener { _, checked ->
-                on = checked
-                knob.isEnabled = checked
-                knob.alpha = if (checked) 1f else 0.45f
-                onPersist(if (checked) (knob.value * 1000f).roundToInt() else 0)
-            }
-            column.addView(
-                knob,
-                LinearLayout.LayoutParams(dp(92), dp(92)).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                }
-            )
-            val label = makeLabel(labelRes, 14f, textFaint).apply {
-                gravity = Gravity.CENTER
-            }
-            column.addView(
-                label,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(6) }
-            )
-            return column to knob
-        }
-
-        val (bassColumn, _) = strengthKnobColumn(
-            labelRes = R.string.audio_fx2_bass_boost,
-            initialStrength = settings.bassStrength
-        ) { strength -> persist(settings.copy(bassStrength = strength)) }
-        val (virtualizerColumn, _) = strengthKnobColumn(
-            labelRes = R.string.audio_fx2_virtualizer,
-            initialStrength = settings.virtualizerStrength
-        ) { strength -> persist(settings.copy(virtualizerStrength = strength)) }
-
-        val knobsRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        knobsRow.addView(
-            bassColumn,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        knobsRow.addView(
-            virtualizerColumn,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        eqContent.addView(
-            knobsRow,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(22) }
-        )
-
         eqContent.addView(
             makeLabel(R.string.audio_fx_note, 12f, textFaint).apply {
                 setPadding(0, dp(20), 0, 0)
@@ -881,23 +911,231 @@ object AudioFxDialog {
         val eqPage = ScrollView(context).apply { addView(eqContent) }
         pagesHolder.addView(eqPage)
 
+        // ---------------------------------------------------------- Pitch page
+
+        var pitchPage: ScrollView? = null
+        if (hasPitchControls) {
+            val pitchContent = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(20), dp(8), dp(20), dp(24))
+            }
+
+            var speedValue = (getPlaybackSpeed?.invoke() ?: 1f).coerceIn(0.5f, 2f)
+            var pitchSemitones = Math.round(
+                Math.log((getPlaybackPitch?.invoke() ?: 1f).coerceAtLeast(0.01f).toDouble()) /
+                    Math.log(2.0) * 12.0
+            ).toInt().coerceIn(-12, 12)
+
+            fun formatSpeedValue(value: Float): String {
+                var text = String.format(Locale.US, "%.2f", value)
+                    .trimEnd('0').trimEnd('.')
+                if (!text.contains('.')) text += ".0"
+                return text
+            }
+
+            fun applySpeedPitch() {
+                val pitch = Math.pow(2.0, pitchSemitones / 12.0).toFloat()
+                setPlaybackSpeedPitch?.invoke(speedValue, pitch)
+            }
+
+            fun captionsRow(texts: List<String>): LinearLayout {
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
+                val gravities = intArrayOf(Gravity.START, Gravity.CENTER, Gravity.END)
+                texts.forEachIndexed { index, text ->
+                    val label = TextView(context).apply {
+                        this.text = text
+                        textSize = 13f
+                        setTextColor(textFaint)
+                        gravity = gravities[index]
+                    }
+                    row.addView(
+                        label,
+                        LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f
+                        )
+                    )
+                }
+                return row
+            }
+
+            fun sectionHeader(
+                titleRes: Int,
+                valueLabel: TextView,
+                onReset: () -> Unit
+            ): LinearLayout {
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                row.addView(
+                    makeLabel(titleRes, 16f, textWhite, bold = true),
+                    LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    )
+                )
+                row.addView(valueLabel)
+                val resetButton = iconButton(
+                    R.drawable.ic_music_more_reset_24dp,
+                    R.string.reset,
+                    textDim
+                ).apply { setOnClickListener { onReset() } }
+                row.addView(
+                    resetButton,
+                    LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                        marginStart = dp(6)
+                    }
+                )
+                return row
+            }
+
+            fun valueText(): TextView = TextView(context).apply {
+                textSize = 14f
+                setTextColor(accentBlue)
+                setTypeface(typeface, Typeface.BOLD)
+            }
+
+            // Pitch section
+            val pitchValueLabel = valueText()
+            fun refreshPitchValue() {
+                pitchValueLabel.text =
+                    context.getString(R.string.audio_pitch_value, pitchSemitones)
+            }
+            lateinit var pitchSlider: SeekBar
+            pitchSlider = makeSeekBar(
+                minValue = -12,
+                maxValue = 12,
+                initialValue = pitchSemitones,
+                onLive = { value ->
+                    pitchSemitones = value
+                    refreshPitchValue()
+                    applySpeedPitch()
+                },
+                onSettled = {}
+            ).apply {
+                contentDescription = context.getString(R.string.audio_pitch_title)
+            }
+            refreshPitchValue()
+            pitchContent.addView(
+                sectionHeader(R.string.audio_pitch_title, pitchValueLabel) {
+                    pitchSemitones = 0
+                    pitchSlider.progress = 0
+                    refreshPitchValue()
+                    applySpeedPitch()
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+            )
+            pitchContent.addView(
+                pitchSlider,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2) }
+            )
+            pitchContent.addView(
+                captionsRow(listOf("-12", "0", "+12")),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2) }
+            )
+
+            // Speed section
+            val speedValueLabel = valueText()
+            fun refreshSpeedValue() {
+                speedValueLabel.text =
+                    context.getString(R.string.audio_speed_value, formatSpeedValue(speedValue))
+            }
+            lateinit var speedSlider: SeekBar
+            speedSlider = makeSeekBar(
+                minValue = 50,
+                maxValue = 200,
+                initialValue = (speedValue * 100f).roundToInt(),
+                onLive = { value ->
+                    speedValue = value / 100f
+                    refreshSpeedValue()
+                    applySpeedPitch()
+                },
+                onSettled = {}
+            ).apply {
+                contentDescription = context.getString(R.string.audio_player_speed)
+            }
+            refreshSpeedValue()
+            pitchContent.addView(
+                sectionHeader(R.string.audio_player_speed, speedValueLabel) {
+                    speedValue = 1f
+                    speedSlider.progress = 100
+                    refreshSpeedValue()
+                    applySpeedPitch()
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(24) }
+            )
+            pitchContent.addView(
+                speedSlider,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2) }
+            )
+            pitchContent.addView(
+                captionsRow(
+                    listOf(
+                        context.getString(R.string.audio_speed_slow),
+                        context.getString(R.string.audio_speed_normal),
+                        context.getString(R.string.audio_speed_fast)
+                    )
+                ),
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2) }
+            )
+
+            val page = ScrollView(context).apply { addView(pitchContent) }
+            pitchPage = page
+            pagesHolder.addView(page)
+        }
+
         // ------------------------------------------------------------- tabs logic
 
-        fun selectTab(showVol: Boolean) {
-            volPage.isVisible = showVol
-            eqPage.isVisible = !showVol
-            volTabLabel.setTextColor(if (showVol) accentBlue else textDim)
-            eqTabLabel.setTextColor(if (showVol) textDim else accentBlue)
+        fun selectTab(tab: Int) {
+            volPage.isVisible = tab == TAB_EFFECTS
+            eqPage.isVisible = tab == TAB_EQ
+            pitchPage?.isVisible = tab == TAB_PITCH
+            volTabLabel.setTextColor(if (tab == TAB_EFFECTS) accentBlue else textDim)
+            eqTabLabel.setTextColor(if (tab == TAB_EQ) accentBlue else textDim)
+            pitchTabLabel?.setTextColor(if (tab == TAB_PITCH) accentBlue else textDim)
             (volTab.getTag() as? View)?.setBackgroundColor(
-                if (showVol) accentBlue else 0
+                if (tab == TAB_EFFECTS) accentBlue else 0
             )
             (eqTab.getTag() as? View)?.setBackgroundColor(
-                if (showVol) 0 else accentBlue
+                if (tab == TAB_EQ) accentBlue else 0
+            )
+            (pitchTab?.getTag() as? View)?.setBackgroundColor(
+                if (tab == TAB_PITCH) accentBlue else 0
             )
         }
-        volTab.setOnClickListener { selectTab(true) }
-        eqTab.setOnClickListener { selectTab(false) }
-        selectTab(false)
+        volTab.setOnClickListener { selectTab(TAB_EFFECTS) }
+        eqTab.setOnClickListener { selectTab(TAB_EQ) }
+        pitchTab?.setOnClickListener { selectTab(TAB_PITCH) }
+        selectTab(
+            when {
+                initialTab == TAB_PITCH && pitchPage != null -> TAB_PITCH
+                initialTab == TAB_EFFECTS -> TAB_EFFECTS
+                else -> TAB_EQ
+            }
+        )
 
         dialog = Dialog(context).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
