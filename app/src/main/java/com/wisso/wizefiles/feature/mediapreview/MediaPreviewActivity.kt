@@ -12,7 +12,9 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Rational
 import android.view.MotionEvent
+import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.view.Menu
 import android.view.MenuItem
 import android.view.WindowManager
@@ -20,6 +22,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -49,10 +52,12 @@ import com.wisso.wizefiles.databinding.ActivityMediaPreviewBinding
 import com.wisso.wizefiles.feature.details.FilePropertiesDialogFragment
 import com.wisso.wizefiles.feature.filebrowser.EXTRA_EXTERNAL_DISPLAY_NAME
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
+import com.wisso.wizefiles.feature.audioplayer.AudioPlayerIntents
 import com.wisso.wizefiles.feature.playback.AudioFxDialog
 import com.wisso.wizefiles.feature.playback.AudioFxEngine
 import com.wisso.wizefiles.feature.playback.FallbackMediaPlayer
 import com.wisso.wizefiles.provider.archive.isArchivePath
+import com.wisso.wizefiles.storage.path.RawAppPath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import com.wisso.wizefiles.util.createSendStreamIntent
 import com.wisso.wizefiles.util.createViewIntent
@@ -247,6 +252,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
             isChecked = autoPlayNextVideo
         }
         menu.findItem(R.id.action_media_audio_fx)?.isVisible = isVideo
+        menu.findItem(R.id.action_media_play_audio)?.isVisible = isVideo
         menu.findItem(R.id.action_media_pip)?.isVisible = isVideo
         return super.onPrepareOptionsMenu(menu)
     }
@@ -287,6 +293,14 @@ class MediaPreviewActivity : BaseThemedActivity() {
             }
             R.id.action_media_pip -> {
                 enterPictureInPicture()
+                true
+            }
+            R.id.action_media_play_audio -> {
+                playCurrentAsAudio()
+                true
+            }
+            R.id.action_media_open_url -> {
+                showOpenUrlDialog()
                 true
             }
             R.id.action_media_properties -> {
@@ -724,12 +738,24 @@ class MediaPreviewActivity : BaseThemedActivity() {
 
     private fun currentTarget(): InternalOpenPolicy.Target {
         val path = legacyPathOrNull(currentItem)
-            ?: return InternalOpenPolicy.Target.EXTERNAL_APP
-        return InternalOpenPolicy.targetFor(
-            currentItem.mimeType,
-            path.isArchivePath,
-            currentItem.userFacingName
-        )
+        if (path != null) {
+            return InternalOpenPolicy.targetFor(
+                currentItem.mimeType,
+                path.isArchivePath,
+                currentItem.userFacingName
+            )
+        }
+        // Stream items (Open URL) have no local path; they open as video
+        // (or image, when the URL clearly points to one) directly.
+        return if (streamUriOrNull(currentItem) != null) {
+            if (currentItem.mimeType.type == "image") {
+                InternalOpenPolicy.Target.IMAGE_PREVIEW
+            } else {
+                InternalOpenPolicy.Target.VIDEO_PREVIEW
+            }
+        } else {
+            InternalOpenPolicy.Target.EXTERNAL_APP
+        }
     }
 
     private fun preparePlayer() {
@@ -745,12 +771,26 @@ class MediaPreviewActivity : BaseThemedActivity() {
             return
         }
         releasePlayer()
-        val legacyPath = legacyPathOrNull(currentItem) ?: run {
+        val legacyPath = legacyPathOrNull(currentItem)
+        val mediaUri = legacyPath?.fileProviderUri ?: streamUriOrNull(currentItem) ?: run {
             page.showError(R.string.media_preview_unavailable)
             return
         }
         val preparingIndex = currentIndex
         val playbackState = stateModel.pageStates.playbackFor(preparingIndex)
+        // Fresh opens resume from the persisted per-file position; in-session
+        // state (page switches, rotation/process restore) still wins over it.
+        val resumePositionMs = if (playbackState.positionMs > 0L) {
+            0L
+        } else {
+            MediaPreviewResumeStore.savedPosition(this, currentItem)
+        }
+        val startPositionMs = if (playbackState.positionMs > 0L) {
+            playbackState.positionMs
+        } else {
+            resumePositionMs
+        }
+        var resumeCandidateMs = resumePositionMs
         player = FallbackMediaPlayer.create(
             context = this,
             audioAttributes = AudioAttributes.Builder()
@@ -785,6 +825,15 @@ class MediaPreviewActivity : BaseThemedActivity() {
                         page.setLoading(playbackState == Player.STATE_BUFFERING)
                         if (playbackState == Player.STATE_READY) {
                             audioFxEngine.applyFromPrefs(fallbackPlayer)
+                            if (resumeCandidateMs > 0L) {
+                                val durationMs = fallbackPlayer.duration
+                                val nearEnd = durationMs > 0L &&
+                                    resumeCandidateMs >= durationMs - RESUME_END_MARGIN_MS
+                                fallbackPlayer.seekTo(
+                                    if (nearEnd) 0L else resumeCandidateMs
+                                )
+                                resumeCandidateMs = 0L
+                            }
                         }
                         if (playbackState == Player.STATE_ENDED && autoPlayNextVideo) {
                             advanceToNextVideo()
@@ -793,7 +842,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 }
             })
             val mediaItemBuilder = ExoMediaItem.Builder()
-                .setUri(legacyPath.fileProviderUri)
+                .setUri(mediaUri)
                 .setMimeType(currentItem.mimeType.value)
             externalSubtitles[preparingIndex]?.let { subtitleUri ->
                 val subtitleExtension = subtitleUri.lastPathSegment
@@ -823,7 +872,7 @@ class MediaPreviewActivity : BaseThemedActivity() {
                             .build()
                 }
             }
-            fallbackPlayer.seekTo(playbackState.positionMs)
+            fallbackPlayer.seekTo(startPositionMs)
             fallbackPlayer.setPlaybackSpeed(playbackState.speed)
             fallbackPlayer.playWhenReady = playbackState.playWhenReady
             fallbackPlayer.prepare()
@@ -841,6 +890,19 @@ class MediaPreviewActivity : BaseThemedActivity() {
                 speed = activePlayer.playbackParameters.speed
             )
         )
+        // Persist the per-file resume position across sessions: rewound to
+        // the start or fully watched means the next open starts fresh.
+        items.getOrNull(index)?.let { item ->
+            val positionMs = activePlayer.currentPosition
+            if (
+                activePlayer.playbackState == Player.STATE_ENDED ||
+                positionMs <= RESUME_MIN_MS
+            ) {
+                MediaPreviewResumeStore.clear(this, item)
+            } else {
+                MediaPreviewResumeStore.save(this, item, positionMs)
+            }
+        }
     }
 
     private fun releasePlayer() {
@@ -1107,6 +1169,39 @@ class MediaPreviewActivity : BaseThemedActivity() {
     private fun gestureDp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    /** Asks for a stream URL and opens it in this preview (Open URL). */
+    private fun showOpenUrlDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.media_preview_open_url_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.media_preview_open_url)
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val intent = MediaPreviewIntents.createForUrl(this, input.text.toString())
+                if (intent != null) {
+                    startActivity(intent)
+                } else {
+                    showToast(R.string.media_preview_open_url_invalid)
+                }
+            }
+            .show()
+    }
+
+    /** VLC-style "Play as audio": hands the current video to the audio player and stops video here. */
+    private fun playCurrentAsAudio() {
+        val intent = AudioPlayerIntents.createPlayAsAudio(this, currentItem)
+        if (intent == null) {
+            showToast(R.string.audio_player_unavailable)
+            return
+        }
+        releasePlayer()
+        startActivity(intent)
+    }
+
     private fun enterPictureInPicture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val activePlayer = player ?: run {
@@ -1241,6 +1336,14 @@ class MediaPreviewActivity : BaseThemedActivity() {
         }
     }
 
+    /** Direct stream URI for URL items (Open URL / network shares). */
+    private fun streamUriOrNull(item: MediaPreviewItem): Uri? {
+        val raw = (item.path as? RawAppPath)?.rawPath ?: return null
+        val scheme = raw.substringBefore("://", "").lowercase()
+        if (scheme !in STREAM_SCHEMES) return null
+        return runCatching { Uri.parse(raw) }.getOrNull()
+    }
+
     private fun legacyPathOrNull(item: MediaPreviewItem) =
         try {
             item.path.toLegacyPathOrNull()
@@ -1274,6 +1377,9 @@ class MediaPreviewActivity : BaseThemedActivity() {
         private const val STATE_PLAY_WHEN_READY = "media_preview.play_when_ready"
         private const val STATE_PLAYBACK_SPEED = "media_preview.playback_speed"
         private const val STATE_FULLSCREEN = "media_preview.fullscreen"
+        private val STREAM_SCHEMES = setOf("http", "https", "rtsp", "rtmp", "smb", "ftp", "ftps", "sftp")
+        private const val RESUME_MIN_MS = 5_000L
+        private const val RESUME_END_MARGIN_MS = 15_000L
         private const val GESTURE_OVERLAY_TAG = "media_gesture_overlay"
         private const val GESTURE_MODE_VOLUME = 1
         private const val GESTURE_MODE_BRIGHTNESS = 2

@@ -120,3 +120,34 @@ object PlaylistStore {
         )
     }
 }
+
+/**
+ * Folders the user picked for the music library (medialibrary-style scope):
+ * an empty selection means "all folders". A track belongs to the selection
+ * when its folder is a selected folder or lives underneath one.
+ */
+object LibraryFoldersStore {
+    private const val KEY = "library_folders"
+
+    fun selectedFolders(context: Context): Set<String> =
+        MusicCollectionsPrefs.readJoined(context, KEY).toSet()
+
+    fun saveSelectedFolders(context: Context, folders: Set<String>) {
+        MusicCollectionsPrefs.writeJoined(context, KEY, folders.toList())
+    }
+
+    fun isSelected(context: Context): Boolean = selectedFolders(context).isNotEmpty()
+
+    fun trackAllowed(context: Context, filePath: String): Boolean {
+        val selected = selectedFolders(context)
+        return isTrackAllowed(selected, filePath)
+    }
+
+    fun isTrackAllowed(selected: Set<String>, filePath: String): Boolean {
+        if (selected.isEmpty()) return true
+        val folder = java.io.File(filePath).parent.orEmpty()
+        return selected.any { selection ->
+            folder == selection || folder.startsWith(selection.trimEnd('/') + "/")
+        }
+    }
+}

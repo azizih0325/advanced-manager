@@ -102,6 +102,19 @@ class FallbackMediaPlayer private constructor(
         stereoBalanceProcessor.balance = balance
     }
 
+    private var pendingFxSettings: AudioFxSettings? = null
+
+    /**
+     * Latest user audio-FX settings, mirrored into the LibVLC fallback engine
+     * (whose output platform effects cannot reach) as a native equalizer.
+     * Applied immediately when fallback is active and re-applied when the
+     * fallback engine is created later.
+     */
+    fun setAudioFxSettings(settings: AudioFxSettings) {
+        pendingFxSettings = settings
+        libVlcEngine?.applyEqualizer(settings)
+    }
+
     override fun getState(): State {
         val base = super.getState()
         if (!fallbackActive) return base
@@ -317,6 +330,7 @@ class FallbackMediaPlayer private constructor(
             val engine = libVlcEngine ?: LibVlcEngine(appContext, ::onLibVlcEvent).also {
                 libVlcEngine = it
             }
+            pendingFxSettings?.let(engine::applyEqualizer)
             engine.setVideoOutput(videoOutput)
             if (resumeWhenReady) {
                 if (!audioFocus.request()) fallbackPlayWhenReady = false
@@ -529,6 +543,8 @@ private class LibVlcEngine(
     private val libVlc = LibVLC(context, arrayListOf("--no-stats", "--audio-time-stretch"))
     private val player = VlcMediaPlayer(libVlc)
     private var currentMedia: VlcMedia? = null
+    // Kept referenced while applied so the native equalizer is not finalized early.
+    private var appliedEqualizer: VlcMediaPlayer.Equalizer? = null
     private var outputAttached = false
     private var pendingPositionMs = 0L
     private val released = AtomicBoolean(false)
@@ -581,6 +597,38 @@ private class LibVlcEngine(
         }
     }
 
+    /**
+     * Mirrors the app audio-FX settings into LibVLC's native equalizer:
+     * band gains come from the same preset/custom curve used by the platform
+     * equalizer, and the loudness "volume boost" becomes the pre-amp since
+     * LibVLC has no loudness enhancer. Passing null disables the equalizer.
+     */
+    fun applyEqualizer(settings: AudioFxSettings) {
+        if (released.get()) return
+        runCatching {
+            if (!settings.enabled) {
+                player.setEqualizer(null)
+                appliedEqualizer = null
+                return@runCatching
+            }
+            val equalizer = VlcMediaPlayer.Equalizer.create()
+            val bandCount = runCatching { VlcMediaPlayer.Equalizer.getBandCount() }
+                .getOrDefault(0)
+            equalizer.setPreAmp((settings.loudnessGainMb / 100f).coerceIn(0f, 20f))
+            for (band in 0 until bandCount) {
+                val freqHz = runCatching {
+                    VlcMediaPlayer.Equalizer.getBandFrequency(band)
+                }.getOrDefault(0f).toInt().coerceAtLeast(1)
+                val gainDb = (AudioFxPresets.gainMbFor(settings, freqHz) / 100f)
+                    .coerceIn(-20f, 20f)
+                equalizer.setAmp(band, gainDb)
+            }
+            if (player.setEqualizer(equalizer)) {
+                appliedEqualizer = equalizer
+            }
+        }
+    }
+
     fun open(uri: android.net.Uri, positionMs: Long, rate: Float) {
         check(!released.get())
         player.stop()
@@ -630,6 +678,8 @@ private class LibVlcEngine(
     fun release() {
         if (!released.compareAndSet(false, true)) return
         if (outputAttached) player.vlcVout.detachViews()
+        runCatching { player.setEqualizer(null) }
+        appliedEqualizer = null
         player.setEventListener(null)
         player.stop()
         player.release()

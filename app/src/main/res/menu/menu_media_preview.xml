@@ -49,6 +49,16 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_media_play_audio"
+        android:title="@string/media_preview_play_as_audio"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_media_open_url"
+        android:title="@string/media_preview_open_url"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_media_pip"
         android:title="@string/media_preview_pip"
         app:showAsAction="never" />

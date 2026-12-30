@@ -63,6 +63,8 @@ class AudioPlayerActivity : BaseThemedActivity() {
         if (!isFinishing) showToast(R.string.audio_player_sleep_done)
     }
     private var sleepTimerEndAtMillis = 0L
+    private var abStartMs = -1L
+    private var abEndMs = -1L
 
     private val progressTicker = object : Runnable {
         override fun run() {
@@ -77,6 +79,8 @@ class AudioPlayerActivity : BaseThemedActivity() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            abStartMs = -1L
+            abEndMs = -1L
             val sourceIndex = mediaItem?.mediaId?.toIntOrNull() ?: return
             selectSource(sourceIndex)
         }
@@ -266,6 +270,10 @@ class AudioPlayerActivity : BaseThemedActivity() {
             }
             R.id.action_audio_sleep_timer -> {
                 showSleepTimerDialog()
+                true
+            }
+            R.id.action_audio_ab_loop -> {
+                showAbLoopDialog()
                 true
             }
             R.id.action_audio_stop -> {
@@ -464,6 +472,72 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 } else {
                     sleepTimerEndAtMillis = 0L
                     showToast(R.string.audio_player_sleep_off)
+                }
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun showAbLoopDialog() {
+        val status = when {
+            abStartMs >= 0L && abEndMs > abStartMs -> getString(
+                R.string.audio_player_ab_active,
+                formatDuration(abStartMs),
+                formatDuration(abEndMs)
+            )
+            abStartMs >= 0L -> getString(
+                R.string.audio_player_ab_a_set,
+                formatDuration(abStartMs)
+            )
+            else -> getString(R.string.audio_player_ab_not_set)
+        }
+        val labels = arrayOf(
+            getString(R.string.audio_player_ab_set_a),
+            getString(R.string.audio_player_ab_set_b),
+            getString(R.string.audio_player_ab_clear)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.audio_player_ab_loop)
+            .setMessage(status)
+            .setItems(labels) { dialog, which ->
+                when (which) {
+                    0 -> {
+                        abStartMs = playbackController.position()
+                        if (abEndMs <= abStartMs) abEndMs = -1L
+                        playbackController.setAbLoop(abStartMs, abEndMs)
+                        showToast(
+                            getString(
+                                R.string.audio_player_ab_a_set,
+                                formatDuration(abStartMs)
+                            )
+                        )
+                    }
+                    1 -> {
+                        if (abStartMs < 0L) {
+                            showToast(R.string.audio_player_ab_need_a)
+                        } else {
+                            val endMs = playbackController.position()
+                            if (endMs <= abStartMs) {
+                                showToast(R.string.audio_player_ab_invalid_range)
+                            } else {
+                                abEndMs = endMs
+                                playbackController.setAbLoop(abStartMs, abEndMs)
+                                showToast(
+                                    getString(
+                                        R.string.audio_player_ab_active,
+                                        formatDuration(abStartMs),
+                                        formatDuration(abEndMs)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        abStartMs = -1L
+                        abEndMs = -1L
+                        playbackController.clearAbLoop()
+                        showToast(R.string.audio_player_ab_not_set)
+                    }
                 }
                 dialog.dismiss()
             }

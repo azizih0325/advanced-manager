@@ -8,9 +8,12 @@ import android.content.Intent
 import com.wisso.wizefiles.BuildConfig
 import com.wisso.wizefiles.core.files.mime.asMimeTypeOrNull
 import com.wisso.wizefiles.core.files.model.FileItem
+import com.wisso.wizefiles.feature.audioplayer.normalizeStreamUrl
+import com.wisso.wizefiles.feature.audioplayer.streamMimeTypeForUrl
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
 import com.wisso.wizefiles.provider.archive.isArchivePath
 import com.wisso.wizefiles.storage.path.AppPath
+import com.wisso.wizefiles.storage.path.RawAppPath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import com.wisso.wizefiles.util.extraPath
 
@@ -50,6 +53,24 @@ object MediaPreviewIntents {
             .setType(current.mimeType.value)
             .putExtra(EXTRA_SESSION_ID, sessionId)
             .apply { extraPath = current.path }
+    }
+
+    /**
+     * Opens a user-typed stream URL (http/https/rtsp/rtmp or SMB/FTP shares)
+     * in the video preview. The URL is kept as a [RawAppPath] so the preview
+     * resolves it directly instead of going through the local file provider.
+     */
+    fun createForUrl(context: Context, rawUrl: String): Intent? {
+        val url = normalizeStreamUrl(rawUrl) ?: return null
+        val item = MediaPreviewItem(
+            path = RawAppPath(url),
+            mimeType = streamMimeTypeForUrl(url, "video/mp4")
+        )
+        val sessionId = MediaPreviewSessionStore.create(listOf(item), item)
+        return Intent(context, MediaPreviewActivity::class.java)
+            .setType(item.mimeType.value)
+            .putExtra(EXTRA_SESSION_ID, sessionId)
+            .apply { extraPath = item.path }
     }
 
     internal fun fallbackItem(

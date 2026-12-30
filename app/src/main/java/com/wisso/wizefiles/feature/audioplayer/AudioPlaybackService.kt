@@ -6,7 +6,10 @@ package com.wisso.wizefiles.feature.audioplayer
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -22,6 +25,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
 import com.wisso.wizefiles.feature.playback.AudioFxEngine
 import com.wisso.wizefiles.feature.playback.FallbackMediaPlayer
+import com.wisso.wizefiles.storage.path.RawAppPath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 
 @UnstableApi
@@ -30,6 +34,25 @@ class AudioPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var activeSessionId: String? = null
     private val audioFxEngine by lazy { AudioFxEngine(applicationContext) }
+
+    // A-B loop state (VLC-style section repeat). Polled on the main handler so
+    // it works for both the Media3 and the LibVLC fallback engines, and keeps
+    // working while the player screen is closed.
+    private var abStartMs = -1L
+    private var abEndMs = -1L
+    private val abHandler = Handler(Looper.getMainLooper())
+    private val abRunnable = object : Runnable {
+        override fun run() {
+            val start = abStartMs
+            val end = abEndMs
+            if (start >= 0L && end > start && player.currentPosition >= end) {
+                player.seekTo(start)
+            }
+            if (abEndMs > abStartMs && abStartMs >= 0L) {
+                abHandler.postDelayed(this, AB_CHECK_INTERVAL_MS)
+            }
+        }
+    }
 
     private val sessionCallback = object : MediaSession.Callback {
         override fun onConnect(
@@ -50,6 +73,8 @@ class AudioPlaybackService : MediaSessionService() {
                     .add(SessionCommand(COMMAND_LOAD_SESSION, Bundle.EMPTY))
                     .add(SessionCommand(COMMAND_STOP_PLAYBACK, Bundle.EMPTY))
                     .add(SessionCommand(COMMAND_APPLY_AUDIO_FX, Bundle.EMPTY))
+                    .add(SessionCommand(COMMAND_SET_AB_LOOP, Bundle.EMPTY))
+                    .add(SessionCommand(COMMAND_CLEAR_AB_LOOP, Bundle.EMPTY))
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commandsBuilder.build())
@@ -82,6 +107,17 @@ class AudioPlaybackService : MediaSessionService() {
                     audioFxEngine.applyFromPrefs(player)
                     SessionResult.RESULT_SUCCESS
                 }
+                COMMAND_SET_AB_LOOP -> {
+                    setAbLoop(
+                        startMs = args.getLong(ARG_AB_START_MS, -1L),
+                        endMs = args.getLong(ARG_AB_END_MS, -1L)
+                    )
+                    SessionResult.RESULT_SUCCESS
+                }
+                COMMAND_CLEAR_AB_LOOP -> {
+                    clearAbLoop()
+                    SessionResult.RESULT_SUCCESS
+                }
                 else -> SessionResult.RESULT_ERROR_NOT_SUPPORTED
             }
             return Futures.immediateFuture(SessionResult(result))
@@ -93,6 +129,27 @@ class AudioPlaybackService : MediaSessionService() {
             if (playbackState == Player.STATE_ENDED) player.pause()
             if (playbackState == Player.STATE_READY) audioFxEngine.applyFromPrefs(player)
         }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            // A loop range belongs to one track; moving on clears it.
+            clearAbLoop()
+        }
+    }
+
+    /** Stores the A-B range; the loop becomes active once point B is after point A. */
+    private fun setAbLoop(startMs: Long, endMs: Long) {
+        abStartMs = startMs
+        abEndMs = endMs
+        abHandler.removeCallbacks(abRunnable)
+        if (abStartMs >= 0L && abEndMs > abStartMs) {
+            abHandler.postDelayed(abRunnable, AB_CHECK_INTERVAL_MS)
+        }
+    }
+
+    private fun clearAbLoop() {
+        abStartMs = -1L
+        abEndMs = -1L
+        abHandler.removeCallbacks(abRunnable)
     }
 
     override fun onCreate() {
@@ -134,6 +191,7 @@ class AudioPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        abHandler.removeCallbacks(abRunnable)
         player.removeListener(playerListener)
         val sessionId = activeSessionId
         activeSessionId = null
@@ -177,15 +235,15 @@ class AudioPlaybackService : MediaSessionService() {
         val target = mediaItems.getOrNull(playerIndex) ?: return mediaItems
         val sourceIndex = target.mediaId.toIntOrNull() ?: return mediaItems
         val sourceItem = playbackSession.items.getOrNull(sourceIndex) ?: return mediaItems
-        val legacyPath = try {
+        val sourceUri = try {
             sourceItem.path.toLegacyPathOrNull()
         } catch (_: RuntimeException) {
             null
-        } ?: return mediaItems
+        }?.fileProviderUri ?: sourceItem.streamUri() ?: return mediaItems
         val enriched = runCatching {
             val retriever = MediaMetadataRetriever()
             try {
-                retriever.setDataSource(this, legacyPath.fileProviderUri)
+                retriever.setDataSource(this, sourceUri)
                 val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
                 val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
                 val album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
@@ -210,10 +268,11 @@ class AudioPlaybackService : MediaSessionService() {
             path.toLegacyPathOrNull()
         } catch (_: RuntimeException) {
             null
-        } ?: return null
+        }
+        val uri = legacyPath?.fileProviderUri ?: streamUri() ?: return null
         return MediaItem.Builder()
             .setMediaId(sourceIndex.toString())
-            .setUri(legacyPath.fileProviderUri)
+            .setUri(uri)
             .setMimeType(mimeType.value)
             .setMediaMetadata(
                 MediaMetadata.Builder()
@@ -221,6 +280,14 @@ class AudioPlaybackService : MediaSessionService() {
                     .build()
             )
             .build()
+    }
+
+    /** Direct stream URI for URL items (Open URL / network shares). */
+    private fun AudioPlaybackItem.streamUri(): Uri? {
+        val raw = (path as? RawAppPath)?.rawPath ?: return null
+        val scheme = raw.substringBefore("://", "").lowercase()
+        if (scheme !in STREAM_URL_SCHEMES) return null
+        return runCatching { Uri.parse(raw) }.getOrNull()
     }
 
     private fun stopPlaybackAndService() {
@@ -246,6 +313,15 @@ class AudioPlaybackService : MediaSessionService() {
             "com.wisso.wizefiles.command.STOP_AUDIO_PLAYBACK"
         internal const val COMMAND_APPLY_AUDIO_FX =
             "com.wisso.wizefiles.command.APPLY_AUDIO_FX"
+        internal const val COMMAND_SET_AB_LOOP =
+            "com.wisso.wizefiles.command.SET_AB_LOOP"
+        internal const val COMMAND_CLEAR_AB_LOOP =
+            "com.wisso.wizefiles.command.CLEAR_AB_LOOP"
+        internal const val ARG_AB_START_MS =
+            "com.wisso.wizefiles.argument.AB_START_MS"
+        internal const val ARG_AB_END_MS =
+            "com.wisso.wizefiles.argument.AB_END_MS"
+        private const val AB_CHECK_INTERVAL_MS = 250L
         internal const val ARG_SESSION_ID =
             "com.wisso.wizefiles.argument.AUDIO_PLAYBACK_SESSION_ID"
     }

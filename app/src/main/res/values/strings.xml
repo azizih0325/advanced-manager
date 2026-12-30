@@ -1539,5 +1539,23 @@ https://wizesoft.me/Advanced Manager</string>
     <string name="music_library_deleted">Playlist deleted</string>
     <string name="music_library_tracks_count">%1$d tracks</string>
     <string name="music_library_unknown_album">Unknown album</string>
+    <string name="media_preview_play_as_audio">Play as audio</string>
+    <string name="media_preview_open_url">Open URL</string>
+    <string name="media_preview_open_url_hint">https://example.com/video.mp4</string>
+    <string name="media_preview_open_url_invalid">Invalid URL</string>
+    <string name="audio_player_ab_loop">A-B loop</string>
+    <string name="audio_player_ab_set_a">Set point A</string>
+    <string name="audio_player_ab_set_b">Set point B</string>
+    <string name="audio_player_ab_clear">Clear A-B loop</string>
+    <string name="audio_player_ab_not_set">A-B loop is not set</string>
+    <string name="audio_player_ab_a_set">Point A: %1$s</string>
+    <string name="audio_player_ab_active">Looping %1$s - %2$s</string>
+    <string name="audio_player_ab_need_a">Set point A first</string>
+    <string name="audio_player_ab_invalid_range">Point B must be after point A</string>
+    <string name="music_library_open_url">Open URL</string>
+    <string name="music_library_folders_select">Library folders</string>
+    <string name="music_library_folders_all">All folders</string>
+    <string name="music_library_rescan">Rescan</string>
+    <string name="music_library_filter_active">%1$d of %2$d tracks</string>
 </resources>
 

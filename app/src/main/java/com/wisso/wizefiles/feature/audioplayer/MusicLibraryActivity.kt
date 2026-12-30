@@ -10,10 +10,16 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.database.ContentObserver
 import android.provider.MediaStore
+import android.text.InputType
 import android.text.TextUtils
 import android.text.format.DateUtils
 import android.view.Gravity
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -74,7 +80,26 @@ class MusicLibraryActivity : AppCompatActivity() {
     private var mode = LibraryMode.TRACKS
     private var groupFilterKey: String? = null
     private var tracks: List<LibraryTrack> = emptyList()
+    private var allTracks: List<LibraryTrack> = emptyList()
     private var tracksByPath: Map<String, LibraryTrack> = emptyMap()
+
+    // Auto-rescan: MediaStore changes (added/removed music files) reload the
+    // library while this screen is visible, debounced to avoid query storms.
+    private val rescanHandler = Handler(Looper.getMainLooper())
+    private val rescanRunnable = Runnable {
+        if (
+            hasAudioPermission() &&
+            lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        ) {
+            loadTracks()
+        }
+    }
+    private val mediaObserver = object : ContentObserver(rescanHandler) {
+        override fun onChange(selfChange: Boolean) {
+            rescanHandler.removeCallbacks(rescanRunnable)
+            rescanHandler.postDelayed(rescanRunnable, RESCAN_DEBOUNCE_MS)
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -207,9 +232,75 @@ class MusicLibraryActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        contentResolver.registerContentObserver(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            true,
+            mediaObserver
+        )
+    }
+
+    override fun onStop() {
+        rescanHandler.removeCallbacks(rescanRunnable)
+        contentResolver.unregisterContentObserver(mediaObserver)
+        super.onStop()
+    }
+
     override fun onSupportNavigateUp(): Boolean {
         finish()
         return true
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_music_library, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.action_music_open_url -> {
+            showOpenUrlDialog()
+            true
+        }
+        R.id.action_music_library_folders -> {
+            showLibraryFoldersDialog()
+            true
+        }
+        R.id.action_music_library_rescan -> {
+            if (hasAudioPermission()) {
+                loadTracks()
+            } else {
+                updateContent()
+            }
+            true
+        }
+        else -> super.onOptionsItemSelected(item)
+    }
+
+    /** Asks for a stream URL and plays it in the audio player (Open URL). */
+    private fun showOpenUrlDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.media_preview_open_url_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.music_library_open_url)
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val intent = AudioPlayerIntents.createForUrl(this, input.text.toString())
+                if (intent != null) {
+                    startActivity(intent)
+                } else {
+                    Toast.makeText(
+                        this,
+                        R.string.media_preview_open_url_invalid,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .show()
     }
 
     private fun selectMode(newMode: LibraryMode) {
@@ -269,10 +360,26 @@ class MusicLibraryActivity : AppCompatActivity() {
         }
         if (tracks.isEmpty()) {
             adapter.submit(emptyList())
-            statusView.text = getString(R.string.music_library_empty)
+            statusView.text = if (allTracks.isEmpty()) {
+                getString(R.string.music_library_empty)
+            } else {
+                getString(
+                    R.string.music_library_filter_active,
+                    0,
+                    allTracks.size
+                )
+            }
             return
         }
-        statusView.text = ""
+        statusView.text = if (LibraryFoldersStore.isSelected(this)) {
+            getString(
+                R.string.music_library_filter_active,
+                tracks.size,
+                allTracks.size
+            )
+        } else {
+            ""
+        }
         adapter.submit(buildRows())
     }
 
@@ -529,12 +636,76 @@ class MusicLibraryActivity : AppCompatActivity() {
             .show()
     }
 
+    /** Rebuilds the visible track list from [allTracks] honoring the folder scope. */
+    private fun applyFolderFilter() {
+        tracks = LibraryFoldersStore.selectedFolders(this)
+            .let { selected ->
+                if (selected.isEmpty()) {
+                    allTracks
+                } else {
+                    allTracks.filter { track ->
+                        LibraryFoldersStore.isTrackAllowed(selected, track.filePath)
+                    }
+                }
+            }
+    }
+
+    /**
+     * Medialibrary-style folder scope picker: the user ticks which folders
+     * belong to the library. Ticking everything (or "All folders") stores an
+     * empty selection, which means no filtering.
+     */
+    private fun showLibraryFoldersDialog() {
+        val counts = allTracks.groupBy { File(it.filePath).parent.orEmpty() }
+            .mapValues { entry -> entry.value.size }
+        val folders = counts.keys.sorted()
+        if (folders.isEmpty()) {
+            Toast.makeText(this, R.string.music_library_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = LibraryFoldersStore.selectedFolders(this)
+        val checked = BooleanArray(folders.size) { index ->
+            selected.isEmpty() || folders[index] in selected
+        }
+        val labels = folders.map { path ->
+            val name = File(path).name.ifBlank { path }
+            "$name \u2022 " + getString(
+                R.string.music_library_tracks_count,
+                counts[path] ?: 0
+            )
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.music_library_folders_select)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setNeutralButton(R.string.music_library_folders_all) { _, _ ->
+                LibraryFoldersStore.saveSelectedFolders(this, emptySet())
+                applyFolderFilter()
+                groupFilterKey = null
+                updateContent()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val picked = folders.filterIndexed { index, _ -> checked[index] }.toSet()
+                LibraryFoldersStore.saveSelectedFolders(
+                    this,
+                    if (picked.size == folders.size) emptySet() else picked
+                )
+                applyFolderFilter()
+                groupFilterKey = null
+                updateContent()
+            }
+            .show()
+    }
+
     private fun loadTracks() {
         lifecycleScope.launch(Dispatchers.IO) {
             val loaded = queryTracks()
             withContext(Dispatchers.Main) {
-                tracks = loaded
+                allTracks = loaded
                 tracksByPath = loaded.associateBy { it.filePath }
+                applyFolderFilter()
                 updateContent()
             }
         }
@@ -698,5 +869,6 @@ class MusicLibraryActivity : AppCompatActivity() {
     private companion object {
         const val FAVORITES_KEY = "__favorites__"
         const val RECENT_KEY = "__recent__"
+        const val RESCAN_DEBOUNCE_MS = 800L
     }
 }

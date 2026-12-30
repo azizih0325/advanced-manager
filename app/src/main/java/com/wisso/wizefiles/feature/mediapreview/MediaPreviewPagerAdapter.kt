@@ -22,6 +22,7 @@ import com.wisso.wizefiles.feature.advancedformats.image.AdvancedImagePreviewDec
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
 import com.wisso.wizefiles.provider.archive.isArchivePath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
+import com.wisso.wizefiles.storage.path.RawAppPath
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -107,14 +108,21 @@ class MediaPreviewPagerAdapter(
             } catch (_: RuntimeException) {
                 null
             }
-            if (legacyPath == null) {
+            // Stream items (Open URL) have no local path but still get a player page.
+            val streamUri = (item.path as? RawAppPath)?.rawPath
+                ?.takeIf { raw ->
+                    raw.substringBefore("://", "").lowercase() in
+                        setOf("http", "https", "rtsp", "rtmp", "smb", "ftp", "ftps", "sftp")
+                }
+                ?.let { raw -> runCatching { android.net.Uri.parse(raw) }.getOrNull() }
+            if (legacyPath == null && streamUri == null) {
                 showError(R.string.media_preview_unavailable)
                 return
             }
             when (
                 InternalOpenPolicy.targetFor(
                     item.mimeType,
-                    legacyPath.isArchivePath,
+                    legacyPath?.isArchivePath ?: false,
                     item.userFacingName
                 )
             ) {
@@ -123,10 +131,21 @@ class MediaPreviewPagerAdapter(
                     binding.videoPlayer.isVisible = true
                 }
                 InternalOpenPolicy.Target.IMAGE_PREVIEW -> {
-                    val uri = legacyPath.fileProviderUri
+                    val uri = legacyPath?.fileProviderUri ?: streamUri
+                    if (uri == null) {
+                        showError(R.string.media_preview_unavailable)
+                        return
+                    }
                     when {
                         AdvancedImagePreviewDecoder.supports(item.userFacingName) ->
-                            decodeAdvancedImage(legacyPath, item.userFacingName, generation)
+                            decodeAdvancedImage(
+                                legacyPath ?: run {
+                                    showError(R.string.media_preview_unavailable)
+                                    return
+                                },
+                                item.userFacingName,
+                                generation
+                            )
                         usesAnimatedImagePipeline(item) -> {
                             binding.animatedImage.isVisible = true
                             binding.animatedImage.setOnScaleChangeListener { _, _, _ ->

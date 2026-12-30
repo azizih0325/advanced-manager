@@ -101,6 +101,22 @@ class AudioPlaybackController(context: Context) {
         sendCommand(AudioPlaybackService.COMMAND_APPLY_AUDIO_FX, Bundle.EMPTY, onError)
     }
 
+    /** Sets the A-B loop range; pass endMs = -1 to store only point A. */
+    fun setAbLoop(startMs: Long, endMs: Long, onError: (Throwable) -> Unit = {}) {
+        sendCommand(
+            AudioPlaybackService.COMMAND_SET_AB_LOOP,
+            Bundle().apply {
+                putLong(AudioPlaybackService.ARG_AB_START_MS, startMs)
+                putLong(AudioPlaybackService.ARG_AB_END_MS, endMs)
+            },
+            onError
+        )
+    }
+
+    fun clearAbLoop(onError: (Throwable) -> Unit = {}) {
+        sendCommand(AudioPlaybackService.COMMAND_CLEAR_AB_LOOP, Bundle.EMPTY, onError)
+    }
+
     fun loadSession(sessionId: String, onError: (Throwable) -> Unit) {
         sendCommand(
             AudioPlaybackService.COMMAND_LOAD_SESSION,
