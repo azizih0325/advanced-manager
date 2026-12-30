@@ -34,7 +34,6 @@ import com.wisso.wizefiles.feature.about.AboutActivity
 import com.wisso.wizefiles.feature.appmanager.AppManagerActivity
 import com.wisso.wizefiles.feature.nearby.NearbyTransferActivity
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenIntents
-import dev.anilbeesetti.nextplayer.MainActivity
 import com.wisso.wizefiles.feature.share.LocalShareActivity
 import com.wisso.wizefiles.feature.transfer.TransferCenterActivity
 import com.wisso.wizefiles.settings.SettingsActivity
@@ -175,14 +174,13 @@ class HomeDashboardActivity : AppCompatActivity() {
             Triple(R.string.tool_lan_scan, R.drawable.ic_search_control_normal_24dp, LanScannerActivity::class.java),
             Triple(R.string.tool_shizuku, R.drawable.ic_terminal_control_normal_24dp, ShizukuToolsActivity::class.java),
             Triple(R.string.tool_access_center, R.drawable.ic_lock_white_24dp, AccessCenterActivity::class.java),
-            Triple(R.string.tool_music_library, R.drawable.ic_video_white_24dp, MainActivity::class.java)
         )
         val tiles = tools.mapIndexed { index, (labelRes, iconRes, activityClass) ->
             toolTile(iconRes, palette[index % palette.size], getString(labelRes)) {
                 startActivity(Intent(this, activityClass))
             }
         }.toMutableList()
-        // Four columns keep the 10 tiles in tidy 4+4+2 rows.
+        // Four columns keep the 9 tiles in tidy 4+4+1 rows.
         val moreToolsColumns = 4
         tiles.chunked(moreToolsColumns).forEach { rowTiles ->
             val row = LinearLayout(this).apply {

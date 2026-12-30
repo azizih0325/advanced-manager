@@ -1504,7 +1504,6 @@ https://wizesoft.me/مدیریت پیشرفته</string>
     <string name="folder_lock_title">پوشه‌های قفل‌شده</string>
     <string name="text_editor_highlight_code">برجسته‌سازی کد</string>
     <string name="text_editor_word_wrap">شکستن خطوط</string>
-    <string name="tool_music_library">پخش‌کنندهٔ موزیک و ویدیو</string>
     <string name="audio_pitch_value">پیچ: %1$d</string>
     <string name="audio_speed_value">سرعت: x%1$s</string>
     <string name="audio_speed_slow">آهسته</string>
