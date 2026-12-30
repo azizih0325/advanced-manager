@@ -269,7 +269,7 @@ class HomeDashboardActivity : AppCompatActivity() {
 
     private fun rippleBackground(): android.graphics.drawable.Drawable? {
         val typed = TypedValue()
-        if (!theme.resolve("[object Object]", typed, true) || typed.resourceId == 0) return null
+        if (!theme.resolveAttribute(android.R.attr.selectableItemBackground, typed, true) || typed.resourceId == 0) return null
         return resources.getDrawable(typed.resourceId, theme)
     }
 
