@@ -170,10 +170,4 @@ private enum class SettingRow(
         icon = NextIcons.ExtraSettings,
         setting = Setting.GENERAL,
     ),
-    ABOUT(
-        titleResId = R.string.about_name,
-        descriptionResId = R.string.about_description,
-        icon = NextIcons.Info,
-        setting = Setting.ABOUT,
-    ),
 }

@@ -114,8 +114,8 @@ class MainViewModel(
         musicPlaybackManager.updateAudioFx(audioFxState)
     }
 
-    fun setMusicVolumeBoost(enabled: Boolean) {
-        musicPlaybackManager.setVolumeBoostEnabled(enabled)
+    fun setMusicVolumeBoost(percent: Int) {
+        musicPlaybackManager.setVolumeBoostPercent(percent = percent)
     }
 
     fun playMusicTracks(tracks: List<AudioTrack>) {

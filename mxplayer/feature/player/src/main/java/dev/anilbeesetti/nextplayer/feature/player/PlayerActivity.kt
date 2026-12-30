@@ -32,6 +32,7 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dev.anilbeesetti.nextplayer.core.common.extensions.getInitialDirectoryUri
+import androidx.core.net.toUri
 import dev.anilbeesetti.nextplayer.core.common.extensions.getMediaContentUri
 import dev.anilbeesetti.nextplayer.core.common.service.registerForSuspendActivityResult
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackManager
@@ -470,7 +471,19 @@ class PlayerActivity : ComponentActivity() {
         }
 
         val mediaContentUri = if (request.isApiAccess) null else getMediaContentUri(uri)
-        val explicitPlaylist = request.getPlaylist()
+        // file:// URIs handed over by the host file manager cannot be opened
+        // through scoped storage when only media permission is granted, so
+        // resolve playlist entries to MediaStore content URIs when possible.
+        // (Videos opened from MXPro's own library already use content://
+        // URIs, which is why they played while folder intents did not.)
+        val explicitPlaylist = request.getPlaylist().map { item ->
+            val parsedItem = item.toUri()
+            if (parsedItem.scheme == "file") {
+                getMediaContentUri(parsedItem)?.toString() ?: item
+            } else {
+                item
+            }
+        }
         val playlist = explicitPlaylist.takeIf { it.isNotEmpty() }
             ?: mediaContentUri?.let { mediaUri ->
                 viewModel.getPlaylistFromUri(uri = mediaUri)
@@ -486,8 +499,13 @@ class PlayerActivity : ComponentActivity() {
                     }
             } ?: listOf(uri.toString())
 
+        val selectedUriCandidates = listOfNotNull(
+            mediaContentUri?.toString(),
+            getMediaContentUri(uri)?.toString(),
+            uri.toString(),
+        )
         val mediaItemIndexToPlay = playlist.indexOfFirst {
-            it == (mediaContentUri ?: uri).toString()
+            it in selectedUriCandidates
         }.takeIf { it >= 0 } ?: 0
 
         val apiSubs = request.getSubs().map { subtitle ->

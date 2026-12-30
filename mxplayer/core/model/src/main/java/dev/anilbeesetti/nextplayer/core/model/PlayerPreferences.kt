@@ -50,6 +50,7 @@ data class PlayerPreferences(
     val requireAudioFocus: Boolean = true,
     val showSystemVolumePanel: Boolean = true,
     val enableVolumeBoost: Boolean = false,
+    val volumeBoostPercent: Int = 100,
     val vibrateOnTrackChange: Boolean = false,
     val fadeOnStartOrSeek: Boolean = false,
 

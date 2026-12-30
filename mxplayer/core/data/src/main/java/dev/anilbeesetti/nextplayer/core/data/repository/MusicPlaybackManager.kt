@@ -37,7 +37,7 @@ interface MusicPlaybackManager {
 
     fun updateAudioFx(audioFxState: AudioFxState)
 
-    fun setVolumeBoostEnabled(enabled: Boolean)
+    fun setVolumeBoostPercent(percent: Int)
 
     fun playTracks(tracks: List<AudioTrack>, startIndex: Int = 0, shuffle: Boolean = false)
 

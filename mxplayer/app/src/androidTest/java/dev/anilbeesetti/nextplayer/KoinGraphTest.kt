@@ -27,8 +27,6 @@ import dev.anilbeesetti.nextplayer.feature.playlist.screens.list.PlaylistListVie
 import dev.anilbeesetti.nextplayer.feature.videopicker.screens.mediapicker.MediaPickerViewModel
 import dev.anilbeesetti.nextplayer.feature.videopicker.screens.search.SearchViewModel
 import dev.anilbeesetti.nextplayer.feature.videopicker.screens.vault.VaultViewModel
-import dev.anilbeesetti.nextplayer.settings.screens.about.AboutPreferencesViewModel
-import dev.anilbeesetti.nextplayer.settings.screens.about.LibrariesViewModel
 import dev.anilbeesetti.nextplayer.settings.screens.appearance.AppearancePreferencesViewModel
 import dev.anilbeesetti.nextplayer.settings.screens.audio.AudioPreferencesViewModel
 import dev.anilbeesetti.nextplayer.settings.screens.general.GeneralPreferencesViewModel
@@ -198,17 +196,6 @@ class KoinGraphTest {
                         playVideo = {},
                         playVideos = {},
                     ),
-                )
-                viewModel<AboutPreferencesViewModel>(
-                    store = store,
-                    AboutPreferencesViewModel.Output(
-                        navigateUp = {},
-                        openLibraries = {},
-                    ),
-                )
-                viewModel<LibrariesViewModel>(
-                    store = store,
-                    LibrariesViewModel.Output(navigateUp = {}),
                 )
                 viewModel<AppearancePreferencesViewModel>(
                     store = store,

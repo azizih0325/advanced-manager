@@ -61,7 +61,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -78,6 +77,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -126,7 +129,7 @@ fun MusicMiniPlayerBar(
     audioFxState: AudioFxState = AudioFxState(),
     playlists: List<AudioPlaylistSummary> = emptyList(),
     onUpdateAudioFx: (AudioFxState) -> Unit = {},
-    onSetVolumeBoost: (Boolean) -> Unit = {},
+    onSetVolumeBoost: (Int) -> Unit = {},
     onAddToPlaylist: (Long, String) -> Unit = { _, _ -> },
     onCreatePlaylist: (String, String) -> Unit = { _, _ -> },
     onDeleteTrack: (AudioTrack) -> Unit = {},
@@ -299,13 +302,7 @@ fun MusicMiniPlayerBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    IconButton(onClick = { showNowPlayingSheet = false }) {
-                        Icon(
-                            imageVector = NextIcons.Close,
-                            contentDescription = stringResource(R.string.close_player),
-                            tint = Color.White,
-                        )
-                    }
+                    Spacer(modifier = Modifier.size(48.dp))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = stringResource(R.string.now_playing),
@@ -689,36 +686,62 @@ fun MusicMiniPlayerBar(
                         audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat(),
                     )
                 }
+                var showVerticalVolume by remember { mutableStateOf(false) }
+                LaunchedEffect(showVerticalVolume, volumeLevel) {
+                    if (showVerticalVolume) {
+                        delay(2_600)
+                        showVerticalVolume = false
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = NextIcons.VolumeUp,
-                        contentDescription = stringResource(R.string.volume),
-                        tint = MxMutedText,
-                        modifier = Modifier.size(20.dp),
+                    IconButton(onClick = { showVerticalVolume = !showVerticalVolume }) {
+                        Icon(
+                            imageVector = NextIcons.VolumeUp,
+                            contentDescription = stringResource(R.string.volume),
+                            tint = if (showVerticalVolume) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White
+                            },
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.volume),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White,
                     )
-                    Slider(
-                        value = volumeLevel,
-                        onValueChange = { newVolume ->
-                            volumeLevel = newVolume
-                            audioManager.setStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                newVolume.toInt(),
-                                0,
-                            )
-                        },
-                        valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = NextIcons.VolumeUp,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp),
-                    )
+                    if (showVerticalVolume) {
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier.size(width = 52.dp, height = 176.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Slider(
+                                    value = volumeLevel,
+                                    onValueChange = { newVolume ->
+                                        volumeLevel = newVolume
+                                        audioManager.setStreamVolume(
+                                            AudioManager.STREAM_MUSIC,
+                                            newVolume.toInt(),
+                                            0,
+                                        )
+                                    },
+                                    valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
+                                    modifier = Modifier
+                                        .width(176.dp)
+                                        .rotate(-90f),
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Row(
@@ -1384,7 +1407,7 @@ private fun MusicAudioFxBottomSheet(
 private fun MusicSoundSettingsBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
-    onSetVolumeBoost: (Boolean) -> Unit,
+    onSetVolumeBoost: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -1404,26 +1427,48 @@ private fun MusicSoundSettingsBottomSheet(
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Column(
                 modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.volume_boost),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = stringResource(R.string.volume_boost_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MxMutedText,
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.volume_boost),
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = "${audioFxState.volumeBoostPercent}%",
+                        style = MaterialTheme.typography.labelLarge,
                         color = Color.White,
                     )
-                    Text(
-                        text = stringResource(R.string.volume_boost_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MxMutedText,
-                    )
+                    IconButton(onClick = { onSetVolumeBoost(100) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_reset),
+                            contentDescription = null,
+                            tint = Color.White,
+                        )
+                    }
                 }
-                Switch(
-                    checked = audioFxState.volumeBoostEnabled,
-                    onCheckedChange = onSetVolumeBoost,
+                Slider(
+                    value = audioFxState.volumeBoostPercent.toFloat(),
+                    onValueChange = { newPercent ->
+                        onSetVolumeBoost(newPercent.roundToInt())
+                    },
+                    valueRange = 100f..200f,
+                    steps = 19,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             HorizontalDivider(color = MxElevatedCard)
@@ -1452,6 +1497,15 @@ private fun MusicSoundSettingsBottomSheet(
                     color = Color.White,
                     modifier = Modifier.width(48.dp),
                 )
+                IconButton(
+                    onClick = { onUpdate(audioFxState.copy(playbackSpeed = 1f)) },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_reset),
+                        contentDescription = null,
+                        tint = Color.White,
+                    )
+                }
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1478,6 +1532,15 @@ private fun MusicSoundSettingsBottomSheet(
                     color = Color.White,
                     modifier = Modifier.width(48.dp),
                 )
+                IconButton(
+                    onClick = { onUpdate(audioFxState.copy(pitch = 1f)) },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_reset),
+                        contentDescription = null,
+                        tint = Color.White,
+                    )
+                }
             }
         }
     }

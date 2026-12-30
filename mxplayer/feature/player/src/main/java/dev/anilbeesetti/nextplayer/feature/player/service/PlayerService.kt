@@ -13,6 +13,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.BundleListRetriever
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
@@ -142,6 +143,7 @@ class PlayerService : MediaSessionService() {
     private var pendingAudioSelection: Pair<String, Uri>? = null
 
     private var loudnessEnhancer: LoudnessEnhancer? = null
+    private var exoPlayer: ExoPlayer? = null
     private val musicAudioFxController = MusicAudioEffectsController()
     private var currentVolumeGain: Int = 0
     private var fadeJob: Job? = null
@@ -256,7 +258,7 @@ class PlayerService : MediaSessionService() {
 
     private val playbackStateListener = object : Player.Listener {
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            val player = mediaSession?.player as? ExoPlayer ?: return
+            val player = exoPlayer ?: return
             // Autoplay controls the implicit folder queue; explicitly chosen playlists play in full.
             player.pauseAtEndOfMediaItems = !playerPreferences.autoplay &&
                 player.currentMediaItem?.isExplicitPlaylistItem != true &&
@@ -570,13 +572,15 @@ class PlayerService : MediaSessionService() {
         override fun onAudioSessionIdChanged(audioSessionId: Int) {
             super.onAudioSessionIdChanged(audioSessionId)
             musicAudioFxController.attach(audioSessionId)
-            if (!playerPreferences.enableVolumeBoost) return
             if (audioSessionId == C.AUDIO_SESSION_ID_UNSET) return
             try {
                 loudnessEnhancer?.release()
                 loudnessEnhancer = LoudnessEnhancer(audioSessionId)
-                if (currentVolumeGain > 0) {
-                    setEnhancerTargetGain(gain = currentVolumeGain)
+                val gain = volumeBoostPercentToMillibels(
+                    percent = playerPreferences.volumeBoostPercent,
+                )
+                if (gain > 0) {
+                    setEnhancerTargetGain(gain = gain)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -586,6 +590,11 @@ class PlayerService : MediaSessionService() {
     }
 
     private fun setEnhancerTargetGain(gain: Int) {
+        if (loudnessEnhancer == null && gain > 0) {
+            val sessionId = exoPlayer?.audioSessionId ?: return
+            if (sessionId == C.AUDIO_SESSION_ID_UNSET) return
+            loudnessEnhancer = runCatching { LoudnessEnhancer(sessionId) }.getOrNull() ?: return
+        }
         val enhancer = loudnessEnhancer ?: return
 
         try {
@@ -829,7 +838,7 @@ class PlayerService : MediaSessionService() {
                 CustomCommands.SET_VIDEO_DECODER_MODE -> {
                     val mode = args.decoderMode(CustomCommands.VIDEO_DECODER_MODE_KEY)
                         ?: return@future SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE)
-                    val player = mediaSession?.player as? ExoPlayer
+                    val player = exoPlayer
                         ?: return@future SessionResult(SessionResult.RESULT_ERROR_INVALID_STATE)
                     decoderRecoveryManager.onUserSelection(
                         DecoderTrackType.VIDEO,
@@ -859,7 +868,7 @@ class PlayerService : MediaSessionService() {
                 CustomCommands.SET_AUDIO_DECODER_MODE -> {
                     val mode = args.decoderMode(CustomCommands.AUDIO_DECODER_MODE_KEY)
                         ?: return@future SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE)
-                    val player = mediaSession?.player as? ExoPlayer
+                    val player = exoPlayer
                         ?: return@future SessionResult(SessionResult.RESULT_ERROR_INVALID_STATE)
                     decoderRecoveryManager.onUserSelection(
                         DecoderTrackType.AUDIO,
@@ -1077,6 +1086,7 @@ class PlayerService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(playerPreferences.pauseOnHeadsetDisconnect)
             .build()
             .also {
+                exoPlayer = it
                 it.setPlaybackSpeed(playerPreferences.defaultPlaybackSpeed)
                 it.addListener(playbackStateListener)
                 it.pauseAtEndOfMediaItems = !playerPreferences.autoplay
@@ -1093,7 +1103,7 @@ class PlayerService : MediaSessionService() {
         try {
             mediaSession = MediaSession.Builder(
                 this,
-                player,
+                SkipAwareForwardingPlayer(player),
             ).apply {
                 // Some Android 15 ROMs recycle shared artwork when resizing it above 500px.
                 setBitmapLoader(
@@ -1143,19 +1153,12 @@ class PlayerService : MediaSessionService() {
                 if (prefs === prev) return@collect
                 previousPrefs = prefs
 
-                if (prefs.enableVolumeBoost != prev.enableVolumeBoost) {
-                    if (prefs.enableVolumeBoost) {
-                        val sessionId = player.audioSessionId
-                        if (sessionId != C.AUDIO_SESSION_ID_UNSET && loudnessEnhancer == null) {
-                            runCatching {
-                                loudnessEnhancer = LoudnessEnhancer(sessionId)
-                            }
-                        }
-                    } else {
-                        setEnhancerTargetGain(0)
-                        loudnessEnhancer?.release()
-                        loudnessEnhancer = null
-                    }
+                if (prefs.volumeBoostPercent != prev.volumeBoostPercent) {
+                    setEnhancerTargetGain(
+                        gain = volumeBoostPercentToMillibels(
+                            percent = prefs.volumeBoostPercent,
+                        ),
+                    )
                 }
 
                 if (prefs.requireAudioFocus != prev.requireAudioFocus) {
@@ -1199,7 +1202,7 @@ class PlayerService : MediaSessionService() {
     }
 
     private fun triggerAudioFadeIn() {
-        val exoPlayer = mediaSession?.player as? ExoPlayer ?: return
+        val exoPlayer = this.exoPlayer ?: return
         fadeJob?.cancel()
         fadeJob = serviceScope.launch {
             val steps = 12
@@ -1417,7 +1420,7 @@ class PlayerService : MediaSessionService() {
     }
 
     private fun retryDecoderWith(retry: DecoderRetry): Boolean {
-        val player = mediaSession?.player as? ExoPlayer ?: return false
+        val player = exoPlayer ?: return false
         if (player.currentMediaItem == null ||
             !decoderRecoveryManager.takeRetry(retry)
         ) {
@@ -1740,3 +1743,49 @@ private val REMOTE_SCHEMES = setOf(
 // Vendor MediaCodec decoders can omit both acceleration flags.
 internal fun String.audioDecoderMode(): DecoderMode =
     if (startsWith("ffmpeg")) DecoderMode.FFMPEG else DecoderMode.HARDWARE
+
+private fun volumeBoostPercentToMillibels(percent: Int): Int =
+    // Mirrors VolumeState's mapping: 100% is unity gain, 200% is +2000 mB (+20 dB).
+    (percent.coerceIn(100, 200) - 100) * 20
+
+/**
+ * Forwards player commands but makes manual prev/next always move between
+ * tracks. ExoPlayer treats seek-to-next/previous as a restart of the current
+ * item while REPEAT_MODE_ONE is active, which made the lock-screen "next"
+ * button repeat the same song instead of advancing; repeat-one still applies
+ * to automatic track transitions at the end of an item.
+ */
+@OptIn(UnstableApi::class)
+private class SkipAwareForwardingPlayer(player: Player) : ForwardingPlayer(player) {
+
+    override fun seekToNextMediaItem() {
+        if (repeatMode != Player.REPEAT_MODE_ONE) {
+            super.seekToNextMediaItem()
+            return
+        }
+        if (hasNextMediaItem()) {
+            setRepeatMode(Player.REPEAT_MODE_OFF)
+            super.seekToNextMediaItem()
+            setRepeatMode(Player.REPEAT_MODE_ONE)
+        } else if (mediaItemCount > 1) {
+            seekToMediaItem(0)
+        }
+    }
+
+    override fun seekToPreviousMediaItem() {
+        val shouldMoveToPrevious = repeatMode == Player.REPEAT_MODE_ONE &&
+            currentPosition <= MAX_SEEK_TO_PREVIOUS_POSITION_MS &&
+            hasPreviousMediaItem()
+        if (!shouldMoveToPrevious) {
+            super.seekToPreviousMediaItem()
+            return
+        }
+        setRepeatMode(Player.REPEAT_MODE_OFF)
+        super.seekToPreviousMediaItem()
+        setRepeatMode(Player.REPEAT_MODE_ONE)
+    }
+
+    private companion object {
+        const val MAX_SEEK_TO_PREVIOUS_POSITION_MS = 3_000L
+    }
+}

@@ -56,7 +56,7 @@ class PlayerMusicPlaybackManager(
         applicationScope.launch {
             preferencesRepository.playerPreferences.collect { prefs ->
                 _audioFxState.update {
-                    it.copy(volumeBoostEnabled = prefs.enableVolumeBoost)
+                    it.copy(volumeBoostPercent = prefs.volumeBoostPercent)
                 }
             }
         }
@@ -74,10 +74,14 @@ class PlayerMusicPlaybackManager(
         }
     }
 
-    override fun setVolumeBoostEnabled(enabled: Boolean) {
+    override fun setVolumeBoostPercent(percent: Int) {
         applicationScope.launch {
             preferencesRepository.updatePlayerPreferences {
-                it.copy(enableVolumeBoost = enabled)
+                val clampedPercent = percent.coerceIn(100, 200)
+                it.copy(
+                    volumeBoostPercent = clampedPercent,
+                    enableVolumeBoost = clampedPercent > 100,
+                )
             }
         }
     }

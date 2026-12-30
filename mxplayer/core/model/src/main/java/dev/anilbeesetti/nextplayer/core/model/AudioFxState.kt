@@ -24,7 +24,7 @@ data class AudioFxState(
     val eqBandsDb: List<Float> = DEFAULT_EQ_BANDS,
     val bassBoost: Int = 0,
     val effect: AudioFxEffect = AudioFxEffect.NONE,
-    val volumeBoostEnabled: Boolean = false,
+    val volumeBoostPercent: Int = 100,
     val playbackSpeed: Float = 1f,
     val pitch: Float = 1f,
 ) {
