@@ -159,7 +159,7 @@ class HomeDashboardActivity : AppCompatActivity() {
     private fun setupMoreTools() {
         val container = findViewById<LinearLayout>(R.id.homeMoreToolsContainer) ?: return
         container.removeAllViews()
-        // More tools as a thumbnail grid (5 per row), like the quick-tools card.
+        // More tools as a thumbnail grid (4 per row), like the quick-tools card.
         val palette = intArrayOf(
             R.drawable.bg_tool_cleaner,
             R.drawable.bg_tool_cloud,
@@ -192,15 +192,20 @@ class HomeDashboardActivity : AppCompatActivity() {
         // player on the active playback session, or the library when nothing
         // is playing yet (picking a track there opens the player).
         val musicLibraryIndex = tools.indexOfFirst { it.first == R.string.tool_music_library }
+        val playerIndex = if (musicLibraryIndex >= 0) musicLibraryIndex + 1 else tools.size
         tiles.add(
-            if (musicLibraryIndex >= 0) musicLibraryIndex + 1 else tiles.size,
+            playerIndex,
             toolTile(
                 R.drawable.ic_audio_equalizer_24dp,
-                palette[tiles.size % palette.size],
+                palette[playerIndex % palette.size],
                 getString(R.string.tool_music_player)
             ) { openMusicPlayer() }
         )
-        tiles.chunked(5).forEach { rowTiles ->
+        // Four columns keep the 11 tiles in tidy 4+4+3 rows (the two music
+        // tiles sit side by side in the last row) instead of leaving the
+        // music player alone stretched across a third 5-column row.
+        val moreToolsColumns = 4
+        tiles.chunked(moreToolsColumns).forEach { rowTiles ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
@@ -209,6 +214,14 @@ class HomeDashboardActivity : AppCompatActivity() {
                 )
             }
             rowTiles.forEach { row.addView(it) }
+            // Pad a short last row with invisible cells so its tiles keep the
+            // same width as the rows above instead of stretching full-width.
+            repeat(moreToolsColumns - rowTiles.size) {
+                row.addView(
+                    View(this@HomeDashboardActivity).apply { visibility = View.INVISIBLE },
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                )
+            }
             container.addView(row)
         }
     }
