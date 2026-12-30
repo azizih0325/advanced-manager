@@ -151,6 +151,7 @@ class PlayerService : MediaSessionService() {
     private val musicAudioFxController = MusicAudioEffectsController()
     private var currentVolumeGain: Int = 0
     private var currentReplayGainMillibels: Int = 0
+    private var lastRecordedMusicMediaId: String? = null
     private var fadeJob: Job? = null
     private var crossfadeJob: Job? = null
 
@@ -522,7 +523,16 @@ class PlayerService : MediaSessionService() {
             }
             val currentMediaItem = player.currentMediaItem ?: return
             if (currentMediaItem.isMusicItem) {
-                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                // EVENT_MEDIA_ITEM_TRANSITION can arrive before STATE_READY, so
+                // dedupe by mediaId instead of relying on the transition flag.
+                if (currentMediaItem.mediaId != lastRecordedMusicMediaId) {
+                    lastRecordedMusicMediaId = currentMediaItem.mediaId
+                    // Drop the previous track's ReplayGain until this track's
+                    // metadata arrives; tracks without a tag stay at 0 dB.
+                    if (currentReplayGainMillibels != 0) {
+                        currentReplayGainMillibels = 0
+                        refreshMusicGain()
+                    }
                     val mediaDuration = player.duration.validDurationOrNull()
                     serviceScope.launch {
                         mediaRepository.recordMediaPlay(
@@ -532,7 +542,9 @@ class PlayerService : MediaSessionService() {
                     }
                     scheduleMusicCrossfadeFadeOut(mediaId = currentMediaItem.mediaId)
                     val crossfadeMs = playerPreferences.crossfadeSeconds * 1000L
-                    if (crossfadeMs > 0) {
+                    if (crossfadeMs > 0 && player.volume < 0.99f) {
+                        // Only fade in when a crossfade fade-out actually lowered
+                        // the volume (automatic transition), not on manual skips.
                         triggerAudioFadeIn(durationMs = crossfadeMs)
                     }
                 }
@@ -599,7 +611,7 @@ class PlayerService : MediaSessionService() {
                 when (val frame = metadata.get(index)) {
                     is VorbisComment -> {
                         if (frame.key.equals("REPLAYGAIN_TRACK_GAIN", ignoreCase = true)) {
-                            replayGainDb = frame.values.firstOrNull()?.let(::parseReplayGainDb)
+                            replayGainDb = frame.values.firstOrNull()?.let { parseReplayGainDb(it) }
                         }
                     }
 
@@ -1311,6 +1323,7 @@ class PlayerService : MediaSessionService() {
         val fadeMs = playerPreferences.crossfadeSeconds * 1000L
         if (fadeMs <= 0) return
         crossfadeJob = serviceScope.launch {
+            var fadeOutApplied = false
             while (true) {
                 val player = exoPlayer ?: return@launch
                 val item = player.currentMediaItem ?: return@launch
@@ -1319,7 +1332,12 @@ class PlayerService : MediaSessionService() {
                 val remainingMs = duration - player.currentPosition
                 if (remainingMs <= 0) return@launch
                 if (remainingMs <= fadeMs) {
+                    fadeOutApplied = true
                     player.volume = (remainingMs.toFloat() / fadeMs).coerceIn(0.05f, 1f)
+                } else if (fadeOutApplied) {
+                    // Seeked back out of the fade zone: restore full volume.
+                    fadeOutApplied = false
+                    player.volume = 1f
                 }
                 delay(100)
             }
