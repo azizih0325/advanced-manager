@@ -38,6 +38,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.files.mime.MimeType
+import com.wisso.wizefiles.feature.mediapreview.MediaPreviewIntents
 import com.wisso.wizefiles.feature.mediapreview.MediaPreviewItem
 import com.wisso.wizefiles.storage.path.LocalAppPath
 import java.io.File
@@ -54,7 +55,7 @@ import kotlinx.coroutines.withContext
  */
 class MusicLibraryActivity : AppCompatActivity() {
 
-    private enum class LibraryMode { TRACKS, FOLDERS, ALBUMS, ARTISTS, PLAYLISTS }
+    private enum class LibraryMode { TRACKS, FOLDERS, ALBUMS, ARTISTS, PLAYLISTS, VIDEOS }
 
     private data class LibraryTrack(
         val title: String,
@@ -65,8 +66,16 @@ class MusicLibraryActivity : AppCompatActivity() {
         val mimeType: String
     )
 
+    private data class LibraryVideo(
+        val title: String,
+        val durationMs: Long,
+        val filePath: String,
+        val mimeType: String
+    )
+
     private sealed interface LibraryRow {
         data class Song(val track: LibraryTrack) : LibraryRow
+        data class Video(val video: LibraryVideo) : LibraryRow
         data class Group(val key: String, val title: String, val subtitle: String) : LibraryRow
     }
 
@@ -77,21 +86,24 @@ class MusicLibraryActivity : AppCompatActivity() {
     private lateinit var grantButton: Button
     private val modeButtons = mutableMapOf<LibraryMode, TextView>()
 
-    private var mode = LibraryMode.TRACKS
+    // Opening the player/library starts on the combined folders list
+    // (all song folders and all video folders).
+    private var mode = LibraryMode.FOLDERS
     private var groupFilterKey: String? = null
     private var tracks: List<LibraryTrack> = emptyList()
     private var allTracks: List<LibraryTrack> = emptyList()
     private var tracksByPath: Map<String, LibraryTrack> = emptyMap()
+    private var videos: List<LibraryVideo> = emptyList()
 
     // Auto-rescan: MediaStore changes (added/removed music files) reload the
     // library while this screen is visible, debounced to avoid query storms.
     private val rescanHandler = Handler(Looper.getMainLooper())
     private val rescanRunnable = Runnable {
         if (
-            hasAudioPermission() &&
             lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
         ) {
-            loadTracks()
+            if (hasAudioPermission()) loadTracks()
+            if (hasVideoPermission()) loadVideos()
         }
     }
     private val mediaObserver = object : ContentObserver(rescanHandler) {
@@ -106,6 +118,7 @@ class MusicLibraryActivity : AppCompatActivity() {
     ) { granted ->
         if (granted) {
             loadTracks()
+            loadVideos()
         } else {
             updateContent()
         }
@@ -131,6 +144,7 @@ class MusicLibraryActivity : AppCompatActivity() {
         listOf(
             LibraryMode.TRACKS to R.string.music_library_all_tracks,
             LibraryMode.FOLDERS to R.string.music_library_folders,
+            LibraryMode.VIDEOS to R.string.music_library_videos,
             LibraryMode.ALBUMS to R.string.music_library_albums,
             LibraryMode.ARTISTS to R.string.music_library_artists,
             LibraryMode.PLAYLISTS to R.string.music_library_playlists
@@ -195,7 +209,11 @@ class MusicLibraryActivity : AppCompatActivity() {
             text = getString(R.string.music_library_grant_permission)
             isAllCaps = false
             isVisible = false
-            setOnClickListener { permissionLauncher.launch(audioPermission()) }
+            setOnClickListener {
+                permissionLauncher.launch(
+                    if (mode == LibraryMode.VIDEOS) videoPermission() else audioPermission()
+                )
+            }
         }
         root.addView(
             grantButton,
@@ -225,17 +243,22 @@ class MusicLibraryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (hasAudioPermission()) {
-            loadTracks()
-        } else {
-            updateContent()
-        }
+        val audioPermitted = hasAudioPermission()
+        val videoPermitted = hasVideoPermission()
+        if (audioPermitted) loadTracks()
+        if (videoPermitted) loadVideos()
+        if (!audioPermitted && !videoPermitted) updateContent()
     }
 
     override fun onStart() {
         super.onStart()
         contentResolver.registerContentObserver(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            true,
+            mediaObserver
+        )
+        contentResolver.registerContentObserver(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
             true,
             mediaObserver
         )
@@ -267,11 +290,11 @@ class MusicLibraryActivity : AppCompatActivity() {
             true
         }
         R.id.action_music_library_rescan -> {
-            if (hasAudioPermission()) {
-                loadTracks()
-            } else {
-                updateContent()
-            }
+            val audioPermitted = hasAudioPermission()
+            val videoPermitted = hasVideoPermission()
+            if (audioPermitted) loadTracks()
+            if (videoPermitted) loadVideos()
+            if (!audioPermitted && !videoPermitted) updateContent()
             true
         }
         else -> super.onOptionsItemSelected(item)
@@ -350,15 +373,46 @@ class MusicLibraryActivity : AppCompatActivity() {
     private fun updateContent() {
         if (!::adapter.isInitialized) return
         val permitted = hasAudioPermission()
-        grantButton.isVisible = !permitted
+        val videoPermitted = hasVideoPermission()
+        grantButton.isVisible =
+            if (mode == LibraryMode.VIDEOS) !videoPermitted else !permitted
         backView.isVisible = groupFilterKey != null
         headerView.text = currentHeaderText()
+        if (mode == LibraryMode.VIDEOS) {
+            if (!videoPermitted) {
+                adapter.submit(emptyList())
+                statusView.text = getString(R.string.music_library_video_permission_body)
+                return
+            }
+            if (videos.isEmpty()) {
+                adapter.submit(emptyList())
+                statusView.text = getString(R.string.music_library_videos_empty)
+                return
+            }
+            val videoFilter = groupFilterKey
+            statusView.text = if (videoFilter != null) {
+                getString(
+                    R.string.music_library_videos_count,
+                    filteredVideos(videoFilter).size
+                )
+            } else {
+                ""
+            }
+            adapter.submit(buildRows())
+            return
+        }
         if (!permitted) {
+            // The combined Folders view can still list the video folders.
+            if (mode == LibraryMode.FOLDERS && videoPermitted && videos.isNotEmpty()) {
+                statusView.text = ""
+                adapter.submit(buildRows())
+                return
+            }
             adapter.submit(emptyList())
             statusView.text = getString(R.string.music_library_permission_body)
             return
         }
-        if (tracks.isEmpty()) {
+        if (tracks.isEmpty() && (videos.isEmpty() || mode != LibraryMode.FOLDERS)) {
             adapter.submit(emptyList())
             statusView.text = if (allTracks.isEmpty()) {
                 getString(R.string.music_library_empty)
@@ -392,6 +446,7 @@ class MusicLibraryActivity : AppCompatActivity() {
             when (mode) {
                 LibraryMode.TRACKS -> R.string.music_library_all_tracks
                 LibraryMode.FOLDERS -> R.string.music_library_folders
+                LibraryMode.VIDEOS -> R.string.music_library_videos
                 LibraryMode.ALBUMS -> R.string.music_library_albums
                 LibraryMode.ARTISTS -> R.string.music_library_artists
                 LibraryMode.PLAYLISTS -> R.string.music_library_playlists
@@ -400,7 +455,7 @@ class MusicLibraryActivity : AppCompatActivity() {
     }
 
     private fun groupDisplayName(key: String): String = when (mode) {
-        LibraryMode.FOLDERS -> File(key).name.ifBlank { key }
+        LibraryMode.FOLDERS, LibraryMode.VIDEOS -> File(key).name.ifBlank { key }
         LibraryMode.PLAYLISTS -> when (key) {
             FAVORITES_KEY -> getString(R.string.music_library_favorites)
             RECENT_KEY -> getString(R.string.music_library_recent)
@@ -413,18 +468,22 @@ class MusicLibraryActivity : AppCompatActivity() {
     private fun buildRows(): List<LibraryRow> {
         val filter = groupFilterKey
         if (filter != null) {
-            return filteredSongs(filter)
-                .sortedBy { it.title.lowercase() }
-                .map { LibraryRow.Song(it) }
+            return if (mode == LibraryMode.VIDEOS) {
+                filteredVideos(filter)
+                    .sortedBy { it.title.lowercase() }
+                    .map { LibraryRow.Video(it) }
+            } else {
+                filteredSongs(filter)
+                    .sortedBy { it.title.lowercase() }
+                    .map { LibraryRow.Song(it) }
+            }
         }
         return when (mode) {
             LibraryMode.TRACKS -> tracks
                 .sortedBy { it.title.lowercase() }
                 .map { LibraryRow.Song(it) }
 
-            LibraryMode.FOLDERS -> groupRows(
-                tracks.groupBy { File(it.filePath).parent.orEmpty() }
-            ) { path -> File(path).name.ifBlank { path } }
+            LibraryMode.FOLDERS -> folderRows()
 
             LibraryMode.ALBUMS -> groupRows(
                 tracks.groupBy { albumKey(it) }
@@ -435,8 +494,36 @@ class MusicLibraryActivity : AppCompatActivity() {
             ) { it }
 
             LibraryMode.PLAYLISTS -> playlistRows()
+
+            LibraryMode.VIDEOS -> videoFolderRows()
         }
     }
+
+    /**
+     * Combined folders view shown when the player/library opens: every song
+     * folder followed by every video folder. Video folders carry a prefixed
+     * key so a folder holding both media types still gets two distinct rows.
+     */
+    private fun folderRows(): List<LibraryRow> {
+        val songFolders = groupRows(
+            tracks.groupBy { File(it.filePath).parent.orEmpty() }
+        ) { path -> File(path).name.ifBlank { path } }
+        return songFolders + videoFolderRows()
+    }
+
+    private fun videoFolderRows(): List<LibraryRow> =
+        videos.groupBy { File(it.filePath).parent.orEmpty() }
+            .entries
+            .sortedBy { entry ->
+                File(entry.key).name.ifBlank { entry.key }.lowercase()
+            }
+            .map { entry ->
+                LibraryRow.Group(
+                    VIDEO_FOLDER_KEY_PREFIX + entry.key,
+                    File(entry.key).name.ifBlank { entry.key },
+                    getString(R.string.music_library_videos_count, entry.value.size)
+                )
+            }
 
     private fun groupRows(
         grouped: Map<String, List<LibraryTrack>>,
@@ -471,6 +558,40 @@ class MusicLibraryActivity : AppCompatActivity() {
         LibraryMode.ARTISTS -> tracks.filter { artistKey(it) == key }
         LibraryMode.PLAYLISTS -> playlistSongs(key)
         LibraryMode.TRACKS -> emptyList()
+        LibraryMode.VIDEOS -> emptyList()
+    }
+
+    private fun filteredVideos(folderPath: String): List<LibraryVideo> =
+        videos.filter { File(it.filePath).parent.orEmpty() == folderPath }
+
+    private fun videoSubtitle(video: LibraryVideo): String {
+        val folder = File(video.filePath).parentFile?.name.orEmpty()
+        val duration = formatDurationMs(video.durationMs)
+        return listOf(folder, duration)
+            .filter { it.isNotBlank() && it != "0:00" }
+            .joinToString(" \u2022 ")
+    }
+
+    /** Opens a video in the video preview with its folder siblings for paging. */
+    private fun playVideo(video: LibraryVideo) {
+        val siblingsInFolder = filteredVideos(File(video.filePath).parent.orEmpty())
+            .sortedBy { it.title.lowercase() }
+        val mediaItems = siblingsInFolder.map { item ->
+            MediaPreviewItem(
+                path = LocalAppPath(File(item.filePath)),
+                mimeType = MimeType(item.mimeType.ifBlank { "video/*" }),
+                displayName = item.title.ifBlank { File(item.filePath).name }
+            )
+        }
+        val current = mediaItems.firstOrNull {
+            it.path == LocalAppPath(File(video.filePath))
+        } ?: mediaItems.firstOrNull() ?: return
+        val intent = MediaPreviewIntents.create(this, current, mediaItems)
+        if (intent == null) {
+            Toast.makeText(this, R.string.media_preview_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        startActivity(intent)
     }
 
     private fun playlistSongs(key: String): List<LibraryTrack> {
@@ -506,14 +627,22 @@ class MusicLibraryActivity : AppCompatActivity() {
     private fun onRowClicked(row: LibraryRow) {
         when (row) {
             is LibraryRow.Song -> playSongs(adapter.currentSongs(), row.track)
+            is LibraryRow.Video -> playVideo(row.video)
             is LibraryRow.Group -> {
-                groupFilterKey = row.key
+                if (row.key.startsWith(VIDEO_FOLDER_KEY_PREFIX)) {
+                    mode = LibraryMode.VIDEOS
+                    groupFilterKey = row.key.removePrefix(VIDEO_FOLDER_KEY_PREFIX)
+                    refreshChips()
+                } else {
+                    groupFilterKey = row.key
+                }
                 updateContent()
             }
         }
     }
 
     private fun onRowLongClicked(row: LibraryRow): Boolean = when (row) {
+        is LibraryRow.Video -> false
         is LibraryRow.Song -> {
             showTrackOptions(row.track)
             true
@@ -769,6 +898,68 @@ class MusicLibraryActivity : AppCompatActivity() {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    private fun loadVideos() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val loaded = queryVideos()
+            withContext(Dispatchers.Main) {
+                videos = loaded
+                updateContent()
+            }
+        }
+    }
+
+    private fun queryVideos(): List<LibraryVideo> {
+        if (!hasVideoPermission()) return emptyList()
+        val result = mutableListOf<LibraryVideo>()
+        runCatching {
+            val projection = arrayOf(
+                MediaStore.Video.Media.TITLE,
+                MediaStore.Video.Media.DURATION,
+                MediaStore.Video.Media.DATA,
+                MediaStore.Video.Media.MIME_TYPE
+            )
+            contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${MediaStore.Video.Media.TITLE} ASC"
+            )?.use { cursor ->
+                val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.TITLE)
+                val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
+                val mimeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.MIME_TYPE)
+                while (cursor.moveToNext()) {
+                    val path = cursor.getString(dataColumn).orEmpty()
+                    if (path.isBlank()) continue
+                    result += LibraryVideo(
+                        title = cursor.getString(titleColumn).orEmpty()
+                            .ifBlank { File(path).name },
+                        durationMs = cursor.getLong(durationColumn),
+                        filePath = path,
+                        mimeType = cursor.getString(mimeColumn).orEmpty().ifBlank { "video/*" }
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    private fun videoPermission(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_VIDEO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+    private fun hasVideoPermission(): Boolean {
+        if (Environment.isExternalStorageManager()) return true
+        return ContextCompat.checkSelfPermission(
+            this,
+            videoPermission()
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
@@ -848,6 +1039,11 @@ class MusicLibraryActivity : AppCompatActivity() {
                         subtitle = songSubtitle(row.track)
                     }
 
+                    is LibraryRow.Video -> {
+                        title = row.video.title
+                        subtitle = videoSubtitle(row.video)
+                    }
+
                     is LibraryRow.Group -> {
                         title = row.title
                         subtitle = row.subtitle
@@ -870,5 +1066,6 @@ class MusicLibraryActivity : AppCompatActivity() {
         const val FAVORITES_KEY = "__favorites__"
         const val RECENT_KEY = "__recent__"
         const val RESCAN_DEBOUNCE_MS = 800L
+        const val VIDEO_FOLDER_KEY_PREFIX = "__video__:"
     }
 }
