@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<!-- Poweramp-style layout: full-bleed artwork with rings visualizer, waveform seek bar,
-     5-button transport. All view ids kept from the previous layout so wiring is unchanged. -->
+<!-- Poweramp-style layout (design 1): full-bleed flexible artwork with rings
+     visualizer, waveform seek bar, shuffle/prev/play/next/repeat transport row
+     and EQ/FX/Pitch/Sleep chips at the bottom. The artwork takes the remaining
+     height (layout weight) instead of a fixed dp height inside a ScrollView,
+     so every transport control is always on screen without scrolling.
+     All view ids kept from the previous layout so wiring is unchanged. -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -22,21 +26,16 @@
         android:background="#660A2E42"
         android:visibility="gone" />
 
-    <ScrollView
-        android:id="@+id/playerScrollView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
-
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:orientation="vertical">
 
         <FrameLayout
             android:id="@+id/artworkContainer"
             android:layout_width="match_parent"
-            android:layout_height="300dp">
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
             <androidx.viewpager2.widget.ViewPager2
                 android:id="@+id/artworkPager"
@@ -157,8 +156,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:orientation="horizontal"
-            android:paddingTop="10dp"
-            android:paddingBottom="2dp" />
+            android:paddingTop="6dp" />
 
         <TextView
             android:id="@+id/positionText"
@@ -172,6 +170,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingStart="22dp"
+            android:paddingTop="2dp"
             android:paddingEnd="22dp">
 
             <TextView
@@ -208,128 +207,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="22dp"
-            android:paddingEnd="22dp"
-            android:paddingBottom="16dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layoutDirection="ltr"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingTop="8dp">
-
-                <ImageButton
-                    android:id="@+id/eqButton"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/audio_fx2_tab_eq"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_audio_equalizer_24dp"
-                    android:tint="@android:color/white" />
-
-                <ImageButton
-                    android:id="@+id/effectsButton"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/audio_player_effects"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_player_effects_sparkles_24dp"
-                    android:tint="@android:color/white" />
-
-                <ImageButton
-                    android:id="@+id/pitchButton"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/audio_fx2_tab_pitch"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_player_pitch_24dp"
-                    android:tint="@android:color/white" />
-
-                <ImageButton
-                    android:id="@+id/sleepButton"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/audio_player_sleep_timer"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_music_home_sleep_24dp"
-                    android:tint="@android:color/white" />
-
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-
-                <ImageButton
-                    android:id="@+id/repeatButton"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/audio_player_repeat"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_audio_repeat_24dp"
-                    android:tint="@android:color/white" />
-
-                <ImageButton
-                    android:id="@+id/shuffleButton"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/audio_player_shuffle"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_audio_shuffle_24dp"
-                    android:tint="@android:color/white" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layoutDirection="ltr"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingTop="2dp">
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_music_more_volume_24dp"
-                    android:tint="@android:color/white" />
-
-                <SeekBar
-                    android:id="@+id/volumeSeekBar"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:contentDescription="@string/sound_effects_volume"
-                    android:max="100"
-                    android:progress="100"
-                    android:progressDrawable="@drawable/player_seek_progress"
-                    android:splitTrack="false"
-                    android:thumb="@drawable/player_seek_thumb"
-                    android:thumbOffset="0dp" />
-
-                <TextView
-                    android:id="@+id/volumePercentText"
-                    android:layout_width="42dp"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:text="100%"
-                    android:textColor="#CCFFFFFF"
-                    android:textSize="12sp" />
-            </LinearLayout>
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="10dp">
 
             <com.wisso.wizefiles.feature.playback.WaveformSeekBar
                 android:id="@+id/seekBar"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="4dp"
                 android:contentDescription="@string/audio_player_seek" />
 
             <LinearLayout
@@ -389,67 +275,193 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layoutDirection="ltr"
-                android:gravity="center"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingTop="4dp">
 
                 <ImageButton
+                    android:id="@+id/shuffleButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/audio_player_shuffle"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_audio_shuffle_24dp"
+                    android:tint="@android:color/white" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+
+                <ImageButton
                     android:id="@+id/seekBackwardButton"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/audio_player_seek_back"
-                    android:padding="13dp"
+                    android:padding="8dp"
                     android:src="@drawable/ic_audio_seek_back_24dp"
                     android:tint="@android:color/white"
                     android:visibility="gone" />
 
                 <ImageButton
                     android:id="@+id/previousButton"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/audio_player_previous"
-                    android:padding="14dp"
+                    android:padding="12dp"
                     android:src="@drawable/ic_audio_previous_24dp"
                     android:tint="@android:color/white" />
 
                 <ImageButton
                     android:id="@+id/playPauseButton"
-                    android:layout_width="76dp"
-                    android:layout_height="76dp"
-                    android:layout_marginStart="12dp"
-                    android:layout_marginEnd="12dp"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
                     android:background="@drawable/player_play_circle_bg"
                     android:contentDescription="@string/audio_player_play"
-                    android:padding="20dp"
+                    android:padding="16dp"
                     android:src="@drawable/ic_audio_play_24dp"
                     android:tint="@android:color/white" />
 
                 <ImageButton
                     android:id="@+id/nextButton"
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/audio_player_next"
-                    android:padding="14dp"
+                    android:padding="12dp"
                     android:src="@drawable/ic_audio_next_24dp"
                     android:tint="@android:color/white" />
 
                 <ImageButton
                     android:id="@+id/seekForwardButton"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/audio_player_seek_forward"
-                    android:padding="13dp"
+                    android:padding="8dp"
                     android:src="@drawable/ic_audio_seek_forward_24dp"
                     android:tint="@android:color/white"
                     android:visibility="gone" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/repeatButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/audio_player_repeat"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_audio_repeat_24dp"
+                    android:tint="@android:color/white" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layoutDirection="ltr"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="2dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_music_more_volume_24dp"
+                    android:tint="@android:color/white" />
+
+                <SeekBar
+                    android:id="@+id/volumeSeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:contentDescription="@string/sound_effects_volume"
+                    android:max="100"
+                    android:progress="100"
+                    android:progressDrawable="@drawable/player_seek_progress"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/player_seek_thumb"
+                    android:thumbOffset="0dp" />
+
+                <TextView
+                    android:id="@+id/volumePercentText"
+                    android:layout_width="40dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:text="100%"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layoutDirection="ltr"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="8dp">
+
+                <ImageButton
+                    android:id="@+id/eqButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="3dp"
+                    android:layout_marginEnd="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/player_chip_bg"
+                    android:contentDescription="@string/audio_fx2_tab_eq"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_audio_equalizer_24dp"
+                    android:tint="@android:color/white" />
+
+                <ImageButton
+                    android:id="@+id/effectsButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="3dp"
+                    android:layout_marginEnd="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/player_chip_bg"
+                    android:contentDescription="@string/audio_player_effects"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_player_effects_sparkles_24dp"
+                    android:tint="@android:color/white" />
+
+                <ImageButton
+                    android:id="@+id/pitchButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="3dp"
+                    android:layout_marginEnd="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/player_chip_bg"
+                    android:contentDescription="@string/audio_fx2_tab_pitch"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_player_pitch_24dp"
+                    android:tint="@android:color/white" />
+
+                <ImageButton
+                    android:id="@+id/sleepButton"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="3dp"
+                    android:layout_marginEnd="3dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/player_chip_bg"
+                    android:contentDescription="@string/audio_player_sleep_timer"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_music_home_sleep_24dp"
+                    android:tint="@android:color/white" />
             </LinearLayout>
         </LinearLayout>
-
     </LinearLayout>
-
-    </ScrollView>
 </FrameLayout>

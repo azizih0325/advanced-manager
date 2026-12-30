@@ -923,14 +923,10 @@ class AudioPlayerActivity : BaseThemedActivity() {
     }
 
     private fun sizeArtworkContainer() {
-        val metrics = resources.displayMetrics
-        val horizontalMarginsPx = (56 * metrics.density).toInt()
-        val widthSize = metrics.widthPixels - horizontalMarginsPx
-        val maxHeight = (metrics.heightPixels * 0.42f).toInt()
-        val size = minOf(widthSize, maxHeight)
-            .coerceAtLeast((160 * metrics.density).toInt())
-        binding.artworkContainer.layoutParams =
-            binding.artworkContainer.layoutParams.apply { height = size }
+        // The artwork now flexes with layout weight (see
+        // activity_audio_player.xml) so the transport row and every other
+        // control stay on screen without scrolling on any display height.
+        // No fixed height is applied at runtime anymore.
     }
 
     private fun updateTransportModesUi() {
