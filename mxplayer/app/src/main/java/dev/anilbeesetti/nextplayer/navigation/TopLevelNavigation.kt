@@ -120,7 +120,7 @@ enum class TopLevelDestination(
     MEDIA(
         MediaPickerRoute(),
         NextIcons.Folder,
-        R.string.folders,
+        R.string.videos,
         TopLevelFabKey.MEDIA,
     ),
     MUSIC(

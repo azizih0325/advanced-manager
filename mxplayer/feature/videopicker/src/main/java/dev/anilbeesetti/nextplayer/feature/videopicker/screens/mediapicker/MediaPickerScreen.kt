@@ -231,7 +231,7 @@ internal fun MediaPickerScreenContent(
         topBar = {
             NextTopAppBar(
                 title = {
-                    val titleText = (state.folderName ?: stringResource(R.string.folders))
+                    val titleText = (state.folderName ?: stringResource(R.string.videos))
                         .takeIf { !selectionManager.isInSelectionMode } ?: ""
                     Text(
                         text = titleText,

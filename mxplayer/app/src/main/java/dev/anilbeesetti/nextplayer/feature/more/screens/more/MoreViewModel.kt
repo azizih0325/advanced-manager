@@ -69,12 +69,6 @@ class MoreViewModel(
 
             is MoreAction.OpenPlaylists -> output.openPlaylists()
 
-            is MoreAction.OpenNetwork -> output.openNetwork()
-
-            is MoreAction.OpenDownloads -> output.openDownloads()
-
-            is MoreAction.OpenMxShare -> output.openMxShare()
-
             is MoreAction.ToggleMakeVideosDefault -> viewModelScope.launch {
                 preferencesRepository.updateApplicationPreferences {
                     it.copy(
@@ -103,9 +97,6 @@ class MoreViewModel(
         val openTrash: () -> Unit,
         val openVault: () -> Unit,
         val openPlaylists: () -> Unit,
-        val openNetwork: () -> Unit,
-        val openDownloads: () -> Unit,
-        val openMxShare: () -> Unit = {},
     )
 }
 
@@ -122,9 +113,6 @@ sealed interface MoreAction {
     data object OpenTrash : MoreAction
     data object OpenVault : MoreAction
     data object OpenPlaylists : MoreAction
-    data object OpenNetwork : MoreAction
-    data object OpenDownloads : MoreAction
-    data object OpenMxShare : MoreAction
     data class ToggleMakeVideosDefault(val enabled: Boolean) : MoreAction
     data class ToggleCustomPopupPlay(val enabled: Boolean) : MoreAction
 }

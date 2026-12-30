@@ -152,18 +152,6 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                     maxItemsInEachRow = 2,
                 ) {
                     ToolGridCard(
-                        title = stringResource(R.string.mx_share),
-                        icon = NextIcons.SwapHoriz,
-                        onClick = { onAction(MoreAction.OpenMxShare) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ToolGridCard(
-                        title = stringResource(R.string.downloads),
-                        icon = NextIcons.Download,
-                        onClick = { onAction(MoreAction.OpenDownloads) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ToolGridCard(
                         title = stringResource(R.string.private_folder),
                         icon = NextIcons.Lock,
                         onClick = { onAction(MoreAction.OpenVault) },
@@ -173,12 +161,6 @@ internal fun MoreScreenContent(state: MoreUiState, onAction: (MoreAction) -> Uni
                         title = stringResource(R.string.video_playlists),
                         icon = NextIcons.Playlist,
                         onClick = { onAction(MoreAction.OpenPlaylists) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    ToolGridCard(
-                        title = stringResource(R.string.local_network),
-                        icon = NextIcons.Network,
-                        onClick = { onAction(MoreAction.OpenNetwork) },
                         modifier = Modifier.weight(1f),
                     )
                     if (supportsTrash) {

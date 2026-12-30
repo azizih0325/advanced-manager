@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
-import android.os.Environment
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -76,9 +75,6 @@ import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.music.MusicMiniPlayerBar
 import dev.anilbeesetti.nextplayer.feature.music.musicNavGraph
-import dev.anilbeesetti.nextplayer.feature.share.navigation.mxShareNavGraph
-import dev.anilbeesetti.nextplayer.feature.share.navigation.navigateToMxShare
-import dev.anilbeesetti.nextplayer.feature.videopicker.navigation.MediaPickerRoute
 import dev.anilbeesetti.nextplayer.navigation.NextNavigationBar
 import dev.anilbeesetti.nextplayer.navigation.NextNavigationRail
 import dev.anilbeesetti.nextplayer.navigation.TopLevelDestination
@@ -87,7 +83,6 @@ import dev.anilbeesetti.nextplayer.navigation.mediaNavGraph
 import dev.anilbeesetti.nextplayer.navigation.moreNavGraph
 import dev.anilbeesetti.nextplayer.navigation.navigationTransition
 import dev.anilbeesetti.nextplayer.navigation.navigationTransitionModifier
-import dev.anilbeesetti.nextplayer.navigation.networkNavGraph
 import dev.anilbeesetti.nextplayer.navigation.openPlaylist
 import dev.anilbeesetti.nextplayer.navigation.playlistNavGraph
 import dev.anilbeesetti.nextplayer.navigation.rememberTopLevelNavState
@@ -187,18 +182,32 @@ class MainActivity : FragmentActivity() {
                             context = this@MainActivity,
                             backStack = mediaStack,
                             onShareVideos = { uris ->
-                                mediaStack.navigateToMxShare(
-                                    uris = uris,
-                                    mimeType = "video/*",
+                                val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                    type = "video/*"
+                                    putParcelableArrayListExtra(
+                                        Intent.EXTRA_STREAM,
+                                        ArrayList(uris),
+                                    )
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                this@MainActivity.startActivity(
+                                    Intent.createChooser(intent, null),
                                 )
                             },
                         )
                         musicNavGraph(
                             backStack = musicStack,
                             onShareAudio = { uris ->
-                                musicStack.navigateToMxShare(
-                                    uris = uris,
-                                    mimeType = "audio/*",
+                                val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                    type = "audio/*"
+                                    putParcelableArrayListExtra(
+                                        Intent.EXTRA_STREAM,
+                                        ArrayList(uris),
+                                    )
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                this@MainActivity.startActivity(
+                                    Intent.createChooser(intent, null),
                                 )
                             },
                         )
@@ -206,28 +215,9 @@ class MainActivity : FragmentActivity() {
                             context = this@MainActivity,
                             backStack = moreStack,
                         )
-                        networkNavGraph(
-                            context = this@MainActivity,
-                            backStack = moreStack,
-                        )
                         moreNavGraph(
                             context = this@MainActivity,
                             backStack = moreStack,
-                            onDownloadsClick = {
-                                val downloadsPath = Environment.getExternalStoragePublicDirectory(
-                                    Environment.DIRECTORY_DOWNLOADS,
-                                ).path
-                                mediaStack.clear()
-                                mediaStack.add(TopLevelDestination.MEDIA.route)
-                                mediaStack.add(MediaPickerRoute(folderId = downloadsPath))
-                                navState.switchTo(TopLevelDestination.MEDIA.route)
-                            },
-                            onMxShareClick = {
-                                moreStack.navigateToMxShare()
-                            },
-                        )
-                        mxShareNavGraph(
-                            onNavigateUp = { navState.currentStack.removeLastIfNotRoot() },
                         )
                         settingsNavGraph(backStack = navState.currentStack)
                     }
