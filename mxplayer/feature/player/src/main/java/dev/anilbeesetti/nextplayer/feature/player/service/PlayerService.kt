@@ -1747,18 +1747,14 @@ class PlayerService : MediaLibraryService() {
         player.addAnalyticsListener(decoderAnalyticsListener)
 
         try {
-            runCatching {
-                androidx.media3.cast.Cast.getSingletonInstance(applicationContext)
-                    .initialize()
-            }
-            val castPlayer = runCatching {
-                androidx.media3.cast.CastPlayer.Builder(applicationContext)
-                    .setLocalPlayer(player)
-                    .build()
-            }.getOrNull()
+            // NOTE: do not wrap the session player in CastPlayer here.
+            // CastPlayer masks COMMAND_SET_VIDEO_SURFACE (androidx/media#764),
+            // so PlayerView can never attach the video surface and videos
+            // stay black while audio keeps playing. Cast support must use
+            // the ReplaceableForwardingPlayer hand-off pattern instead.
             mediaSession = MediaLibraryService.MediaLibrarySession.Builder(
                 this,
-                SkipAwareForwardingPlayer(castPlayer ?: player),
+                SkipAwareForwardingPlayer(player),
                 mediaSessionCallback,
             ).apply {
                 // Some Android 15 ROMs recycle shared artwork when resizing it above 500px.
