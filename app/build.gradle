@@ -231,13 +231,15 @@ dependencies {
     }
     // Android-compatible AOSP apksig port; SHA-256 is enforced by verify-apksig-dependency.sh.
     implementation 'com.github.MuntashirAkon:apksig-android:4.4.0'
-    def bouncy_castle_version = '1.81'
-    implementation "org.bouncycastle:bcprov-jdk15to18:$bouncy_castle_version"
+    // Aligned with the MXPro modules (sshj/bcprov-jdk18on 1.84): the legacy
+    // jdk15to18 artifacts carry the same org.bouncycastle classes and clash.
+    def bouncy_castle_version = '1.84'
+    implementation "org.bouncycastle:bcprov-jdk18on:$bouncy_castle_version"
     implementation ('com.hierynomus:sshj:0.40.0') {
-        exclude group: 'org.bouncycastle', module: 'bcprov-jdk18on'
-        exclude group: 'org.bouncycastle', module: 'bcpkix-jdk18on'
+        exclude group: 'org.bouncycastle', module: 'bcprov-jdk15to18'
+        exclude group: 'org.bouncycastle', module: 'bcpkix-jdk15to18'
     }
-    implementation "org.bouncycastle:bcpkix-jdk15to18:$bouncy_castle_version"
+    implementation "org.bouncycastle:bcpkix-jdk18on:$bouncy_castle_version"
     implementation 'com.leinardi.android:speed-dial:3.3.0'
     implementation 'org.connectbot:jbcrypt:1.0.2'
     implementation ('com.rapid7.client:dcerpc:0.12.13') {
