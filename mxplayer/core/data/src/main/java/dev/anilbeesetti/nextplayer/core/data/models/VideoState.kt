@@ -11,5 +11,6 @@ data class VideoState(
     val externalAudio: List<Uri> = emptyList(),
     val videoScale: Float,
     val subtitleDelayMilliseconds: Long,
+    val audioDelayMilliseconds: Long = 0,
     val subtitleSpeed: Float,
 )

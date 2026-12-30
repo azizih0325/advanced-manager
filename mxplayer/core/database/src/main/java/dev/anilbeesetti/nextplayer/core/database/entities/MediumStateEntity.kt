@@ -28,6 +28,8 @@ data class MediumStateEntity(
     val lastPlayedTime: Long? = null,
     @ColumnInfo(name = "play_count", defaultValue = "0")
     val playCount: Int = 0,
+    @ColumnInfo(name = "audio_delay", defaultValue = "0")
+    val audioDelayMilliseconds: Long = 0,
     @ColumnInfo(name = "duration")
     val duration: Long? = null,
     @ColumnInfo(name = "external_subs")

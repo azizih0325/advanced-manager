@@ -264,6 +264,9 @@ internal fun MusicScreenContent(state: MusicUiState, onAction: (MusicAction) -> 
                         val headerTitle = state.selectedAlbum?.name
                             ?: state.selectedFolder?.name
                             ?: state.selectedPlaylist?.name
+                            ?: state.smartPlaylist?.let { smart ->
+                                stringResource(id = smartPlaylistTitleRes(smart))
+                            }
                             ?: stringResource(R.string.music)
                         if (state.isSearchActive && !isSubViewOpen) {
                             TextField(
@@ -592,6 +595,9 @@ internal fun MusicScreenContent(state: MusicUiState, onAction: (MusicAction) -> 
                                     },
                                     onRenamePlaylistClick = { playlistToRename = it },
                                     onDeletePlaylistClick = { playlistToDelete = it },
+                                    onSmartPlaylistClick = { smart ->
+                                        onAction(MusicAction.SelectSmartPlaylist(smart))
+                                    },
                                 )
                             }
                         }
@@ -779,6 +785,18 @@ internal fun MusicScreenContent(state: MusicUiState, onAction: (MusicAction) -> 
             details = details,
             isLoading = state.isLoadingDetails,
             onDismiss = { onAction(MusicAction.DismissTrackDetails) },
+            onSaveDetails = { title, artist, album, composer, year, trackNumber ->
+                onAction(
+                    MusicAction.SaveTrackDetails(
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        composer = composer,
+                        year = year,
+                        trackNumber = trackNumber,
+                    ),
+                )
+            },
         )
     }
 }
@@ -795,12 +813,18 @@ private fun resolveVisibleTracks(library: AudioLibrary, state: MusicUiState): Li
             state.selectedPlaylist.trackUris.mapNotNull { byUri[it] }
         }
 
+        state.smartPlaylist != null -> smartPlaylistTracks(
+            tracks = library.tracks,
+            playlist = state.smartPlaylist,
+            playStats = state.playStats,
+        )
+
         state.selectedTab == MusicTab.FAVORITES ->
             library.tracks.filter { it.uriString in state.favoriteUris }
 
         else -> library.tracks
     }
-    val sorted = if (state.selectedPlaylist != null) {
+    val sorted = if (state.selectedPlaylist != null || state.smartPlaylist != null) {
         base
     } else {
         sortAudioTracks(
@@ -937,6 +961,7 @@ private fun MusicLibraryTabsContent(
     onCreatePlaylistClick: () -> Unit,
     onRenamePlaylistClick: (AudioPlaylistSummary) -> Unit,
     onDeletePlaylistClick: (AudioPlaylistSummary) -> Unit,
+    onSmartPlaylistClick: (SmartPlaylist) -> Unit,
 ) {
     val query = state.searchQuery.trim()
     when (state.selectedTab) {
@@ -1086,6 +1111,10 @@ private fun MusicLibraryTabsContent(
                 onPlayPlaylist = onPlayPlaylist,
                 onRenamePlaylistClick = onRenamePlaylistClick,
                 onDeletePlaylistClick = onDeletePlaylistClick,
+                tracks = library.tracks,
+                playStats = state.playStats,
+                activeSmartPlaylist = state.smartPlaylist,
+                onSmartPlaylistClick = onSmartPlaylistClick,
             )
         }
 
@@ -1133,6 +1162,10 @@ private fun AudioPlaylistsTabContent(
     onPlayPlaylist: (AudioPlaylistSummary) -> Unit,
     onRenamePlaylistClick: (AudioPlaylistSummary) -> Unit,
     onDeletePlaylistClick: (AudioPlaylistSummary) -> Unit,
+    tracks: List<AudioTrack>,
+    playStats: Map<String, AudioPlayStat>,
+    activeSmartPlaylist: SmartPlaylist?,
+    onSmartPlaylistClick: (SmartPlaylist) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1184,6 +1217,28 @@ private fun AudioPlaylistsTabContent(
             }
         }
 
+        item(key = "smart_playlists_header") {
+            Text(
+                text = stringResource(R.string.smart_playlists),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MxMutedText,
+                modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+            )
+        }
+        items(
+            items = SmartPlaylist.entries,
+            key = { smart -> "smart_playlist_$smart" },
+        ) { smartPlaylist ->
+            SmartPlaylistRow(
+                playlist = smartPlaylist,
+                tracks = tracks,
+                playStats = playStats,
+                isActive = smartPlaylist == activeSmartPlaylist,
+                onClick = { onSmartPlaylistClick(smartPlaylist) },
+            )
+        }
+
         if (playlists.isEmpty()) {
             item(key = "empty_playlists") {
                 MusicEmptyState(
@@ -1206,6 +1261,81 @@ private fun AudioPlaylistsTabContent(
                     onPlay = { onPlayPlaylist(playlist) },
                     onRename = { onRenamePlaylistClick(playlist) },
                     onDelete = { onDeletePlaylistClick(playlist) },
+                )
+            }
+        }
+    }
+}
+
+private fun smartPlaylistTitleRes(playlist: SmartPlaylist): Int = when (playlist) {
+    SmartPlaylist.EVERGREEN -> R.string.smart_evergreen
+    SmartPlaylist.LONG_TRACKS -> R.string.smart_long_tracks
+    SmartPlaylist.SHORT_TRACKS -> R.string.smart_short_tracks
+}
+
+@Composable
+private fun SmartPlaylistRow(
+    playlist: SmartPlaylist,
+    tracks: List<AudioTrack>,
+    playStats: Map<String, AudioPlayStat>,
+    isActive: Boolean,
+    onClick: () -> Unit,
+) {
+    val count = smartPlaylistTracks(
+        tracks = tracks,
+        playlist = playlist,
+        playStats = playStats,
+    ).size
+    val icon = when (playlist) {
+        SmartPlaylist.EVERGREEN -> NextIcons.Favorite
+        SmartPlaylist.LONG_TRACKS -> NextIcons.Timer
+        SmartPlaylist.SHORT_TRACKS -> NextIcons.History
+    }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        color = if (isActive) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        } else {
+            MxCardSurface
+        },
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = 14.dp,
+                vertical = 12.dp,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(id = smartPlaylistTitleRes(playlist)),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                )
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MxMutedText,
                 )
             }
         }

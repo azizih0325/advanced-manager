@@ -64,6 +64,13 @@ class PlayerPreferencesViewModel(
                 updateShakeToSkipCooldown(seconds = action.value)
 
             is PlayerPreferencesUiEvent.ToggleReplayGain -> toggleReplayGain()
+            is PlayerPreferencesUiEvent.ToggleOnlineLyrics -> toggleOnlineLyrics()
+            is PlayerPreferencesUiEvent.ToggleLoudnessScan -> toggleLoudnessScan()
+            is PlayerPreferencesUiEvent.ToggleScrobble -> toggleScrobble()
+            is PlayerPreferencesUiEvent.UpdateListenBrainzToken ->
+                updateListenBrainzToken(token = action.token)
+            is PlayerPreferencesUiEvent.UpdateOpensubtitlesApiKey ->
+                updateOpensubtitlesApiKey(token = action.token)
 
             is PlayerPreferencesUiEvent.UpdateCrossfadeSeconds ->
                 updateCrossfadeSeconds(seconds = action.value)
@@ -171,6 +178,46 @@ class PlayerPreferencesViewModel(
         }
     }
 
+    private fun toggleOnlineLyrics() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(onlineLyricsEnabled = !it.onlineLyricsEnabled)
+            }
+        }
+    }
+
+    private fun toggleLoudnessScan() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(loudnessScanEnabled = !it.loudnessScanEnabled)
+            }
+        }
+    }
+
+    private fun toggleScrobble() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(scrobbleEnabled = !it.scrobbleEnabled)
+            }
+        }
+    }
+
+    private fun updateListenBrainzToken(token: String) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(listenBrainzToken = token)
+            }
+        }
+    }
+
+    private fun updateOpensubtitlesApiKey(token: String) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(opensubtitlesApiKey = token)
+            }
+        }
+    }
+
     private fun updateCrossfadeSeconds(seconds: Int) {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
@@ -246,6 +293,8 @@ sealed interface PlayerPreferenceDialog {
     data object ResumeDialog : PlayerPreferenceDialog
     data object PlayerScreenOrientationDialog : PlayerPreferenceDialog
     data object ControlButtonsDialog : PlayerPreferenceDialog
+    data object ListenBrainzTokenDialog : PlayerPreferenceDialog
+    data object OpenSubtitlesKeyDialog : PlayerPreferenceDialog
 }
 
 sealed interface PlayerPreferencesUiEvent {
@@ -261,6 +310,11 @@ sealed interface PlayerPreferencesUiEvent {
     data object ToggleShakeToSkip : PlayerPreferencesUiEvent
     data class UpdateShakeToSkipCooldown(val value: Int) : PlayerPreferencesUiEvent
     data object ToggleReplayGain : PlayerPreferencesUiEvent
+    data object ToggleOnlineLyrics : PlayerPreferencesUiEvent
+    data object ToggleLoudnessScan : PlayerPreferencesUiEvent
+    data object ToggleScrobble : PlayerPreferencesUiEvent
+    data class UpdateListenBrainzToken(val token: String) : PlayerPreferencesUiEvent
+    data class UpdateOpensubtitlesApiKey(val token: String) : PlayerPreferencesUiEvent
     data class UpdateCrossfadeSeconds(val value: Int) : PlayerPreferencesUiEvent
     data object ToggleRememberBrightnessLevel : PlayerPreferencesUiEvent
     data object ToggleRememberSelections : PlayerPreferencesUiEvent

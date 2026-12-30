@@ -34,6 +34,7 @@ private const val MEDIA_METADATA_AUDIO_TRACK_INDEX_KEY = "audio_track_index"
 private const val MEDIA_METADATA_SUBTITLE_TRACK_INDEX_KEY = "subtitle_track_index"
 private const val MEDIA_METADATA_VIDEO_ZOOM_KEY = "media_metadata_video_zoom"
 private const val MEDIA_METADATA_SUBTITLE_DELAY_KEY = "media_metadata_subtitle_delay"
+private const val MEDIA_METADATA_AUDIO_DELAY_KEY = "media_metadata_audio_delay"
 private const val MEDIA_METADATA_SUBTITLE_SPEED_KEY = "media_metadata_subtitle_speed"
 private const val MEDIA_METADATA_VIDEO_DECODER_MODE_KEY = "media_metadata_video_decoder_mode"
 private const val MEDIA_METADATA_AUDIO_DECODER_MODE_KEY = "media_metadata_audio_decoder_mode"
@@ -45,6 +46,7 @@ private fun Bundle.setExtras(
     audioTrackIndex: Int?,
     subtitleTrackIndex: Int?,
     subtitleDelayMilliseconds: Long? = null,
+    audioDelayMilliseconds: Long? = null,
     subtitleSpeed: Float? = null,
     videoDecoderMode: DecoderMode? = null,
     audioDecoderMode: DecoderMode? = null,
@@ -80,6 +82,12 @@ private fun Bundle.setExtras(
             it,
         )
     }
+    audioDelayMilliseconds?.let {
+        putLong(
+            MEDIA_METADATA_AUDIO_DELAY_KEY,
+            it,
+        )
+    }
     subtitleSpeed?.let {
         putFloat(
             MEDIA_METADATA_SUBTITLE_SPEED_KEY,
@@ -112,6 +120,7 @@ fun MediaMetadata.Builder.setExtras(
     audioTrackIndex: Int? = null,
     subtitleTrackIndex: Int? = null,
     subtitleDelayMilliseconds: Long? = null,
+    audioDelayMilliseconds: Long? = null,
     subtitleSpeed: Float? = null,
     videoDecoderMode: DecoderMode? = null,
     audioDecoderMode: DecoderMode? = null,
@@ -123,6 +132,7 @@ fun MediaMetadata.Builder.setExtras(
         audioTrackIndex = audioTrackIndex,
         subtitleTrackIndex = subtitleTrackIndex,
         subtitleDelayMilliseconds = subtitleDelayMilliseconds,
+        audioDelayMilliseconds = audioDelayMilliseconds,
         subtitleSpeed = subtitleSpeed,
         videoDecoderMode = videoDecoderMode,
         audioDecoderMode = audioDecoderMode,
@@ -160,6 +170,12 @@ val MediaMetadata.subtitleDelayMilliseconds: Long?
             .takeIf { containsKey(MEDIA_METADATA_SUBTITLE_DELAY_KEY) }
     }
 
+val MediaMetadata.audioDelayMilliseconds: Long?
+    get() = extras?.run {
+        getLong(MEDIA_METADATA_AUDIO_DELAY_KEY)
+            .takeIf { containsKey(MEDIA_METADATA_AUDIO_DELAY_KEY) }
+    }
+
 val MediaMetadata.subtitleSpeed: Float?
     get() = extras?.run {
         getFloat(MEDIA_METADATA_SUBTITLE_SPEED_KEY)
@@ -179,6 +195,7 @@ fun MediaItem.copy(
     audioTrackIndex: Int? = this.mediaMetadata.audioTrackIndex,
     subtitleTrackIndex: Int? = this.mediaMetadata.subtitleTrackIndex,
     subtitleDelayMilliseconds: Long? = this.mediaMetadata.subtitleDelayMilliseconds,
+    audioDelayMilliseconds: Long? = this.mediaMetadata.audioDelayMilliseconds,
     subtitleSpeed: Float? = this.mediaMetadata.subtitleSpeed,
     videoDecoderMode: DecoderMode? = this.mediaMetadata.videoDecoderMode,
     audioDecoderMode: DecoderMode? = this.mediaMetadata.audioDecoderMode,
@@ -193,6 +210,7 @@ fun MediaItem.copy(
                 audioTrackIndex = audioTrackIndex,
                 subtitleTrackIndex = subtitleTrackIndex,
                 subtitleDelayMilliseconds = subtitleDelayMilliseconds,
+                audioDelayMilliseconds = audioDelayMilliseconds,
                 subtitleSpeed = subtitleSpeed,
                 videoDecoderMode = videoDecoderMode,
                 audioDecoderMode = audioDecoderMode,

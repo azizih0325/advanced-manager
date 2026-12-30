@@ -18,6 +18,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.common.util.UnstableApi
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -120,6 +121,18 @@ internal class PlayerKeyInputState(
             if (player.isPlaying) player.pause() else player.play()
         }
 
+        fun stepFrame(direction: Int) {
+            val frameRate = (player as? ExoPlayer)?.videoFormat?.frameRate ?: 0f
+            val stepMs = if (frameRate > 0f) {
+                (1_000f / frameRate).toLong().coerceAtLeast(1L)
+            } else {
+                34L
+            }
+            player.pause()
+            seekBy(deltaMs = stepMs * direction)
+            controls.showControls()
+        }
+
         return when (keyEvent.key) {
             Key.MediaPlayPause, Key.Spacebar -> {
                 togglePlayPause()
@@ -160,6 +173,16 @@ internal class PlayerKeyInputState(
             Key.MediaPrevious -> {
                 player.seekToPrevious()
                 controls.showControls()
+                true
+            }
+
+            Key.Period -> {
+                stepFrame(direction = 1)
+                true
+            }
+
+            Key.Comma -> {
+                stepFrame(direction = -1)
                 true
             }
 

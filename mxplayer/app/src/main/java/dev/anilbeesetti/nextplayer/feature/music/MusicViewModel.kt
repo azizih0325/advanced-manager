@@ -52,6 +52,30 @@ enum class MusicTab {
     FAVORITES,
 }
 
+enum class SmartPlaylist {
+    EVERGREEN,
+    LONG_TRACKS,
+    SHORT_TRACKS,
+}
+
+internal fun smartPlaylistTracks(
+    tracks: List<AudioTrack>,
+    playlist: SmartPlaylist,
+    playStats: Map<String, AudioPlayStat>,
+): List<AudioTrack> = when (playlist) {
+    SmartPlaylist.EVERGREEN -> tracks
+        .filter { track -> (playStats[track.uriString]?.playCount ?: 0) > 0 }
+        .sortedByDescending { track -> playStats[track.uriString]?.playCount ?: 0 }
+
+    SmartPlaylist.LONG_TRACKS -> tracks.filter { track ->
+        track.duration >= 6 * 60_000L
+    }
+
+    SmartPlaylist.SHORT_TRACKS -> tracks.filter { track ->
+        track.duration in 1L..(2 * 60_000L + 30_000L)
+    }
+}
+
 data class MusicUiState(
     val libraryState: DataState<AudioLibrary> = DataState.Loading,
     val selectedTab: MusicTab = MusicTab.TRACKS,
@@ -65,6 +89,7 @@ data class MusicUiState(
     val playlists: List<AudioPlaylistSummary> = emptyList(),
     val favoriteUris: Set<String> = emptySet(),
     val playStats: Map<String, AudioPlayStat> = emptyMap(),
+    val smartPlaylist: SmartPlaylist? = null,
     val selectedTrackUris: Set<String> = emptySet(),
     val playbackState: MusicPlaybackState = MusicPlaybackState(),
     val addToPlaylistTargetUris: List<String>? = null,
@@ -87,6 +112,7 @@ sealed interface MusicAction {
     data class SelectAlbum(val album: AudioAlbum?) : MusicAction
     data class SelectFolder(val folder: AudioFolder?) : MusicAction
     data class SelectPlaylist(val playlistId: Long?) : MusicAction
+    data class SelectSmartPlaylist(val playlist: SmartPlaylist) : MusicAction
     data class PlayTrack(val tracks: List<AudioTrack>, val index: Int) : MusicAction
     data object TogglePlayPause : MusicAction
     data class PlayPlaylist(val playlistId: Long) : MusicAction
@@ -111,6 +137,14 @@ sealed interface MusicAction {
     data object ConfirmDeleteTracks : MusicAction
     data object DismissDeleteConfirmation : MusicAction
     data class ShowTrackDetails(val track: AudioTrack) : MusicAction
+    data class SaveTrackDetails(
+        val title: String,
+        val artist: String,
+        val album: String,
+        val composer: String,
+        val year: Int,
+        val trackNumber: Int,
+    ) : MusicAction
     data object DismissTrackDetails : MusicAction
     data object ClearStatusMessage : MusicAction
 }
@@ -225,6 +259,7 @@ class MusicViewModel(
             is MusicAction.SelectAlbum -> stateInternal.update {
                 it.copy(
                     selectedAlbum = action.album,
+                    smartPlaylist = null,
                     selectedTrackUris = emptySet(),
                 )
             }
@@ -232,6 +267,7 @@ class MusicViewModel(
             is MusicAction.SelectFolder -> stateInternal.update {
                 it.copy(
                     selectedFolder = action.folder,
+                    smartPlaylist = null,
                     selectedTrackUris = emptySet(),
                 )
             }
@@ -239,6 +275,24 @@ class MusicViewModel(
             is MusicAction.SelectPlaylist -> stateInternal.update {
                 it.copy(
                     selectedPlaylistId = action.playlistId,
+                    smartPlaylist = null,
+                    selectedTrackUris = emptySet(),
+                )
+            }
+
+            is MusicAction.SelectSmartPlaylist -> stateInternal.update { current ->
+                val nextPlaylist = if (current.smartPlaylist == action.playlist) {
+                    null
+                } else {
+                    action.playlist
+                }
+                current.copy(
+                    smartPlaylist = nextPlaylist,
+                    selectedTab = if (nextPlaylist != null) {
+                        MusicTab.TRACKS
+                    } else {
+                        current.selectedTab
+                    },
                     selectedTrackUris = emptySet(),
                 )
             }
@@ -502,6 +556,53 @@ class MusicViewModel(
                             )
                         } else {
                             current
+                        }
+                    }
+                }
+            }
+
+            is MusicAction.SaveTrackDetails -> {
+                val currentTrack = stateInternal.value.trackDetailsDialog?.track
+                if (currentTrack != null) {
+                    viewModelScope.launch {
+                        val saved = audioRepository.updateAudioTrackMetadata(
+                            track = currentTrack,
+                            title = action.title,
+                            artist = action.artist,
+                            album = action.album,
+                            composer = action.composer,
+                            year = action.year,
+                            trackNumber = action.trackNumber,
+                        )
+                        val updatedTrack = if (saved) {
+                            currentTrack.copy(
+                                title = action.title,
+                                artist = action.artist,
+                                album = action.album,
+                                composer = action.composer,
+                                year = action.year,
+                                trackNumber = action.trackNumber,
+                            )
+                        } else {
+                            currentTrack
+                        }
+                        val refreshed = if (saved) {
+                            audioRepository.getAudioTrackDetails(updatedTrack)
+                        } else {
+                            null
+                        }
+                        stateInternal.update { current ->
+                            current.copy(
+                                trackDetailsDialog = refreshed
+                                    ?: current.trackDetailsDialog,
+                                statusMessage = context.getString(
+                                    if (saved) {
+                                        R.string.track_details_saved
+                                    } else {
+                                        R.string.track_details_save_failed
+                                    },
+                                ),
+                            )
                         }
                     }
                 }

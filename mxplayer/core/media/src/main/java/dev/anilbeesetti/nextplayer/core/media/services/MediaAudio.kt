@@ -19,4 +19,8 @@ data class MediaAudio(
     val dateModified: Long,
     val dateAdded: Long,
     val mimeType: String,
+    val year: Int = 0,
+    val composer: String = "",
+    val trackNumber: Int = 0,
+    val discNumber: Int = 0,
 )

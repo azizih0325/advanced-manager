@@ -13,5 +13,6 @@ fun MediumStateEntity.toVideoState(): VideoState = VideoState(
     externalAudio = UriListConverter.fromStringToList(urlString = externalAudio),
     videoScale = videoScale,
     subtitleDelayMilliseconds = subtitleDelayMilliseconds,
+    audioDelayMilliseconds = audioDelayMilliseconds,
     subtitleSpeed = subtitleSpeed,
 )

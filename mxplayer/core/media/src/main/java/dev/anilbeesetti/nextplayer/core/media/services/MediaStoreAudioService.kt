@@ -51,6 +51,9 @@ class MediaStoreAudioService(
             MediaStore.Audio.Media.DATE_MODIFIED,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.MIME_TYPE,
+            "year",
+            "composer",
+            "track",
         )
     }
 
@@ -160,6 +163,9 @@ class MediaStoreAudioService(
         }
         val dateAddedIndex = getColumnIndex(MediaStore.Audio.Media.DATE_ADDED).takeIf { it >= 0 }
         val mimeTypeIndex = getColumnIndex(MediaStore.Audio.Media.MIME_TYPE).takeIf { it >= 0 }
+        val yearIndex = getColumnIndex("year").takeIf { it >= 0 }
+        val composerIndex = getColumnIndex("composer").takeIf { it >= 0 }
+        val trackIndex = getColumnIndex("track").takeIf { it >= 0 }
 
         val path = getString(dataIndex) ?: return null
         val file = File(path)
@@ -222,6 +228,16 @@ class MediaStoreAudioService(
             dateModified = dateModifiedIndex?.let { getLong(it) } ?: 0L,
             dateAdded = dateAddedIndex?.let { getLong(it) } ?: 0L,
             mimeType = mimeTypeIndex?.let { getString(it) } ?: "audio/*",
+            year = yearIndex?.let { getInt(it) } ?: 0,
+            composer = composerIndex?.let { getString(it) } ?: "",
+            trackNumber = trackIndex?.let { rawTrack ->
+                val value = getInt(rawTrack)
+                if (value >= 1000) value % 1000 else value
+            } ?: 0,
+            discNumber = trackIndex?.let { rawTrack ->
+                val value = getInt(rawTrack)
+                if (value >= 1000) value / 1000 else 0
+            } ?: 0,
         )
     }
 }

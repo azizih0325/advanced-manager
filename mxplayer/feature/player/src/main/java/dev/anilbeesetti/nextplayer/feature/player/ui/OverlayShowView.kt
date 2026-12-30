@@ -29,6 +29,7 @@ fun BoxScope.OverlayShowView(
     onSelectAudioClick: () -> Unit = {},
     onSubtitleOptionEvent: (SubtitleOptionsEvent) -> Unit = {},
     onVideoContentScaleChanged: (VideoContentScale) -> Unit = {},
+    opensubtitlesApiKey: String = "",
 ) {
     Box(
         modifier = Modifier
@@ -63,6 +64,7 @@ fun BoxScope.OverlayShowView(
         onSelectSubtitleClick = onSelectSubtitleClick,
         onEvent = onSubtitleOptionEvent,
         onDismiss = onDismiss,
+        opensubtitlesApiKey = opensubtitlesApiKey,
     )
 
     PlaybackSpeedSelectorView(

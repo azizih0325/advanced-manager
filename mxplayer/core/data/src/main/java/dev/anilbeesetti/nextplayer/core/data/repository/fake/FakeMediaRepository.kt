@@ -65,6 +65,11 @@ class FakeMediaRepository : MediaRepository {
 
     override fun observePlayStats(): Flow<Map<String, AudioPlayStat>> = flowOf(emptyMap())
 
+    override suspend fun getPlaybackPosition(uri: String): Long = 0L
+
+    override suspend fun updateMediumAudioDelay(uri: String, audioDelayMilliseconds: Long) {
+    }
+
     override suspend fun updateMediumPosition(uri: String, position: Long) {
     }
 

@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -455,10 +456,29 @@ internal fun AudioTrackDetailsDialog(
     details: AudioTrackDetails,
     isLoading: Boolean,
     onDismiss: () -> Unit,
+    onSaveDetails: (
+        title: String,
+        artist: String,
+        album: String,
+        composer: String,
+        year: Int,
+        trackNumber: Int,
+    ) -> Unit = { _, _, _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     val track = details.track
     val pathValue = track.path.ifBlank { track.uriString }
+    var showEditor by remember { mutableStateOf(false) }
+    var editTitle by remember(track.uriString) { mutableStateOf(track.title) }
+    var editArtist by remember(track.uriString) { mutableStateOf(track.artist) }
+    var editAlbum by remember(track.uriString) { mutableStateOf(track.album) }
+    var editComposer by remember(track.uriString) { mutableStateOf(track.composer) }
+    var editYear by remember(track.uriString) {
+        mutableStateOf(if (track.year > 0) track.year.toString() else "")
+    }
+    var editTrackNumber by remember(track.uriString) {
+        mutableStateOf(if (track.trackNumber > 0) track.trackNumber.toString() else "")
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MxCardSurface,
@@ -534,10 +554,44 @@ internal fun AudioTrackDetailsDialog(
                         value = channelDesc,
                     )
                 }
+                if (track.year > 0) {
+                    DetailRow(
+                        label = stringResource(R.string.year),
+                        value = track.year.toString(),
+                    )
+                }
+                if (track.composer.isNotBlank()) {
+                    DetailRow(
+                        label = stringResource(R.string.composer),
+                        value = track.composer,
+                    )
+                }
+                if (track.trackNumber > 0) {
+                    val trackLabel = if (track.discNumber > 0) {
+                        "${track.discNumber}-${track.trackNumber}"
+                    } else {
+                        track.trackNumber.toString()
+                    }
+                    DetailRow(
+                        label = stringResource(R.string.track_number),
+                        value = trackLabel,
+                    )
+                }
+                details.genre?.takeIf { it.isNotBlank() }?.let { genre ->
+                    DetailRow(
+                        label = stringResource(R.string.genre),
+                        value = genre,
+                    )
+                }
                 Spacer(modifier = Modifier.height(2.dp))
             }
         },
         confirmButton = {
+            if (track.id > 0L) {
+                TextButton(onClick = { showEditor = true }) {
+                    Text(stringResource(R.string.edit_track_details))
+                }
+            }
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.okay))
             }
@@ -569,7 +623,93 @@ internal fun AudioTrackDetailsDialog(
             }
         },
     )
+    if (showEditor) {
+        AlertDialog(
+            onDismissRequest = { showEditor = false },
+            containerColor = MxCardSurface,
+            title = {
+                Text(
+                    text = stringResource(R.string.edit_track_details),
+                    color = Color.White,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = editTitle,
+                        onValueChange = { editTitle = it },
+                        label = { Text(stringResource(R.string.title)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editArtist,
+                        onValueChange = { editArtist = it },
+                        label = { Text(stringResource(R.string.artist)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editAlbum,
+                        onValueChange = { editAlbum = it },
+                        label = { Text(stringResource(R.string.album)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editComposer,
+                        onValueChange = { editComposer = it },
+                        label = { Text(stringResource(R.string.composer)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editYear,
+                        onValueChange = { editYear = it.filter { ch -> ch.isDigit() } },
+                        label = { Text(stringResource(R.string.year)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editTrackNumber,
+                        onValueChange = { editTrackNumber = it.filter { ch -> ch.isDigit() } },
+                        label = { Text(stringResource(R.string.track_number)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onSaveDetails(
+                            editTitle.trim(),
+                            editArtist.trim(),
+                            editAlbum.trim(),
+                            editComposer.trim(),
+                            editYear.toIntOrNull() ?: 0,
+                            editTrackNumber.toIntOrNull() ?: 0,
+                        )
+                        showEditor = false
+                    },
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditor = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
 }
+
 
 @Composable
 private fun DetailRow(label: String, value: String) {

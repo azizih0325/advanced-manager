@@ -326,7 +326,11 @@ fun MusicMiniPlayerBar(
         }
         LaunchedEffect(track.uriString, playerPreferences.nowPlayingLyricsEnabled) {
             lyrics = if (playerPreferences.nowPlayingLyricsEnabled) {
-                loadSidecarLyrics(track)
+                loadLyrics(
+                    context = context,
+                    track = track,
+                    onlineEnabled = playerPreferences.onlineLyricsEnabled,
+                )
             } else {
                 emptyList()
             }

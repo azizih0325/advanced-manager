@@ -20,4 +20,8 @@ fun MediaAudio.toAudioTrack(): AudioTrack = AudioTrack(
     dateModified = dateModified,
     dateAdded = dateAdded,
     mimeType = mimeType,
+    year = year,
+    composer = composer,
+    trackNumber = trackNumber,
+    discNumber = discNumber,
 )

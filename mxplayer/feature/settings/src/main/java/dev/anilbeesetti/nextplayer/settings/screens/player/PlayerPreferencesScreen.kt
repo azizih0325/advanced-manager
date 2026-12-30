@@ -14,9 +14,18 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -288,6 +297,59 @@ private fun PlayerPreferencesScreenContent(
                         )
                     },
                 )
+                if (state.preferences.replayGainEnabled) {
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.loudness_scan),
+                        description = stringResource(id = R.string.loudness_scan_description),
+                        icon = NextIcons.VolumeUp,
+                        isChecked = state.preferences.loudnessScanEnabled,
+                        onClick = { onAction(PlayerPreferencesUiEvent.ToggleLoudnessScan) },
+                    )
+                }
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.online_lyrics),
+                    description = stringResource(id = R.string.online_lyrics_description),
+                    icon = NextIcons.Caption,
+                    isChecked = state.preferences.onlineLyricsEnabled,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleOnlineLyrics) },
+                )
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.scrobble),
+                    description = stringResource(id = R.string.scrobble_description),
+                    icon = NextIcons.Cloud,
+                    isChecked = state.preferences.scrobbleEnabled,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleScrobble) },
+                )
+                if (state.preferences.scrobbleEnabled) {
+                    ClickablePreferenceItem(
+                        title = stringResource(id = R.string.listenbrainz_token),
+                        description = state.preferences.listenBrainzToken.ifBlank {
+                            stringResource(id = R.string.token_not_set)
+                        },
+                        icon = NextIcons.MusicNote,
+                        onClick = {
+                            onAction(
+                                PlayerPreferencesUiEvent.ShowDialog(
+                                    value = PlayerPreferenceDialog.ListenBrainzTokenDialog,
+                                ),
+                            )
+                        },
+                    )
+                }
+                ClickablePreferenceItem(
+                    title = stringResource(id = R.string.opensubtitles_api_key),
+                    description = state.preferences.opensubtitlesApiKey.ifBlank {
+                        stringResource(id = R.string.token_not_set)
+                    },
+                    icon = NextIcons.Caption,
+                    onClick = {
+                        onAction(
+                            PlayerPreferencesUiEvent.ShowDialog(
+                                value = PlayerPreferenceDialog.OpenSubtitlesKeyDialog,
+                            ),
+                        )
+                    },
+                )
                 PreferenceSwitch(
                     title = stringResource(id = R.string.remember_brightness_level),
                     description = stringResource(
@@ -390,6 +452,100 @@ private fun PlayerPreferencesScreenContent(
                             )
                         }
                     }
+                }
+                PlayerPreferenceDialog.ListenBrainzTokenDialog -> {
+                    var tokenText by remember {
+                        mutableStateOf(state.preferences.listenBrainzToken)
+                    }
+                    AlertDialog(
+                        onDismissRequest = {
+                            onAction(PlayerPreferencesUiEvent.ShowDialog(value = null))
+                        },
+                        title = {
+                            Text(text = stringResource(id = R.string.listenbrainz_token))
+                        },
+                        text = {
+                            OutlinedTextField(
+                                value = tokenText,
+                                onValueChange = { tokenText = it },
+                                label = {
+                                    Text(text = stringResource(id = R.string.listenbrainz_token))
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    onAction(
+                                        PlayerPreferencesUiEvent.UpdateListenBrainzToken(
+                                            token = tokenText.trim(),
+                                        ),
+                                    )
+                                    onAction(PlayerPreferencesUiEvent.ShowDialog(value = null))
+                                },
+                            ) {
+                                Text(text = stringResource(id = R.string.save))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    onAction(PlayerPreferencesUiEvent.ShowDialog(value = null))
+                                },
+                            ) {
+                                Text(text = stringResource(id = R.string.cancel))
+                            }
+                        },
+                    )
+                }
+                PlayerPreferenceDialog.OpenSubtitlesKeyDialog -> {
+                    var keyText by remember {
+                        mutableStateOf(state.preferences.opensubtitlesApiKey)
+                    }
+                    AlertDialog(
+                        onDismissRequest = {
+                            onAction(PlayerPreferencesUiEvent.ShowDialog(value = null))
+                        },
+                        title = {
+                            Text(text = stringResource(id = R.string.opensubtitles_api_key))
+                        },
+                        text = {
+                            OutlinedTextField(
+                                value = keyText,
+                                onValueChange = { keyText = it },
+                                label = {
+                                    Text(text = stringResource(id = R.string.opensubtitles_api_key))
+                                },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(
+                                onClick = {
+                                    onAction(
+                                        PlayerPreferencesUiEvent.UpdateOpensubtitlesApiKey(
+                                            token = keyText.trim(),
+                                        ),
+                                    )
+                                    onAction(PlayerPreferencesUiEvent.ShowDialog(value = null))
+                                },
+                            ) {
+                                Text(text = stringResource(id = R.string.save))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    onAction(PlayerPreferencesUiEvent.ShowDialog(value = null))
+                                },
+                            ) {
+                                Text(text = stringResource(id = R.string.cancel))
+                            }
+                        },
+                    )
                 }
             }
         }

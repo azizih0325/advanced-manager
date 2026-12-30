@@ -77,6 +77,11 @@ data class PlayerPreferences(
     val nowPlayingTrackTransitionEnabled: Boolean = true,
     val nowPlayingLyricsEnabled: Boolean = true,
     val fadeOnStartOrSeek: Boolean = false,
+    val onlineLyricsEnabled: Boolean = true,
+    val loudnessScanEnabled: Boolean = true,
+    val scrobbleEnabled: Boolean = false,
+    val listenBrainzToken: String = "",
+    val opensubtitlesApiKey: String = "",
 
     // Subtitle Preferences
     val useSystemCaptionStyle: Boolean = false,

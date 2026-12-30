@@ -17,6 +17,10 @@ data class AudioTrack(
     val dateModified: Long,
     val dateAdded: Long,
     val mimeType: String,
+    val year: Int = 0,
+    val composer: String = "",
+    val trackNumber: Int = 0,
+    val discNumber: Int = 0,
 ) {
     companion object {
         val sample = AudioTrack(

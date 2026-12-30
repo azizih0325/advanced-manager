@@ -16,8 +16,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import dev.anilbeesetti.nextplayer.feature.player.extensions.copy
+import dev.anilbeesetti.nextplayer.feature.player.service.AudioDelayProcessorHolder
+import dev.anilbeesetti.nextplayer.feature.player.service.getAudioDelayMilliseconds
 import dev.anilbeesetti.nextplayer.feature.player.service.getSubtitleDelayMilliseconds
 import dev.anilbeesetti.nextplayer.feature.player.service.getSubtitleSpeed
+import dev.anilbeesetti.nextplayer.feature.player.service.setAudioDelayMilliseconds
 import dev.anilbeesetti.nextplayer.feature.player.service.setSubtitleDelayMilliseconds
 import dev.anilbeesetti.nextplayer.feature.player.service.setSubtitleSpeed
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
@@ -53,6 +56,9 @@ class SubtitleOptionsState(
     var delayMilliseconds: Long by mutableLongStateOf(value = 0L)
         private set
 
+    var audioDelayMilliseconds: Long by mutableLongStateOf(value = 0L)
+        private set
+
     var speedMultiplier: Float by mutableFloatStateOf(value = 1f)
         private set
 
@@ -65,6 +71,19 @@ class SubtitleOptionsState(
             }
             updateSubtitleDelayMilliseconds()
             updateDelayMetadataAndSendEvent()
+        }
+    }
+
+    fun setAudioDelay(delayMillis: Long) {
+        val clamped = delayMillis.coerceIn(0L, 5_000L)
+        scope.launch {
+            when (player) {
+                is MediaController -> player.setAudioDelayMilliseconds(delayMillis = clamped)
+                is ExoPlayer -> AudioDelayProcessorHolder.processor.delayMs = clamped
+                else -> return@launch
+            }
+            updateAudioDelayMilliseconds()
+            updateAudioDelayMetadataAndSendEvent()
         }
     }
 
@@ -82,6 +101,7 @@ class SubtitleOptionsState(
 
     suspend fun observe() {
         updateSubtitleDelayMilliseconds()
+        updateAudioDelayMilliseconds()
         updateSubtitleSpeed()
         player.listen { events ->
             if (events.containsAny(
@@ -91,6 +111,7 @@ class SubtitleOptionsState(
             ) {
                 scope.launch {
                     updateSubtitleDelayMilliseconds()
+                    updateAudioDelayMilliseconds()
                     updateSubtitleSpeed()
                 }
             }
@@ -101,6 +122,14 @@ class SubtitleOptionsState(
         delayMilliseconds = when (player) {
             is MediaController -> player.getSubtitleDelayMilliseconds()
             is ExoPlayer -> player.subtitleDelayMilliseconds
+            else -> return
+        }
+    }
+
+    private suspend fun updateAudioDelayMilliseconds() {
+        audioDelayMilliseconds = when (player) {
+            is MediaController -> player.getAudioDelayMilliseconds()
+            is ExoPlayer -> AudioDelayProcessorHolder.processor.delayMs
             else -> return
         }
     }
@@ -127,6 +156,22 @@ class SubtitleOptionsState(
         )
     }
 
+    private fun updateAudioDelayMetadataAndSendEvent(
+        delay: Long = this.audioDelayMilliseconds,
+    ) {
+        val currentMediaItem = player.currentMediaItem ?: return
+        player.replaceMediaItem(
+            player.currentMediaItemIndex,
+            currentMediaItem.copy(audioDelayMilliseconds = delay),
+        )
+        onEvent(
+            SubtitleOptionsEvent.AudioDelayChanged(
+                mediaItem = currentMediaItem,
+                delay = delay,
+            ),
+        )
+    }
+
     private fun updateSpeedMetadataAndSendEvent(speed: Float = this.speedMultiplier) {
         val currentMediaItem = player.currentMediaItem ?: return
         player.replaceMediaItem(
@@ -145,4 +190,5 @@ class SubtitleOptionsState(
 sealed interface SubtitleOptionsEvent {
     data class DelayChanged(val mediaItem: MediaItem, val delay: Long) : SubtitleOptionsEvent
     data class SpeedChanged(val mediaItem: MediaItem, val speed: Float) : SubtitleOptionsEvent
+    data class AudioDelayChanged(val mediaItem: MediaItem, val delay: Long) : SubtitleOptionsEvent
 }

@@ -2,6 +2,8 @@ package dev.anilbeesetti.nextplayer.feature.player.service
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -40,6 +42,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
 import org.koin.core.annotation.Named
 import kotlin.math.sqrt
 import org.koin.core.annotation.Single
@@ -88,6 +92,7 @@ class PlayerMusicPlaybackManager(
                 updateShakeListenerRegistration()
             }
         }
+        restorePersistedSession()
     }
 
     override fun updateAudioFx(audioFxState: AudioFxState) {
@@ -165,6 +170,15 @@ class PlayerMusicPlaybackManager(
     private var sleepTimerJob: Job? = null
     private var endOfTrackArmedUri: String? = null
 
+    private var restoredSessionPositionMs: Long = 0L
+
+    private var hasRestoredSession: Boolean = false
+
+    private var pollingSaveCounter: Int = 0
+
+    private val sessionPrefs: SharedPreferences
+        get() = context.getSharedPreferences(MUSIC_SESSION_PREFS, Context.MODE_PRIVATE)
+
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val currentSleepMode = _state.value.sleepTimerMode
@@ -239,6 +253,10 @@ class PlayerMusicPlaybackManager(
                 shuffleEnabled = shuffle,
             )
         }
+
+        hasRestoredSession = false
+        restoredSessionPositionMs = 0L
+        savePersistedSession()
 
         applicationScope.launch(Dispatchers.Main) {
             val controller = getOrCreateController() ?: return@launch
@@ -492,7 +510,19 @@ class PlayerMusicPlaybackManager(
             if (controller.isPlaying) {
                 controller.pause()
             } else {
-                if (controller.playbackState == Player.STATE_ENDED) {
+                if (controller.mediaItemCount == 0 && _state.value.queue.isNotEmpty()) {
+                    val restoredState = _state.value
+                    controller.shuffleModeEnabled = restoredState.shuffleEnabled
+                    controller.repeatMode = restoredState.repeatMode.toPlayerRepeatMode()
+                    controller.setMediaItems(
+                        restoredState.queue.mapIndexed { index, track ->
+                            track.toMediaItem(index = index, total = restoredState.queue.size)
+                        },
+                        restoredState.currentIndex.coerceIn(restoredState.queue.indices),
+                        restoredSessionPositionMs,
+                    )
+                    controller.prepare()
+                } else if (controller.playbackState == Player.STATE_ENDED) {
                     controller.seekTo(0L)
                 }
                 controller.play()
@@ -644,6 +674,9 @@ class PlayerMusicPlaybackManager(
                 sleepTimerRemainingMs = 0L,
             )
         }
+        hasRestoredSession = false
+        restoredSessionPositionMs = 0L
+        runCatching { sessionPrefs.edit().clear().apply() }
         applicationScope.launch(Dispatchers.Main) {
             mediaController?.volume = 1f
             mediaController?.stopPlayerSession()
@@ -728,11 +761,104 @@ class PlayerMusicPlaybackManager(
         }
     }
 
+    private fun restorePersistedSession() {
+        val queueJson = runCatching { sessionPrefs.getString(KEY_QUEUE_JSON, null) }
+            .getOrNull() ?: return
+        runCatching {
+            val array = JSONArray(queueJson)
+            if (array.length() == 0) return
+            val tracks = mutableListOf<AudioTrack>()
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                val uriString = item.optString("u")
+                if (uriString.isBlank()) continue
+                val title = item.optString("t").ifBlank { uriString.substringAfterLast('/') }
+                tracks += AudioTrack(
+                    id = uriString.substringAfterLast('/').toLongOrNull() ?: 0L,
+                    uriString = uriString,
+                    path = runCatching { Uri.parse(uriString).path.orEmpty() }
+                        .getOrDefault(""),
+                    title = title,
+                    artist = item.optString("a"),
+                    album = item.optString("al"),
+                    albumId = 0L,
+                    albumArtUriString = "",
+                    parentPath = "",
+                    folderName = "",
+                    displayName = title,
+                    duration = item.optLong("d", 0L),
+                    size = 0L,
+                    dateModified = 0L,
+                    dateAdded = 0L,
+                    mimeType = "audio/*",
+                )
+            }
+            if (tracks.isEmpty()) return
+            val index = sessionPrefs.getInt(KEY_QUEUE_INDEX, 0).coerceIn(tracks.indices)
+            restoredSessionPositionMs =
+                sessionPrefs.getLong(KEY_QUEUE_POSITION_MS, 0L).coerceAtLeast(0L)
+            hasRestoredSession = true
+            val restoredRepeat = runCatching {
+                AudioRepeatMode.valueOf(
+                    sessionPrefs.getString(KEY_QUEUE_REPEAT, AudioRepeatMode.OFF.name).orEmpty(),
+                )
+            }.getOrDefault(AudioRepeatMode.OFF)
+            _state.update {
+                it.copy(
+                    currentTrack = tracks[index],
+                    queue = tracks,
+                    currentIndex = index,
+                    isPlaying = false,
+                    currentPositionMs = restoredSessionPositionMs,
+                    durationMs = tracks[index].duration,
+                    shuffleEnabled = sessionPrefs.getBoolean(KEY_QUEUE_SHUFFLE, false),
+                    repeatMode = restoredRepeat,
+                )
+            }
+        }.onFailure {
+            hasRestoredSession = false
+        }
+    }
+
+    private fun savePersistedSession() {
+        val state = _state.value
+        if (state.queue.isEmpty() || state.currentIndex !in state.queue.indices) return
+        runCatching {
+            val array = JSONArray()
+            state.queue.forEach { track ->
+                array.put(
+                    JSONObject().apply {
+                        put("u", track.uriString)
+                        put("t", track.title)
+                        put("a", track.artist)
+                        put("al", track.album)
+                        put("d", track.duration)
+                    },
+                )
+            }
+            sessionPrefs.edit()
+                .putString(KEY_QUEUE_JSON, array.toString())
+                .putInt(KEY_QUEUE_INDEX, state.currentIndex)
+                .putLong(KEY_QUEUE_POSITION_MS, state.currentPositionMs)
+                .putBoolean(KEY_QUEUE_SHUFFLE, state.shuffleEnabled)
+                .putString(KEY_QUEUE_REPEAT, state.repeatMode.name)
+                .apply()
+        }
+    }
+
     private fun syncFromPlayer(controller: MediaController) {
         refreshAudioSessionId(controller = controller)
         val currentItem = controller.currentMediaItem
         val isMusic = currentItem?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_MUSIC
         if (currentItem == null || !isMusic || controller.mediaItemCount == 0) {
+            if (hasRestoredSession && controller.mediaItemCount == 0 &&
+                _state.value.queue.isNotEmpty()
+            ) {
+                // Restored queue from a previous session; the player has
+                // not loaded it yet, so keep it visible for resume.
+                _state.update { it.copy(isPlaying = false) }
+                return
+            }
             positionPollingJob?.cancel()
             positionPollingJob = null
             _state.update {
@@ -774,6 +900,8 @@ class PlayerMusicPlaybackManager(
             )
         }
 
+        savePersistedSession()
+
         if (controller.isPlaying) {
             startPositionPolling()
         } else {
@@ -814,6 +942,10 @@ class PlayerMusicPlaybackManager(
                         currentPositionMs = position,
                         durationMs = duration,
                     )
+                }
+                pollingSaveCounter++
+                if (pollingSaveCounter % 10 == 0) {
+                    savePersistedSession()
                 }
                 delay(500L)
             }
@@ -903,6 +1035,13 @@ private fun Int.toAudioRepeatMode(): AudioRepeatMode = when (this) {
     Player.REPEAT_MODE_ONE -> AudioRepeatMode.ONE
     else -> AudioRepeatMode.OFF
 }
+
+private const val MUSIC_SESSION_PREFS = "music_queue_session"
+private const val KEY_QUEUE_JSON = "queue_json"
+private const val KEY_QUEUE_INDEX = "queue_index"
+private const val KEY_QUEUE_POSITION_MS = "queue_position_ms"
+private const val KEY_QUEUE_SHUFFLE = "queue_shuffle"
+private const val KEY_QUEUE_REPEAT = "queue_repeat"
 
 private fun AudioRepeatMode.toPlayerRepeatMode(): Int = when (this) {
     AudioRepeatMode.OFF -> Player.REPEAT_MODE_OFF

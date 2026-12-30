@@ -183,6 +183,15 @@ class LocalMediaRepository(
             }
         }
 
+    override suspend fun getPlaybackPosition(uri: String): Long =
+        mediumStateDao.get(uri = uri)?.playbackPosition ?: 0L
+
+    override suspend fun updateMediumAudioDelay(uri: String, audioDelayMilliseconds: Long) {
+        mediumStateDao.update(uri = uri) { state ->
+            state.copy(audioDelayMilliseconds = audioDelayMilliseconds)
+        }
+    }
+
     override suspend fun updateMediumPosition(uri: String, position: Long) {
         mediumStateDao.update(uri = uri) { it.copy(playbackPosition = position) }
     }

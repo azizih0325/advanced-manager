@@ -169,6 +169,13 @@ class PlayerViewModel(
                     event.speed,
                 )
             }
+
+            is SubtitleOptionsEvent.AudioDelayChanged -> {
+                updateAudioDelay(
+                    event.mediaItem.mediaId,
+                    event.delay,
+                )
+            }
         }
     }
 
@@ -177,6 +184,15 @@ class PlayerViewModel(
             mediaRepository.updateSubtitleDelay(
                 uri = uri,
                 delay = delay,
+            )
+        }
+    }
+
+    private fun updateAudioDelay(uri: String, delay: Long) {
+        viewModelScope.launch {
+            mediaRepository.updateMediumAudioDelay(
+                uri = uri,
+                audioDelayMilliseconds = delay,
             )
         }
     }

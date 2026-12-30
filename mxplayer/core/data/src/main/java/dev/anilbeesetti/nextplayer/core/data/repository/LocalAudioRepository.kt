@@ -1,6 +1,9 @@
 package dev.anilbeesetti.nextplayer.core.data.repository
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
+import android.provider.MediaStore
 import androidx.core.net.toUri
 import dev.anilbeesetti.nextplayer.core.data.mappers.toAudioTrack
 import dev.anilbeesetti.nextplayer.core.media.services.AudioService
@@ -46,9 +49,60 @@ class LocalAudioRepository(private val audioService: AudioService, private val c
                     sampleRate = primaryStream?.sampleRate ?: 0,
                     channels = primaryStream?.channels ?: 0,
                     channelLayout = primaryStream?.channelLayout,
+                    genre = queryGenre(track = track),
                 )
             } finally {
                 mediaInfo?.release()
             }
         }
+
+    override suspend fun updateAudioTrackMetadata(
+        track: AudioTrack,
+        title: String,
+        artist: String,
+        album: String,
+        composer: String,
+        year: Int,
+        trackNumber: Int,
+    ): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            if (track.id <= 0L) return@runCatching false
+            val uri = ContentUris.withAppendedId(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                track.id,
+            )
+            val encodedTrack = if (track.discNumber > 0) {
+                track.discNumber * 1000 + trackNumber
+            } else {
+                trackNumber
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.TITLE, title)
+                put(MediaStore.Audio.Media.ARTIST, artist)
+                put(MediaStore.Audio.Media.ALBUM, album)
+                put("composer", composer)
+                put("year", year)
+                put("track", encodedTrack)
+            }
+            context.contentResolver.update(uri, values, null, null) > 0
+        }.getOrDefault(false)
+    }
+
+    private fun queryGenre(track: AudioTrack): String? = runCatching {
+        if (track.id <= 0L) return@runCatching null
+        @Suppress("DEPRECATION")
+        val genreUri = MediaStore.Audio.Genres.getContentUriForAudioId(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            track.id,
+        )
+        context.contentResolver.query(
+            genreUri,
+            arrayOf(MediaStore.Audio.Genres.NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
 }

@@ -22,6 +22,7 @@ data class AudioTrackDetails(
     val sampleRate: Int = 0,
     val channels: Int = 0,
     val channelLayout: String? = null,
+    val genre: String? = null,
 )
 
 data class AudioPlayStat(

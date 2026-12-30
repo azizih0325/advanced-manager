@@ -66,6 +66,8 @@ interface MediaRepository {
     )
 
     fun observePlayStats(): Flow<Map<String, AudioPlayStat>>
+    suspend fun getPlaybackPosition(uri: String): Long
+    suspend fun updateMediumAudioDelay(uri: String, audioDelayMilliseconds: Long)
     suspend fun updateMediumPosition(uri: String, position: Long)
     suspend fun updateMediumAudioTrack(uri: String, audioTrackIndex: Int)
     suspend fun updateMediumSubtitleTrack(uri: String, subtitleTrackIndex: Int)

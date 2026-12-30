@@ -1,6 +1,7 @@
 package dev.anilbeesetti.nextplayer.feature.player.ui
 
 import androidx.annotation.OptIn
+import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -10,21 +11,29 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,15 +41,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.session.MediaController
 import androidx.media3.common.util.UnstableApi
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.NextOutlinedTextField
 import dev.anilbeesetti.nextplayer.feature.player.extensions.getName
+import dev.anilbeesetti.nextplayer.feature.player.service.OnlineSubtitle
+import dev.anilbeesetti.nextplayer.feature.player.service.OnlineSubtitlesApi
+import dev.anilbeesetti.nextplayer.feature.player.service.addSubtitleTrack
 import dev.anilbeesetti.nextplayer.feature.player.state.SubtitleOptionsEvent
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberSubtitleOptionsState
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberTracksState
@@ -58,6 +72,7 @@ fun BoxScope.SubtitleSelectorView(
     onSelectSubtitleClick: () -> Unit,
     onEvent: (SubtitleOptionsEvent) -> Unit = {},
     onDismiss: () -> Unit,
+    opensubtitlesApiKey: String = "",
 ) {
     val subtitleTracksState = rememberTracksState(
         player = player,
@@ -67,6 +82,7 @@ fun BoxScope.SubtitleSelectorView(
         player = player,
         onEvent = onEvent,
     )
+    var showOnlineSubtitles by remember { mutableStateOf(false) }
 
     OverlayView(
         modifier = modifier,
@@ -115,16 +131,131 @@ fun BoxScope.SubtitleSelectorView(
                 onValueChange = { subtitleOptionsState.setDelay(delayMillis = it) },
             )
             Spacer(modifier = Modifier.size(16.dp))
+            DelayInput(
+                value = subtitleOptionsState.audioDelayMilliseconds,
+                onValueChange = { subtitleOptionsState.setAudioDelay(delayMillis = it) },
+                titleRes = R.string.audio_delay,
+            )
+            Spacer(modifier = Modifier.size(16.dp))
             SpeedInput(
                 value = subtitleOptionsState.speedMultiplier,
                 onValueChange = { subtitleOptionsState.setSpeed(speed = it) },
             )
+            Spacer(modifier = Modifier.size(16.dp))
+            FilledTonalButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { showOnlineSubtitles = true },
+            ) { Text(text = stringResource(R.string.online_subtitles)) }
+            if (showOnlineSubtitles) {
+                OnlineSubtitlesDialog(
+                    player = player,
+                    apiKey = opensubtitlesApiKey,
+                    onDismiss = { showOnlineSubtitles = false },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun DelayInput(value: Long, onValueChange: (Long) -> Unit) {
+private fun OnlineSubtitlesDialog(
+    player: Player,
+    apiKey: String,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var query by remember {
+        mutableStateOf(
+            player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty(),
+        )
+    }
+    var results by remember { mutableStateOf<List<OnlineSubtitle>>(emptyList()) }
+    var isSearching by remember { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.online_subtitles)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text(text = stringResource(R.string.search_music)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (isSearching || isDownloading) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                if (results.isEmpty() && !isSearching) {
+                    Text(text = stringResource(R.string.no_online_subtitles_found))
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp),
+                ) {
+                    items(items = results, key = { it.fileId }) { subtitle ->
+                        TextButton(
+                            onClick = {
+                                if (isDownloading) return@TextButton
+                                isDownloading = true
+                                scope.launch {
+                                    val uri = OnlineSubtitlesApi.download(
+                                        context = context,
+                                        apiKey = apiKey,
+                                        fileId = subtitle.fileId,
+                                        displayName = subtitle.release,
+                                    )
+                                    isDownloading = false
+                                    if (uri != null && player is MediaController) {
+                                        player.addSubtitleTrack(uri)
+                                        onDismiss()
+                                    }
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = "${subtitle.language} - " +
+                                    "${subtitle.release} (${subtitle.downloads})",
+                                maxLines = 2,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    isSearching = true
+                    scope.launch {
+                        results = OnlineSubtitlesApi.search(
+                            apiKey = apiKey,
+                            query = query.trim(),
+                        )
+                        isSearching = false
+                    }
+                },
+            ) {
+                Text(text = stringResource(R.string.search_music))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun DelayInput(
+    value: Long,
+    onValueChange: (Long) -> Unit,
+    @StringRes titleRes: Int = R.string.delay,
+) {
     var valueString by remember {
         mutableStateOf(value = if (value == 0L) "0" else "%.2f".format(value / 1000.0))
     }
@@ -136,7 +267,7 @@ private fun DelayInput(value: Long, onValueChange: (Long) -> Unit) {
     }
 
     NumberChooserInput(
-        title = stringResource(R.string.delay),
+        title = stringResource(titleRes),
         value = valueString,
         suffix = { Text(text = "sec") },
         onValueChange = { newValue ->

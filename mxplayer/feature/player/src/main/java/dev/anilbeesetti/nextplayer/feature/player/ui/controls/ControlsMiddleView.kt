@@ -16,34 +16,44 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.common.util.UnstableApi
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
 import dev.anilbeesetti.nextplayer.feature.player.buttons.NextButton
+import dev.anilbeesetti.nextplayer.feature.player.buttons.NextFrameButton
 import dev.anilbeesetti.nextplayer.feature.player.buttons.PlayPauseButton
 import dev.anilbeesetti.nextplayer.feature.player.buttons.PreviousButton
+import dev.anilbeesetti.nextplayer.feature.player.buttons.PreviousFrameButton
 import dev.anilbeesetti.nextplayer.feature.player.ui.preview.rememberPreviewPlayer
 
 @OptIn(UnstableApi::class)
 @Composable
 fun ControlsMiddleView(modifier: Modifier = Modifier, player: Player?) {
     val playPauseFocusRequester = remember { FocusRequester() }
+    val hasVideo = (player as? ExoPlayer)?.videoFormat != null
     Row(
         modifier = modifier
             .fillMaxWidth()
             .focusProperties { onEnter = { playPauseFocusRequester.requestFocus() } }
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(
-            40.dp,
+            if (hasVideo) 20.dp else 40.dp,
             alignment = Alignment.CenterHorizontally,
         ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (hasVideo) {
+            PreviousFrameButton(player = player)
+        }
         PreviousButton(player = player)
         PlayPauseButton(
             player = player,
             modifier = Modifier.focusRequester(focusRequester = playPauseFocusRequester),
         )
         NextButton(player = player)
+        if (hasVideo) {
+            NextFrameButton(player = player)
+        }
     }
 }
 

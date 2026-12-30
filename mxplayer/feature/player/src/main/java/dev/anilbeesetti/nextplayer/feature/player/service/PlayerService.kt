@@ -3,6 +3,10 @@ package dev.anilbeesetti.nextplayer.feature.player.service
 import android.app.PendingIntent
 import android.content.ContentResolver
 import android.content.Intent
+import android.content.Context
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Bundle
@@ -31,15 +35,25 @@ import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.metadata.Metadata
 import androidx.media3.extractor.metadata.id3.Id3Frame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
+import kotlin.math.log10
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import androidx.media3.session.CommandButton
 import androidx.media3.session.CommandButton.ICON_UNDEFINED
 import androidx.media3.session.MediaSession
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
@@ -48,6 +62,7 @@ import androidx.media3.session.SizeLimitedBitmapLoader
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import com.google.common.util.concurrent.Futures
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import dev.anilbeesetti.nextplayer.core.common.Logger
@@ -55,6 +70,8 @@ import dev.anilbeesetti.nextplayer.core.common.di.DiQualifiers
 import dev.anilbeesetti.nextplayer.core.common.extensions.getFilenameFromUri
 import dev.anilbeesetti.nextplayer.core.common.extensions.getLocalSubtitles
 import dev.anilbeesetti.nextplayer.core.common.extensions.getPath
+import dev.anilbeesetti.nextplayer.core.data.repository.AudioRepository
+import dev.anilbeesetti.nextplayer.core.model.AudioTrack
 import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
 import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
@@ -116,14 +133,14 @@ import org.koin.android.ext.android.inject
 import org.koin.core.qualifier.named
 
 @OptIn(UnstableApi::class)
-class PlayerService : MediaSessionService() {
+class PlayerService : MediaLibraryService() {
 
     private val serviceScope: CoroutineScope = CoroutineScope(
         context =
             Dispatchers.Main + SupervisorJob(),
     )
     private val applicationScope: CoroutineScope by inject(named(DiQualifiers.APPLICATION_SCOPE))
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibraryService.MediaLibrarySession? = null
     private var artworkLoadJob: Job? = null
 
     private val preferencesRepository: PreferencesRepository by inject()
@@ -131,6 +148,8 @@ class PlayerService : MediaSessionService() {
     private val dataSourceFactory: NextDataSourceFactory by inject()
 
     private val mediaRepository: MediaRepository by inject()
+
+    private val audioRepository: AudioRepository by inject()
 
     private val imageLoader: ImageLoader by inject()
 
@@ -152,6 +171,21 @@ class PlayerService : MediaSessionService() {
     private var currentVolumeGain: Int = 0
     private var currentReplayGainMillibels: Int = 0
     private var lastRecordedMusicMediaId: String? = null
+
+    private data class ScrobbleCandidate(
+        val mediaId: String,
+        val title: String,
+        val artist: String,
+        val album: String,
+        val durationMs: Long,
+        val startedAtEpochSec: Long,
+        var accumulatedListeningMs: Long = 0L,
+        var segmentStartedAtMs: Long = 0L,
+    )
+
+    private var scrobbleCandidate: ScrobbleCandidate? = null
+
+    private val scannedLoudnessGainsMb = mutableMapOf<String, Int>()
     private var fadeJob: Job? = null
     private var crossfadeJob: Job? = null
 
@@ -540,6 +574,13 @@ class PlayerService : MediaSessionService() {
                             duration = mediaDuration,
                         )
                     }
+                    finishScrobbleCandidate()
+                    beginScrobbleCandidate(
+                        mediaItem = currentMediaItem,
+                        durationMs = mediaDuration,
+                    )
+                    maybeStartLoudnessScan(mediaId = currentMediaItem.mediaId)
+                    applyAudioDelayFromMediaItem(mediaItem = currentMediaItem)
                     scheduleMusicCrossfadeFadeOut(mediaId = currentMediaItem.mediaId)
                     val crossfadeMs = playerPreferences.crossfadeSeconds * 1000L
                     if (crossfadeMs > 0 && player.volume < 0.99f) {
@@ -551,6 +592,7 @@ class PlayerService : MediaSessionService() {
                 return
             }
             val duration = player.duration.validDurationOrNull()
+            applyAudioDelayFromMediaItem(mediaItem = currentMediaItem)
             // Update the media metadata duration so that it will be used later in position discontinuity handling
             player.replaceMediaItem(
                 player.currentMediaItemIndex,
@@ -568,6 +610,7 @@ class PlayerService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             super.onIsPlayingChanged(isPlaying)
+            updateScrobbleSegment(isPlaying = isPlaying)
             if (isPlaying && playerPreferences.fadeOnStartOrSeek) {
                 triggerAudioFadeIn()
             } else if (!isPlaying) {
@@ -651,6 +694,392 @@ class PlayerService : MediaSessionService() {
         }
     }
 
+    private fun updateScrobbleSegment(isPlaying: Boolean) {
+        val candidate = scrobbleCandidate ?: return
+        val now = System.currentTimeMillis()
+        if (isPlaying) {
+            if (candidate.segmentStartedAtMs == 0L) {
+                candidate.segmentStartedAtMs = now
+            }
+        } else if (candidate.segmentStartedAtMs > 0L) {
+            candidate.accumulatedListeningMs += now - candidate.segmentStartedAtMs
+            candidate.segmentStartedAtMs = 0L
+        }
+    }
+
+    private fun beginScrobbleCandidate(mediaItem: MediaItem, durationMs: Long?) {
+        val metadata = mediaItem.mediaMetadata
+        val duration = durationMs?.takeIf { it > 0L }
+            ?: metadata.durationMs?.takeIf { it > 0L }
+            ?: 0L
+        scrobbleCandidate = ScrobbleCandidate(
+            mediaId = mediaItem.mediaId,
+            title = metadata.title?.toString().orEmpty(),
+            artist = metadata.artist?.toString().orEmpty(),
+            album = metadata.albumTitle?.toString().orEmpty(),
+            durationMs = duration,
+            startedAtEpochSec = System.currentTimeMillis() / 1_000L,
+            segmentStartedAtMs = if (exoPlayer?.isPlaying == true) {
+                System.currentTimeMillis()
+            } else {
+                0L
+            },
+        )
+    }
+
+    private fun finishScrobbleCandidate() {
+        val candidate = scrobbleCandidate ?: return
+        scrobbleCandidate = null
+        if (candidate.segmentStartedAtMs > 0L) {
+            candidate.accumulatedListeningMs +=
+                System.currentTimeMillis() - candidate.segmentStartedAtMs
+            candidate.segmentStartedAtMs = 0L
+        }
+        val prefs = playerPreferences
+        if (!prefs.scrobbleEnabled) return
+        val token = prefs.listenBrainzToken.trim()
+        if (token.isEmpty() || candidate.title.isBlank()) return
+        val listenedMs = candidate.accumulatedListeningMs
+        val thresholdMs = if (candidate.durationMs > 0L) {
+            minOf(candidate.durationMs / 2, 240_000L)
+        } else {
+            240_000L
+        }
+        if (listenedMs < thresholdMs || listenedMs < 30_000L) return
+        serviceScope.launch(Dispatchers.IO) {
+            submitListenBrainzScrobble(candidate = candidate, token = token)
+        }
+    }
+
+    private fun submitListenBrainzScrobble(candidate: ScrobbleCandidate, token: String) {
+        runCatching {
+            val metadata = JSONObject().apply {
+                put("track_name", candidate.title)
+                if (candidate.artist.isNotBlank()) put("artist_name", candidate.artist)
+                if (candidate.album.isNotBlank()) put("release_name", candidate.album)
+            }
+            val listen = JSONObject().apply {
+                put("listened_at", candidate.startedAtEpochSec)
+                put("track_metadata", metadata)
+            }
+            val body = JSONObject().apply {
+                put("listen_type", "single")
+                put("payload", JSONArray().put(listen))
+            }.toString()
+            val connection = (
+                URL("https://api.listenbrainz.org/1/submit-listens").openConnection()
+                    as HttpURLConnection
+                ).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                doOutput = true
+                setRequestProperty("Authorization", "Token $token")
+                setRequestProperty("Content-Type", "application/json")
+            }
+            try {
+                connection.outputStream.use { output ->
+                    output.write(body.toByteArray(Charsets.UTF_8))
+                }
+                connection.responseCode
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private fun maybeStartLoudnessScan(mediaId: String) {
+        val prefs = playerPreferences
+        if (!prefs.replayGainEnabled || !prefs.loudnessScanEnabled) return
+        if (currentReplayGainMillibels != 0) return
+        scannedLoudnessGainsMb[mediaId]?.let { cachedGain ->
+            if (cachedGain != 0) {
+                currentReplayGainMillibels = cachedGain
+                refreshMusicGain()
+            }
+            return
+        }
+        serviceScope.launch(Dispatchers.IO) {
+            val gainMb = scanTrackLoudnessGainMillibels(mediaId = mediaId) ?: return@launch
+            scannedLoudnessGainsMb[mediaId] = gainMb
+            if (gainMb != 0 && lastRecordedMusicMediaId == mediaId &&
+                currentReplayGainMillibels == 0 &&
+                playerPreferences.replayGainEnabled
+            ) {
+                currentReplayGainMillibels = gainMb
+                refreshMusicGain()
+            }
+        }
+    }
+
+    private fun scanTrackLoudnessGainMillibels(mediaId: String): Int? = runCatching {
+        val uri = Uri.parse(mediaId)
+        val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        try {
+            extractor.setDataSource(applicationContext, uri, null)
+            var trackIndex = -1
+            var audioFormat: MediaFormat? = null
+            for (index in 0 until extractor.trackCount) {
+                val candidateFormat = extractor.getTrackFormat(index)
+                val mime = candidateFormat.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("audio/")) {
+                    trackIndex = index
+                    audioFormat = candidateFormat
+                    break
+                }
+            }
+            val format = audioFormat
+            if (trackIndex < 0 || format == null) return null
+            extractor.selectTrack(trackIndex)
+            val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+            if (mime.isEmpty()) return null
+            decoder = MediaCodec.createDecoderByType(mime).apply {
+                configure(format, null, null, 0)
+                start()
+            }
+            val activeDecoder = decoder
+            val info = MediaCodec.BufferInfo()
+            var sumSquares = 0.0
+            var sampleCount = 0L
+            var lastSampleTimeUs = 0L
+            var inputDone = false
+            var outputDone = false
+            while (!outputDone) {
+                if (!inputDone) {
+                    val inputIndex = activeDecoder.dequeueInputBuffer(10_000)
+                    if (inputIndex >= 0) {
+                        val inputBuffer = activeDecoder.getInputBuffer(inputIndex)
+                        val sampleSize = if (inputBuffer != null) {
+                            extractor.readSampleData(inputBuffer, 0)
+                        } else {
+                            -1
+                        }
+                        if (sampleSize < 0) {
+                            activeDecoder.queueInputBuffer(
+                                inputIndex,
+                                0,
+                                0,
+                                0,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM,
+                            )
+                            inputDone = true
+                        } else {
+                            val sampleTimeUs = extractor.sampleTime.coerceAtLeast(0L)
+                            activeDecoder.queueInputBuffer(
+                                inputIndex,
+                                0,
+                                sampleSize,
+                                sampleTimeUs,
+                                0,
+                            )
+                            extractor.advance()
+                            lastSampleTimeUs = sampleTimeUs
+                        }
+                    }
+                }
+                val outputIndex = activeDecoder.dequeueOutputBuffer(info, 10_000)
+                if (outputIndex >= 0) {
+                    val outputBuffer = activeDecoder.getOutputBuffer(outputIndex)
+                    if (outputBuffer != null && info.size > 0) {
+                        outputBuffer.position(info.offset)
+                        outputBuffer.limit(info.offset + info.size)
+                        val shorts = outputBuffer
+                            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                            .asShortBuffer()
+                        while (shorts.hasRemaining()) {
+                            val sample = shorts.get().toDouble() / 32768.0
+                            sumSquares += sample * sample
+                            sampleCount++
+                        }
+                    }
+                    activeDecoder.releaseOutputBuffer(outputIndex, false)
+                    val endOfStream =
+                        info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    if (endOfStream || lastSampleTimeUs > 45_000_000L) {
+                        outputDone = true
+                    }
+                }
+            }
+            if (sampleCount == 0L) return null
+            val rms = sqrt(sumSquares / sampleCount.toDouble())
+            if (rms <= 0.0) return null
+            val rmsDb = 20.0 * log10(rms)
+            val gainDb = (-14.0 - rmsDb).coerceIn(-12.0, 6.0)
+            (gainDb * 100.0).roundToInt().coerceIn(-1200, 600)
+        } finally {
+            runCatching { decoder?.stop() }
+            runCatching { decoder?.release() }
+            extractor.release()
+        }
+    }.getOrNull()
+
+    private fun applyAudioDelayFromMediaItem(mediaItem: MediaItem) {
+        AudioDelayProcessorHolder.processor.delayMs =
+            mediaItem.mediaMetadata.audioDelayMilliseconds ?: 0L
+    }
+
+    private suspend fun autoLibraryTracks(): List<AudioTrack> =
+        runCatching { audioRepository.fetchAudioTracks() }.getOrDefault(emptyList())
+
+    private fun autoLibraryRootItem(): MediaItem = MediaItem.Builder()
+        .setMediaId(AUTO_ROOT_ID)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(getString(coreUiR.string.app_name))
+                .setIsBrowsable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER)
+                .build(),
+        )
+        .build()
+
+    private fun autoFolderItem(
+        mediaId: String,
+        title: String,
+        artworkUriString: String = "",
+    ): MediaItem = MediaItem.Builder()
+        .setMediaId(mediaId)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setIsBrowsable(true)
+                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER)
+                .apply {
+                    if (artworkUriString.isNotBlank()) {
+                        setArtworkUri(Uri.parse(artworkUriString))
+                    }
+                }
+                .build(),
+        )
+        .build()
+
+    private fun AudioTrack.toAutoMediaItem(): MediaItem = MediaItem.Builder()
+        .setMediaId(uriString)
+        .setUri(uriString)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artist.ifBlank { null })
+                .setAlbumTitle(album.ifBlank { null })
+                .setArtworkUri(
+                    albumArtUriString.takeIf { it.isNotBlank() }?.let(Uri::parse),
+                )
+                .setDurationMs(duration.takeIf { it > 0L })
+                .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                .build(),
+        )
+        .build()
+
+    private suspend fun autoLibraryChildren(parentId: String): List<MediaItem>? = when {
+        parentId == AUTO_ROOT_ID -> listOf(
+            autoFolderItem(
+                mediaId = AUTO_ALL_ID,
+                title = getString(coreUiR.string.auto_all_songs),
+            ),
+            autoFolderItem(
+                mediaId = AUTO_ALBUMS_ID,
+                title = getString(coreUiR.string.albums),
+            ),
+            autoFolderItem(
+                mediaId = AUTO_ARTISTS_ID,
+                title = getString(coreUiR.string.auto_artists),
+            ),
+        )
+
+        parentId == AUTO_ALL_ID -> autoLibraryTracks().map { it.toAutoMediaItem() }
+
+        parentId == AUTO_ALBUMS_ID -> autoLibraryTracks()
+            .groupBy { it.albumId to it.album }
+            .map { (key, albumTracks) ->
+                autoFolderItem(
+                    mediaId = "$AUTO_ALBUM_PREFIX/${key.first}/${Uri.encode(key.second)}",
+                    title = key.second.ifBlank {
+                        getString(coreUiR.string.unknown_album)
+                    },
+                    artworkUriString = albumTracks.first().albumArtUriString,
+                )
+            }
+
+        parentId.startsWith("$AUTO_ALBUM_PREFIX/") -> {
+            val parts = parentId.split("/", limit = 3)
+            val albumId = parts.getOrNull(1)?.toLongOrNull()
+            val albumName = parts.getOrNull(2)?.let(Uri::decode).orEmpty()
+            autoLibraryTracks()
+                .filter { it.albumId == albumId && it.album == albumName }
+                .map { it.toAutoMediaItem() }
+        }
+
+        parentId == AUTO_ARTISTS_ID -> autoLibraryTracks()
+            .groupBy { it.artist }
+            .map { (artist, _) ->
+                autoFolderItem(
+                    mediaId = "$AUTO_ARTIST_PREFIX/${Uri.encode(artist)}",
+                    title = artist.ifBlank {
+                        getString(coreUiR.string.unknown_artist)
+                    },
+                )
+            }
+
+        parentId.startsWith("$AUTO_ARTIST_PREFIX/") -> {
+            val artist = Uri.decode(parentId.removePrefix("$AUTO_ARTIST_PREFIX/"))
+            autoLibraryTracks()
+                .filter { it.artist == artist }
+                .map { it.toAutoMediaItem() }
+        }
+
+        else -> null
+    }
+
+    private suspend fun autoLibraryItem(mediaId: String): MediaItem? = when {
+        mediaId == AUTO_ROOT_ID -> autoLibraryRootItem()
+
+        mediaId == AUTO_ALL_ID -> autoFolderItem(
+            mediaId = AUTO_ALL_ID,
+            title = getString(coreUiR.string.auto_all_songs),
+        )
+
+        mediaId == AUTO_ALBUMS_ID -> autoFolderItem(
+            mediaId = AUTO_ALBUMS_ID,
+            title = getString(coreUiR.string.albums),
+        )
+
+        mediaId == AUTO_ARTISTS_ID -> autoFolderItem(
+            mediaId = AUTO_ARTISTS_ID,
+            title = getString(coreUiR.string.auto_artists),
+        )
+
+        mediaId.startsWith("$AUTO_ALBUM_PREFIX/") -> {
+            val parts = mediaId.split("/", limit = 3)
+            val albumName = parts.getOrNull(2)?.let(Uri::decode).orEmpty()
+            autoFolderItem(
+                mediaId = mediaId,
+                title = albumName.ifBlank { getString(coreUiR.string.unknown_album) },
+            )
+        }
+
+        mediaId.startsWith("$AUTO_ARTIST_PREFIX/") -> {
+            val artist = Uri.decode(mediaId.removePrefix("$AUTO_ARTIST_PREFIX/"))
+            autoFolderItem(
+                mediaId = mediaId,
+                title = artist.ifBlank { getString(coreUiR.string.unknown_artist) },
+            )
+        }
+
+        else -> runCatching { audioRepository.getAudioTrackByUri(mediaId) }
+            .getOrNull()
+            ?.toAutoMediaItem()
+    }
+
+    private suspend fun autoSearchTracks(query: String): List<AudioTrack> {
+        val normalizedQuery = query.trim().lowercase()
+        if (normalizedQuery.isBlank()) return emptyList()
+        return autoLibraryTracks().filter { track ->
+            track.title.lowercase().contains(normalizedQuery) ||
+                track.artist.lowercase().contains(normalizedQuery) ||
+                track.album.lowercase().contains(normalizedQuery)
+        }
+    }
+
     private fun refreshMusicGain() {
         val boostGain = volumeBoostPercentToMillibels(
             percent = playerPreferences.volumeBoostPercent,
@@ -689,7 +1118,80 @@ class PlayerService : MediaSessionService() {
         }
     }
 
-    private val mediaSessionCallback = object : MediaSession.Callback {
+    private val mediaSessionCallback =
+        object : MediaLibraryService.MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            serviceScope.future(Dispatchers.IO) {
+                LibraryResult.ofItem(autoLibraryRootItem(), params)
+            }
+
+        override fun onGetItem(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            serviceScope.future(Dispatchers.IO) {
+                autoLibraryItem(mediaId = mediaId)?.let { item ->
+                    LibraryResult.ofItem(item, null)
+                } ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+            }
+
+        override fun onGetChildren(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            serviceScope.future(Dispatchers.IO) {
+                val children = autoLibraryChildren(parentId = parentId)
+                if (children != null) {
+                    LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
+                } else {
+                    LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                }
+            }
+
+        override fun onSearch(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> =
+            serviceScope.future(Dispatchers.IO) {
+                session.notifySearchResultChanged(
+                    browser,
+                    query,
+                    autoSearchTracks(query = query).size,
+                    params,
+                )
+                LibraryResult.ofVoid()
+            }
+
+        override fun onGetSearchResult(
+            session: MediaLibraryService.MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            query: String,
+            page: Int,
+            pageSize: Int,
+            params: MediaLibraryService.LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            serviceScope.future(Dispatchers.IO) {
+                LibraryResult.ofItemList(
+                    ImmutableList.copyOf(
+                        autoSearchTracks(query = query).map { track ->
+                            track.toAutoMediaItem()
+                        },
+                    ),
+                    params,
+                )
+            }
+
         override fun onConnectAsync(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -1021,6 +1523,33 @@ class PlayerService : MediaSessionService() {
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 
+                CustomCommands.GET_AUDIO_DELAY -> {
+                    return@future SessionResult(
+                        SessionResult.RESULT_SUCCESS,
+                        Bundle().apply {
+                            putLong(
+                                CustomCommands.AUDIO_DELAY_KEY,
+                                AudioDelayProcessorHolder.processor.delayMs,
+                            )
+                        },
+                    )
+                }
+
+                CustomCommands.SET_AUDIO_DELAY -> {
+                    val audioDelay = args.getLong(CustomCommands.AUDIO_DELAY_KEY, 0L)
+                    AudioDelayProcessorHolder.processor.delayMs = audioDelay
+                    val currentMediaId = mediaSession?.player?.currentMediaItem?.mediaId
+                    if (currentMediaId != null) {
+                        serviceScope.launch(Dispatchers.IO) {
+                            mediaRepository.updateMediumAudioDelay(
+                                uri = currentMediaId,
+                                audioDelayMilliseconds = audioDelay,
+                            )
+                        }
+                    }
+                    return@future SessionResult(SessionResult.RESULT_SUCCESS)
+                }
+
                 CustomCommands.GET_SUBTITLE_SPEED -> {
                     val subtitleSpeed = mediaSession?.player?.playerSpecificSubtitleSpeed ?: 0f
                     return@future SessionResult(
@@ -1131,8 +1660,9 @@ class PlayerService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
-        mediaSession
+    override fun onGetSession(
+        controllerInfo: MediaSession.ControllerInfo,
+    ): MediaLibraryService.MediaLibrarySession? = mediaSession
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_RETAIN_PLAYBACK_GRANTS) {
@@ -1154,9 +1684,17 @@ class PlayerService : MediaSessionService() {
             QueueAwareMediaNotificationProvider(context = applicationContext),
         )
         decoderManager = DecoderManager()
-        val renderersFactory = NextRenderersFactory(
+        val renderersFactory = object : NextRenderersFactory(
             context = applicationContext,
-        ).setDecoderManager(decoderManager = decoderManager)
+        ) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder()
+                .setAudioProcessors(arrayOf(AudioDelayProcessorHolder.processor))
+                .build()
+        }.setDecoderManager(decoderManager = decoderManager)
 
         trackSelector = DefaultTrackSelector(applicationContext).apply {
             setParameters(
@@ -1203,9 +1741,18 @@ class PlayerService : MediaSessionService() {
         player.addAnalyticsListener(decoderAnalyticsListener)
 
         try {
-            mediaSession = MediaSession.Builder(
+            runCatching {
+                androidx.media3.cast.Cast.getSingletonInstance(applicationContext)
+                    .initialize()
+            }
+            val castPlayer = runCatching {
+                androidx.media3.cast.CastPlayer.Builder(applicationContext)
+                    .setLocalPlayer(player)
+                    .build()
+            }.getOrNull()
+            mediaSession = MediaLibraryService.MediaLibrarySession.Builder(
                 this,
-                SkipAwareForwardingPlayer(player),
+                SkipAwareForwardingPlayer(castPlayer ?: player),
             ).apply {
                 // Some Android 15 ROMs recycle shared artwork when resizing it above 500px.
                 setBitmapLoader(
@@ -1382,6 +1929,7 @@ class PlayerService : MediaSessionService() {
 
     override fun onDestroy() {
         cancelPendingMediaItems()
+        finishScrobbleCandidate()
         super.onDestroy()
         fadeJob?.cancel()
         crossfadeJob?.cancel()
@@ -1485,6 +2033,9 @@ class PlayerService : MediaSessionService() {
                         ?: videoState?.subtitleDelayMilliseconds
                 val subtitleSpeed =
                     mediaItem.mediaMetadata.subtitleSpeed ?: videoState?.subtitleSpeed
+                val audioDelay =
+                    mediaItem.mediaMetadata.audioDelayMilliseconds
+                        ?: videoState?.audioDelayMilliseconds
 
                 mediaItem.buildUpon().apply {
                     setSubtitleConfigurations(existingSubConfigurations + subConfigurations)
@@ -1500,6 +2051,7 @@ class PlayerService : MediaSessionService() {
                                 },
                                 subtitleTrackIndex = subtitleTrackIndex,
                                 subtitleDelayMilliseconds = subtitleDelay,
+                                audioDelayMilliseconds = audioDelay,
                                 subtitleSpeed = subtitleSpeed,
                                 videoDecoderMode = mediaItem.mediaMetadata.videoDecoderMode,
                                 audioDecoderMode = mediaItem.mediaMetadata.audioDecoderMode,
@@ -1917,3 +2469,10 @@ private class SkipAwareForwardingPlayer(player: Player) : ForwardingPlayer(playe
         const val MAX_SEEK_TO_PREVIOUS_POSITION_MS = 3_000L
     }
 }
+
+private const val AUTO_ROOT_ID = "auto_root"
+private const val AUTO_ALL_ID = "auto_all_songs"
+private const val AUTO_ALBUMS_ID = "auto_albums"
+private const val AUTO_ARTISTS_ID = "auto_artists"
+private const val AUTO_ALBUM_PREFIX = "auto_album"
+private const val AUTO_ARTIST_PREFIX = "auto_artist"

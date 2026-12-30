@@ -439,6 +439,10 @@ abstract class MediaDatabase : RoomDatabase() {
                     sql = "ALTER TABLE `media_state` ADD COLUMN `play_count` " +
                         "INTEGER NOT NULL DEFAULT 0",
                 )
+                db.execSQL(
+                    sql = "ALTER TABLE `media_state` ADD COLUMN `audio_delay` " +
+                        "INTEGER NOT NULL DEFAULT 0",
+                )
             }
         }
 

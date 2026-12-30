@@ -9,4 +9,13 @@ interface AudioRepository {
     suspend fun fetchAudioTracks(): List<AudioTrack>
     suspend fun getAudioTrackByUri(uri: String): AudioTrack?
     suspend fun getAudioTrackDetails(track: AudioTrack): AudioTrackDetails
+    suspend fun updateAudioTrackMetadata(
+        track: AudioTrack,
+        title: String,
+        artist: String,
+        album: String,
+        composer: String,
+        year: Int,
+        trackNumber: Int,
+    ): Boolean
 }

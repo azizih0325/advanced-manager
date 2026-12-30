@@ -217,6 +217,7 @@ internal fun MediaPlayerControls(
                 },
                 onVideoContentScaleChanged =
                     videoZoomAndContentScaleState::onVideoContentScaleChanged,
+                opensubtitlesApiKey = playerPreferences.opensubtitlesApiKey,
             )
         }
     }
