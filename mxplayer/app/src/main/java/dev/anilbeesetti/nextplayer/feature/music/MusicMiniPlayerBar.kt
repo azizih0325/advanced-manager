@@ -476,19 +476,6 @@ fun MusicMiniPlayerBar(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.share)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = NextIcons.Share,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showMenu = false
-                                    shareAudioTrack(context = context, track = track)
-                                },
-                            )
-                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.set_as_ringtone)) },
                                 onClick = {
                                     showMenu = false
@@ -1096,6 +1083,11 @@ fun MusicMiniPlayerBar(
                         icon = NextIcons.PlaylistAdd,
                         label = stringResource(R.string.add_to_playlist),
                         onClick = { showAddPlaylistSheet = true },
+                    )
+                    NowPlayingActionButton(
+                        icon = NextIcons.Share,
+                        label = stringResource(R.string.share),
+                        onClick = { shareAudioTrack(context = context, track = track) },
                     )
                     NowPlayingActionButton(
                         icon = NextIcons.GraphicEq,
