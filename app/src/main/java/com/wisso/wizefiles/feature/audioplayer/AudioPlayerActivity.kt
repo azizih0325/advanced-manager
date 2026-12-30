@@ -835,6 +835,15 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 finish()
             }
         )
+        rowOf(
+            cell(
+                R.drawable.ic_music_home_settings_24dp,
+                getString(R.string.music_settings_title)
+            ) {
+                dismissSheet()
+                startActivity(Intent(this, MusicSettingsActivity::class.java))
+            }
+        )
 
         sheet = showMusicSheet(content)
         sheet?.show()

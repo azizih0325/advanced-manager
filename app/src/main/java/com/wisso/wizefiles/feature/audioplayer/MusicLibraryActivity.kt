@@ -373,10 +373,6 @@ class MusicLibraryActivity : AppCompatActivity() {
             if (!audioPermitted && !videoPermitted) updateContent()
             true
         }
-        R.id.action_music_player_settings -> {
-            startActivity(Intent(this, MusicSettingsActivity::class.java))
-            true
-        }
         R.id.action_music_home -> {
             startActivity(Intent(this, MusicHomeActivity::class.java))
             true

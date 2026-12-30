@@ -40,7 +40,7 @@ import java.io.File
  * Music home page matching the reference app: colorful collection tiles,
  * playlist strip, skyline backdrop with shuffle FAB and a mini player,
  * plus the side drawer menu (scan, equalizer, order, themes, widgets,
- * sleep timer, drive mode, hidden folders, settings, quit).
+ * sleep timer, drive mode, hidden folders, quit).
  */
 class MusicHomeActivity : BaseThemedActivity() {
     private lateinit var binding: ActivityMusicHomeBinding
@@ -484,10 +484,6 @@ class MusicHomeActivity : BaseThemedActivity() {
                 Toast.LENGTH_SHORT
             ).show()
             closeDrawer()
-        }
-        binding.drawerSettings.setOnClickListener {
-            closeDrawer()
-            startActivity(Intent(this, MusicSettingsActivity::class.java))
         }
         binding.drawerQuit.setOnClickListener {
             if (::controller.isInitialized) controller.stopPlayback {}
