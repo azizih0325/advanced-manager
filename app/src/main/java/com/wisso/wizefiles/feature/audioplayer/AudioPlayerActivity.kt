@@ -514,7 +514,15 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 ?: metadata?.displayTitle?.toString()?.takeIf(String::isNotBlank)
             )
             ?: currentItem.userFacingName
+        // The service appends the queue position ("3 of 25") to the artist so
+        // the system media panel shows it; strip it here to keep the player
+        // screen's artist line clean.
+        val positionSuffix = " \u2022 " + getString(
+            R.string.audio_player_position, currentIndex + 1, items.size
+        )
         val artist = metadata?.artist?.toString()?.takeIf(String::isNotBlank)
+            ?.removeSuffix(positionSuffix)
+            ?.takeIf(String::isNotBlank)
         val album = metadata?.albumTitle?.toString()?.takeIf(String::isNotBlank)
         binding.titleText.text = listOfNotNull(
             artist,

@@ -327,9 +327,12 @@ class AudioPlaybackService : MediaSessionService() {
      * Default Media3 notification with the queue position ("3 of 25") shown in
      * the subtitle. The position is recomputed from the player every time the
      * notification is rebuilt, so it stays correct after skips, shuffle and
-     * queue edits. MediaMetadata.subtitle carries the same text (set when the
-     * session is loaded) for the system lock-screen media controls, without
-     * polluting the artist/album fields used by the player screen.
+     * queue edits. The same text is baked into metadata.subtitle for legacy
+     * surfaces and appended to the artist for the system media panel: on
+     * Android 13+ the lock-screen/shade panel renders its subtitle line from
+     * METADATA_KEY_ARTIST only and ignores DISPLAY_SUBTITLE (verified in
+     * AOSP MediaDataManager), so the position must live in the artist to be
+     * visible there. The player screen strips the suffix for display.
      *
      * Transport order is the standard previous / play-pause / next, in both
      * LTR and RTL locales. Verified against AOSP: the framework media
@@ -348,8 +351,15 @@ class AudioPlaybackService : MediaSessionService() {
         override fun getNotificationContentText(metadata: MediaMetadata): CharSequence? {
             val position = currentTrackPositionText()
             val parts = mutableListOf<String>()
-            metadata.artist?.toString()?.takeIf { it.isNotBlank() }?.let { artist ->
-                if (artist != position && artist !in parts) parts += artist
+            metadata.artist?.toString()?.takeIf { it.isNotBlank() }?.let { rawArtist ->
+                val artist = if (position != null) {
+                    rawArtist.removeSuffix(" \u2022 $position")
+                } else {
+                    rawArtist
+                }
+                if (artist.isNotBlank() && artist != position && artist !in parts) {
+                    parts += artist
+                }
             }
             if (position.isNullOrBlank()) {
                 metadata.subtitle?.toString()?.takeIf { it.isNotBlank() }?.let { subtitle ->
@@ -722,6 +732,7 @@ class AudioPlaybackService : MediaSessionService() {
                     MusicPlayerSettingsStore.classicNotification(this@AudioPlaybackService)
                 val statusBarLyrics =
                     MusicPlayerSettingsStore.statusBarLyrics(this@AudioPlaybackService)
+                var artistForMetadata: String? = null
                 if (classicNotification) {
                     val combinedTitle = listOfNotNull(
                         artist?.takeIf { it.isNotBlank() },
@@ -730,17 +741,29 @@ class AudioPlaybackService : MediaSessionService() {
                     if (combinedTitle.isNotBlank()) {
                         metadataBuilder.setTitle(combinedTitle)
                     }
-                    if (!album.isNullOrBlank()) metadataBuilder.setArtist(album)
+                    if (!album.isNullOrBlank()) artistForMetadata = album
                 } else if (
                     statusBarLyrics && !artist.isNullOrBlank() && !title.isNullOrBlank()
                 ) {
-                    metadataBuilder.setArtist("$artist • $title")
+                    artistForMetadata = "$artist \u2022 $title"
                 } else if (!artist.isNullOrBlank()) {
-                    metadataBuilder.setArtist(artist)
+                    artistForMetadata = artist
                 }
                 if (!album.isNullOrBlank()) metadataBuilder.setAlbumTitle(album)
                 val positionText = trackPositionText(playerIndex + 1, mediaItems.size)
                 if (positionText != null) metadataBuilder.setSubtitle(positionText)
+                // The system media panel renders its subtitle line from the
+                // artist only (Android 13+ ignores DISPLAY_SUBTITLE), so the
+                // queue position is appended here to become visible on the
+                // lock screen / shade panel. The player screen strips it.
+                if (!artistForMetadata.isNullOrBlank()) {
+                    val withPosition = if (positionText != null) {
+                        "$artistForMetadata \u2022 $positionText"
+                    } else {
+                        artistForMetadata
+                    }
+                    metadataBuilder.setArtist(withPosition)
+                }
                 val includeArtwork =
                     MusicPlayerSettingsStore.coloredNotification(this@AudioPlaybackService) &&
                         MusicPlayerSettingsStore.lockArtwork(this@AudioPlaybackService) !=
