@@ -149,13 +149,17 @@ class HomeDashboardActivity : AppCompatActivity() {
     private fun setupMoreTools() {
         val container = findViewById<LinearLayout>(R.id.homeMoreToolsContainer) ?: return
         container.removeAllViews()
-        // Each tool gets its own icon on a colored circle (dashboard palette).
+        // More tools as a thumbnail grid (5 per row), like the quick-tools card.
         val palette = intArrayOf(
-            R.drawable.bg_cat_docs,
-            R.drawable.bg_cat_images,
-            R.drawable.bg_cat_movies,
-            R.drawable.bg_cat_music,
-            R.drawable.bg_cat_apps
+            R.drawable.bg_tool_cleaner,
+            R.drawable.bg_tool_cloud,
+            R.drawable.bg_tool_compressed,
+            R.drawable.bg_tool_sender,
+            R.drawable.bg_tool_note,
+            R.drawable.bg_tool_network,
+            R.drawable.bg_tool_recycle,
+            R.drawable.bg_tool_downloader,
+            R.drawable.bg_tool_pc
         )
         val tools: List<Triple<Int, Int, Class<*>>> = listOf(
             Triple(R.string.tool_ocr, R.drawable.ic_text_control_normal_24dp, OcrActivity::class.java),
@@ -167,23 +171,67 @@ class HomeDashboardActivity : AppCompatActivity() {
             Triple(R.string.tool_lan_scan, R.drawable.ic_search_control_normal_24dp, LanScannerActivity::class.java),
             Triple(R.string.tool_shizuku, R.drawable.ic_terminal_control_normal_24dp, ShizukuToolsActivity::class.java)
         )
-        tools.forEachIndexed { index, (labelRes, iconRes, activityClass) ->
-            container.addView(
-                listRow(iconRes, palette[index % palette.size], getString(labelRes), null) {
-                    startActivity(Intent(this, activityClass))
-                }
+        val tiles = tools.mapIndexed { index, (labelRes, iconRes, activityClass) ->
+            toolTile(iconRes, palette[index % palette.size], getString(labelRes)) {
+                startActivity(Intent(this, activityClass))
+            }
+        } + toolTile(
+            R.drawable.ic_storage_treemap_24dp,
+            palette[tools.size % palette.size],
+            getString(R.string.storage_chart_title)
+        ) {
+            startActivity(Intent(this, StorageDiskMapActivity::class.java))
+        }
+        tiles.chunked(5).forEach { rowTiles ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            rowTiles.forEach { row.addView(it) }
+            container.addView(row)
+        }
+    }
+
+    /** One grid tile in the more-tools section: colored icon box + label below. */
+    private fun toolTile(icon: Int, iconBg: Int, label: String, onClick: () -> Unit): LinearLayout {
+        val density = resources.displayMetrics.density
+        fun dp(value: Float) = (value * density).toInt()
+        val iconBox = FrameLayout(this).apply {
+            background = resources.getDrawable(iconBg, theme)
+            addView(
+                ImageView(this@HomeDashboardActivity).apply {
+                    setImageResource(icon)
+                    imageTintList = ColorStateList.valueOf(0xFFFFFFFF.toInt())
+                },
+                FrameLayout.LayoutParams(dp(22f), dp(22f), android.view.Gravity.CENTER)
             )
         }
-        container.addView(
-            listRow(
-                R.drawable.ic_storage_treemap_24dp,
-                palette[tools.size % palette.size],
-                getString(R.string.storage_chart_title),
-                null
-            ) {
-                startActivity(Intent(this, StorageDiskMapActivity::class.java))
-            }
-        )
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
+            addView(iconBox, LinearLayout.LayoutParams(dp(44f), dp(44f)))
+            addView(
+                TextView(this@HomeDashboardActivity).apply {
+                    text = label
+                    textSize = 11f
+                    setTextColor(0xFF212121.toInt())
+                    gravity = android.view.Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(4f), 0, 0)
+                },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            setOnClickListener { onClick() }
+        }
     }
 
     private fun updateQuickCardVisibility() {
