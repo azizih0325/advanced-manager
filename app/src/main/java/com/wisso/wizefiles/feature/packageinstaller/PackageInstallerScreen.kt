@@ -384,7 +384,7 @@ internal class PackageInstallerScreen(
                 } else {
                     MaterialColors.getColor(
                         this,
-                        com.google.android.material.R.attr.colorError,
+                        androidx.appcompat.R.attr.colorError,
                         0
                     )
                 }

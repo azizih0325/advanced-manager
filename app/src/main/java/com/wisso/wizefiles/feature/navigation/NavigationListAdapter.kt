@@ -68,7 +68,7 @@ class NavigationListAdapter(
             itemShapeInsetStart, itemShapeInsetEnd, itemShapeInsetTop, itemShapeInsetBottom, context
         )
         val controlHighlightColor = context.getColorStateListByAttr(
-            com.google.android.material.R.attr.colorControlHighlight
+            androidx.appcompat.R.attr.colorControlHighlight
         )
         val itemForegroundMaskFillColor = ColorStateList.valueOf(Color.WHITE)
         val itemForegroundMask = createItemShapeDrawable(
@@ -93,7 +93,7 @@ class NavigationListAdapter(
                     com.google.android.material.R.styleable.NavigationView_itemIconSize, 0
                 ),
                 context.getColorStateListByAttr(
-                    com.google.android.material.R.attr.colorPrimary
+                    androidx.appcompat.R.attr.colorPrimary
                 ),
                 a.getDimensionPixelSize(
                     com.google.android.material.R.styleable.NavigationView_itemIconPadding, 0

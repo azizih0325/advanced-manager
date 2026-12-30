@@ -37,8 +37,13 @@ class BreadcrumbLayout : HorizontalScrollView {
                 context.getColorByAttr(android.R.attr.textColorSecondary)
             )
         )
+    // Intentionally AppCompat's colorPrimary, not Material's: both libraries
+    // declare the same merged attr, and R8 keeps the field only in AppCompat's
+    // R$attr (verified in dex) while stripping Material's copy, so reading
+    // com.google.android.material.R.attr.colorPrimary here throws
+    // NoSuchFieldError when this view is inflated.
     private val locationIconColor = context.getColorStateListByAttr(
-        com.google.android.material.R.attr.colorPrimary
+        androidx.appcompat.R.attr.colorPrimary
     )
     private val popupContext = context.withTheme(
         context.getResourceIdByAttr(androidx.appcompat.R.attr.actionBarPopupTheme)

@@ -173,7 +173,7 @@ class FileIconShapeView : DisabledAlphaImageView {
 
     private fun drawPrimaryOutline(canvas: Canvas) {
         outlinePaint.color = context.getColorByAttr(
-            com.google.android.material.R.attr.colorPrimary
+            androidx.appcompat.R.attr.colorPrimary
         )
         outlinePaint.alpha = 255
         outlinePaint.strokeWidth =

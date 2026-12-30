@@ -34,7 +34,7 @@ class BrowserLocationAndPasteSourceTest {
         assertTrue("val iconResIds: List<Int?>" in data)
         assertTrue("iconResIds.add(navigationRoot.iconRes)" in liveData)
         assertTrue("binding.locationImage.isVisible = iconRes != null" in layout)
-        assertTrue("com.google.android.material.R.attr.colorPrimary" in layout)
+        assertTrue("androidx.appcompat.R.attr.colorPrimary" in layout)
         assertTrue("binding.locationImage.imageTintList = locationIconColor" in layout)
         assertTrue(item.indexOf("@+id/locationImage") < item.indexOf("@+id/text"))
         assertTrue("android:importantForAccessibility=\"no\"" in item)

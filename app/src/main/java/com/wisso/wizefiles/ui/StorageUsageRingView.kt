@@ -55,7 +55,7 @@ class StorageUsageRingView @JvmOverloads constructor(
 
         usedPaint.strokeWidth = stroke
         usedPaint.color = context.getColorByAttr(
-            com.google.android.material.R.attr.colorPrimary
+            androidx.appcompat.R.attr.colorPrimary
         )
         if (fraction > 0f) {
             canvas.drawArc(rect, -90f, fraction * 360f, false, usedPaint)

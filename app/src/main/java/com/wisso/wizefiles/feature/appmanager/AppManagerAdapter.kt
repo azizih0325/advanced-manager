@@ -134,7 +134,7 @@ class AppManagerAdapter(
             card.setCardBackgroundColor(MaterialColors.getColor(card, backgroundAttr))
             card.strokeColor = MaterialColors.getColor(
                 card,
-                if (selected) com.google.android.material.R.attr.colorPrimary
+                if (selected) androidx.appcompat.R.attr.colorPrimary
                 else com.google.android.material.R.attr.colorOutlineVariant
             )
             card.strokeWidth = (

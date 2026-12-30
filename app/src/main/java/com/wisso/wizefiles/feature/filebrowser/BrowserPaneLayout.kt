@@ -41,7 +41,7 @@ internal class BrowserPaneLayout @JvmOverloads constructor(
         strokeWidth = 2f * density
         color = MaterialColors.getColor(
             this@BrowserPaneLayout,
-            com.google.android.material.R.attr.colorPrimary
+            androidx.appcompat.R.attr.colorPrimary
         )
     }
     private val dividerVisualWidth = (2f * density).roundToInt().coerceAtLeast(1)

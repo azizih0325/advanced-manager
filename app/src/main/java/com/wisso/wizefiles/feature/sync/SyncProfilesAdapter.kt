@@ -141,7 +141,7 @@ internal class SyncProfilesAdapter(
                         ForegroundColorSpan(
                             MaterialColors.getColor(
                                 binding.root,
-                                com.google.android.material.R.attr.colorError
+                                androidx.appcompat.R.attr.colorError
                             )
                         ),
                         0,

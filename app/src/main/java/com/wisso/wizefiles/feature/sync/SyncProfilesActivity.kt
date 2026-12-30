@@ -508,7 +508,7 @@ class SyncProfilesActivity : AppCompatActivity() {
     private fun confirmDelete(profile: SyncProfile) {
         val errorColor = MaterialColors.getColor(
             binding.root,
-            com.google.android.material.R.attr.colorError
+            androidx.appcompat.R.attr.colorError
         )
         val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.sync_delete_profile_named, profile.name))
