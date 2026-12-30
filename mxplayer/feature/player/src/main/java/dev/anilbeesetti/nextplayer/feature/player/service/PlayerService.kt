@@ -40,8 +40,7 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.common.Metadata as CommonMetadata
-import androidx.media3.extractor.metadata.Metadata
-import androidx.media3.extractor.metadata.id3.Id3Frame
+import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import kotlin.math.log10
 import kotlin.math.roundToInt
@@ -656,16 +655,23 @@ class PlayerService : MediaLibraryService() {
                 when (val frame = metadata.get(index)) {
                     is VorbisComment -> {
                         if (frame.key.equals("REPLAYGAIN_TRACK_GAIN", ignoreCase = true)) {
-                            replayGainDb = frame.values.firstOrNull()?.let { parseReplayGainDb(it) }
+                            replayGainDb = frame.value?.let { parseReplayGainDb(it) }
                         }
                     }
 
-                    is Id3Frame -> {
-                        val value = frame.value.orEmpty()
-                        if (frame.id == "TXXX" &&
-                            value.contains("REPLAYGAIN_TRACK_GAIN", ignoreCase = true)
-                        ) {
-                            replayGainDb = parseReplayGainDb(value)
+                    is TextInformationFrame -> {
+                        val joinedValues = frame.values.joinToString(separator = " ")
+                        val isReplayGainFrame =
+                            frame.description?.equals(
+                                "REPLAYGAIN_TRACK_GAIN",
+                                ignoreCase = true,
+                            ) == true ||
+                                joinedValues.contains(
+                                    "REPLAYGAIN_TRACK_GAIN",
+                                    ignoreCase = true,
+                                )
+                        if (isReplayGainFrame) {
+                            replayGainDb = parseReplayGainDb(joinedValues)
                         }
                     }
 
