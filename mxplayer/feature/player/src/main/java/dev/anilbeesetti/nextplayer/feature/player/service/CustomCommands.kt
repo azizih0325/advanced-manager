@@ -29,6 +29,7 @@ enum class CustomCommands(val customAction: String) {
     IS_LOUDNESS_GAIN_SUPPORTED(customAction = "IS_LOUDNESS_GAIN_SUPPORTED"),
     SET_LOUDNESS_GAIN(customAction = "SET_LOUDNESS_GAIN"),
     GET_LOUDNESS_GAIN(customAction = "GET_LOUDNESS_GAIN"),
+    GET_AUDIO_SESSION_ID(customAction = "GET_AUDIO_SESSION_ID"),
     SET_VIDEO_DECODER_MODE(customAction = "SET_VIDEO_DECODER_MODE"),
     SET_AUDIO_DECODER_MODE(customAction = "SET_AUDIO_DECODER_MODE"),
     TRY_DECODER_FALLBACK(customAction = "TRY_DECODER_FALLBACK"),
@@ -61,6 +62,7 @@ enum class CustomCommands(val customAction: String) {
         const val SUBTITLE_SPEED_KEY = "subtitle_speed"
         const val LOUDNESS_GAIN_KEY = "loudness_gain"
         const val IS_LOUDNESS_GAIN_SUPPORTED_KEY = "is_loudness_gain_supported"
+        const val AUDIO_SESSION_ID_KEY = "audio_session_id"
         const val VIDEO_DECODER_MODE_KEY = "video_decoder_mode"
         const val AUDIO_DECODER_MODE_KEY = "audio_decoder_mode"
         const val DECODER_RECOVERY_STATUS_KEY = "decoder_recovery_status"
@@ -223,6 +225,17 @@ suspend fun MediaController.getIsLoudnessGainSupported(): Boolean {
     return result.await().extras.getBoolean(
         CustomCommands.IS_LOUDNESS_GAIN_SUPPORTED_KEY,
         false,
+    )
+}
+
+suspend fun MediaController.getAudioSessionId(): Int {
+    val result = sendCustomCommand(
+        CustomCommands.GET_AUDIO_SESSION_ID.sessionCommand,
+        Bundle.EMPTY,
+    )
+    return result.await().extras.getInt(
+        CustomCommands.AUDIO_SESSION_ID_KEY,
+        -1,
     )
 }
 

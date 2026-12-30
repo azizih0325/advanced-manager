@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
@@ -55,6 +56,11 @@ class PlayerMusicPlaybackManager(
 
     private val _audioFxState = MutableStateFlow(AudioFxState())
     override val audioFxState: StateFlow<AudioFxState> = _audioFxState.asStateFlow()
+
+    private val _audioSessionId = MutableStateFlow(C.AUDIO_SESSION_ID_UNSET)
+    override val audioSessionId: StateFlow<Int> = _audioSessionId.asStateFlow()
+
+    private var lastAudioSessionMediaId: String? = null
 
     private var trackChangeVibrationArmed = false
 
@@ -708,7 +714,22 @@ class PlayerMusicPlaybackManager(
         }.getOrNull()
     }
 
+    private fun refreshAudioSessionId(controller: MediaController) {
+        val mediaId = controller.currentMediaItem?.mediaId
+        if (mediaId == lastAudioSessionMediaId &&
+            _audioSessionId.value != C.AUDIO_SESSION_ID_UNSET
+        ) {
+            return
+        }
+        lastAudioSessionMediaId = mediaId
+        applicationScope.launch {
+            _audioSessionId.value = runCatching { controller.getAudioSessionId() }
+                .getOrDefault(C.AUDIO_SESSION_ID_UNSET)
+        }
+    }
+
     private fun syncFromPlayer(controller: MediaController) {
+        refreshAudioSessionId(controller = controller)
         val currentItem = controller.currentMediaItem
         val isMusic = currentItem?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_MUSIC
         if (currentItem == null || !isMusic || controller.mediaItemCount == 0) {

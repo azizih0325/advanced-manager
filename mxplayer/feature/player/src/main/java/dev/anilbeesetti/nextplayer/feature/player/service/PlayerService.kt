@@ -830,6 +830,18 @@ class PlayerService : MediaSessionService() {
                     )
                 }
 
+                CustomCommands.GET_AUDIO_SESSION_ID -> {
+                    return@future SessionResult(
+                        SessionResult.RESULT_SUCCESS,
+                        Bundle().apply {
+                            putInt(
+                                CustomCommands.AUDIO_SESSION_ID_KEY,
+                                exoPlayer?.audioSessionId ?: C.AUDIO_SESSION_ID_UNSET,
+                            )
+                        },
+                    )
+                }
+
                 CustomCommands.SET_MUSIC_AUDIO_FX -> {
                     musicAudioFxController.update(args.toAudioFxState())
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)

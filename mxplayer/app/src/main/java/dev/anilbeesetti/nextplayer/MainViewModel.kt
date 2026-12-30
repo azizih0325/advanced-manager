@@ -110,6 +110,8 @@ class MainViewModel(
 
     val musicAudioFxState: StateFlow<AudioFxState> = musicPlaybackManager.audioFxState
 
+    val musicAudioSessionId: StateFlow<Int> = musicPlaybackManager.audioSessionId
+
     fun updateMusicAudioFx(audioFxState: AudioFxState) {
         musicPlaybackManager.updateAudioFx(audioFxState)
     }

@@ -35,6 +35,8 @@ interface MusicPlaybackManager {
 
     val audioFxState: StateFlow<AudioFxState>
 
+    val audioSessionId: StateFlow<Int>
+
     fun updateAudioFx(audioFxState: AudioFxState)
 
     fun setVolumeBoostPercent(percent: Int)

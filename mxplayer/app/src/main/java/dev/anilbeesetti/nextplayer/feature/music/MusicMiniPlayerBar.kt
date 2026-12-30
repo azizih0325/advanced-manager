@@ -77,6 +77,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.audiofx.Visualizer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import kotlin.math.roundToInt
@@ -137,6 +163,7 @@ fun MusicMiniPlayerBar(
     onPlayTracks: (List<AudioTrack>) -> Unit = {},
     onLoadCollectionTracks: suspend (AudioTrack, Boolean) -> List<AudioTrack> =
         { _, _ -> emptyList() },
+    audioSessionId: Int = -1,
     modifier: Modifier = Modifier,
 ) {
     var showNowPlayingSheet by rememberSaveable { mutableStateOf(false) }
@@ -280,6 +307,7 @@ fun MusicMiniPlayerBar(
         val track = playbackState.currentTrack ?: return@CompositionLocalProvider
         val isFavorite = track.uriString in favoriteUris
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val accentColors = rememberArtworkAccentColors(artUri = track.albumArtUriString)
         ModalBottomSheet(
             onDismissRequest = { showNowPlayingSheet = false },
             sheetState = sheetState,
@@ -287,6 +315,12 @@ fun MusicMiniPlayerBar(
             dragHandle = null,
             modifier = Modifier.fillMaxHeight(),
         ) {
+          Box(modifier = Modifier.fillMaxSize()) {
+            NowPlayingBackdrop(
+                artUri = track.albumArtUriString,
+                accent = accentColors.first,
+                accentSecondary = accentColors.second,
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -465,27 +499,109 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
+                var vinylMode by remember { mutableStateOf(true) }
+                val vinylRotation = remember { Animatable(0f) }
+                LaunchedEffect(playbackState.isPlaying) {
+                    if (playbackState.isPlaying) {
+                        vinylRotation.animateTo(
+                            targetValue = 360f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(durationMillis = 14_000, easing = LinearEasing),
+                                repeatMode = RepeatMode.Restart,
+                            ),
+                        )
+                    } else {
+                        vinylRotation.stop()
+                    }
+                }
                 Box(
-                    modifier = Modifier
-                        .size(236.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MxCardSurface),
+                    modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = NextIcons.MusicNote,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(92.dp),
-                    )
-                    if (track.albumArtUriString.isNotBlank()) {
-                        AsyncImage(
-                            model = track.albumArtUriString,
-                            contentDescription = track.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
+                    if (playbackState.isPlaying) {
+                        PulseRings(
+                            modifier = Modifier.size(252.dp),
                         )
                     }
+                    Box(
+                        modifier = Modifier
+                            .size(236.dp)
+                            .clip(if (vinylMode) CircleShape else RoundedCornerShape(24.dp))
+                            .background(MxCardSurface)
+                            .clickable { vinylMode = !vinylMode },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = NextIcons.MusicNote,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(92.dp),
+                        )
+                        if (track.albumArtUriString.isNotBlank()) {
+                            if (vinylMode) {
+                                AsyncImage(
+                                    model = track.albumArtUriString,
+                                    contentDescription = track.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .rotate(vinylRotation.value),
+                                )
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val center = Offset(size.width / 2f, size.height / 2f)
+                                    var radius = size.minDimension / 2f - 5f
+                                    while (radius > size.minDimension * 0.2f) {
+                                        drawCircle(
+                                            color = Color.White.copy(alpha = 0.08f),
+                                            radius = radius,
+                                            center = center,
+                                            style = Stroke(width = 1.2f),
+                                        )
+                                        radius -= 7f
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.85f))
+                                        .border(2.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = track.albumArtUriString,
+                                    contentDescription = track.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                LiveSpectrumVisualizer(
+                    audioSessionId = audioSessionId,
+                    isPlaying = playbackState.isPlaying,
+                    accent = accentColors.first,
+                    accentSecondary = accentColors.second,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .padding(horizontal = 10.dp),
+                )
+
+                if (playbackState.queue.size > 1 && playbackState.currentIndex >= 0) {
+                    val queueTracks = playbackState.queue
+                    val queueIndex = playbackState.currentIndex
+                    Text(
+                        text = queueTracks[
+                            (queueIndex - 1 + queueTracks.size) % queueTracks.size
+                        ].title,
+                        color = Color.White.copy(alpha = 0.35f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
 
                 Row(
@@ -540,6 +656,18 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
+                if (playbackState.queue.size > 1 && playbackState.currentIndex >= 0) {
+                    val queueTracks = playbackState.queue
+                    val queueIndex = playbackState.currentIndex
+                    Text(
+                        text = queueTracks[(queueIndex + 1) % queueTracks.size].title,
+                        color = Color.White.copy(alpha = 0.35f),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
                 val durationMs = playbackState.durationMs.coerceAtLeast(1L)
                 var isDragging by remember { mutableStateOf(false) }
                 var sliderPosition by remember(track.uriString) {
@@ -569,6 +697,10 @@ fun MusicMiniPlayerBar(
                             onSeekTo(sliderPosition.toLong())
                         },
                         valueRange = 0f..durationMs.toFloat(),
+                        colors = SliderDefaults.sliderColors(
+                            thumbColor = accentColors.first,
+                            activeTrackColor = accentColors.first,
+                        ),
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -588,7 +720,12 @@ fun MusicMiniPlayerBar(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color.White.copy(alpha = 0.07f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
@@ -620,10 +757,17 @@ fun MusicMiniPlayerBar(
                     }
                     FilledIconButton(
                         onClick = onTogglePlayPause,
-                        modifier = Modifier.size(66.dp),
+                        modifier = Modifier
+                            .size(66.dp)
+                            .shadow(
+                                elevation = 20.dp,
+                                shape = CircleShape,
+                                spotColor = accentColors.first,
+                                ambientColor = accentColors.first,
+                            ),
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
+                            containerColor = accentColors.first,
                             contentColor = Color.White,
                         ),
                     ) {
@@ -777,6 +921,7 @@ fun MusicMiniPlayerBar(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
             }
+          }
         }
     }
 
@@ -1686,3 +1831,274 @@ private fun MusicCollectionDialog(
         }
     }
 }
+
+@Composable
+private fun NowPlayingBackdrop(artUri: String, accent: Color, accentSecondary: Color) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (artUri.isNotBlank()) {
+            val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Modifier.blur(36.dp)
+            } else {
+                Modifier
+            }
+            AsyncImage(
+                model = artUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(blurModifier)
+                    .scale(1.5f),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(320.dp)
+                    .offset(x = (-90).dp, y = (-70).dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.4f)),
+            )
+            Box(
+                modifier = Modifier
+                    .size(280.dp)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 80.dp, y = 90.dp)
+                    .clip(CircleShape)
+                    .background(accentSecondary.copy(alpha = 0.35f)),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.42f),
+                            Color.Black.copy(alpha = 0.7f),
+                            Color.Black.copy(alpha = 0.93f),
+                        ),
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(accent.copy(alpha = 0.14f)),
+        )
+    }
+}
+
+@Composable
+private fun PulseRings(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "nowPlayingPulseRings")
+    val scale1 by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "ring1Scale",
+    )
+    val alpha1 by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "ring1Alpha",
+    )
+    val scale2 by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_800, delayMillis = 1_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "ring2Scale",
+    )
+    val alpha2 by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_800, delayMillis = 1_400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "ring2Alpha",
+    )
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .scale(scale1)
+                .alpha(alpha1)
+                .border(2.dp, Color.White.copy(alpha = 0.5f), CircleShape),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .scale(scale2)
+                .alpha(alpha2)
+                .border(2.dp, Color.White.copy(alpha = 0.5f), CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun LiveSpectrumVisualizer(
+    audioSessionId: Int,
+    isPlaying: Boolean,
+    accent: Color,
+    accentSecondary: Color,
+    modifier: Modifier = Modifier,
+) {
+    val barCount = 28
+    var levels by remember(audioSessionId) { mutableStateOf(FloatArray(barCount)) }
+    val visualizer = remember(audioSessionId) {
+        if (audioSessionId <= 0) {
+            null
+        } else {
+            runCatching {
+                Visualizer(audioSessionId).apply {
+                    scalingMode = Visualizer.SCALING_MODE_NORMALIZED
+                    val range = Visualizer.getCaptureSizeRange()
+                    captureSize = range.max()
+                    enabled = true
+                }
+            }.getOrNull()
+        }
+    }
+    DisposableEffect(visualizer) {
+        onDispose {
+            runCatching {
+                visualizer?.enabled = false
+                visualizer?.release()
+            }
+        }
+    }
+    LaunchedEffect(visualizer, isPlaying) {
+        val viz = visualizer ?: return@LaunchedEffect
+        if (!isPlaying) {
+            levels = FloatArray(barCount)
+            return@LaunchedEffect
+        }
+        val waveform = ByteArray(viz.captureSize)
+        while (true) {
+            val result = runCatching { viz.getWaveForm(waveform) }
+                .getOrDefault(Visualizer.ERROR_INTERNAL_SERVER_ERROR)
+            if (result == Visualizer.SUCCESS) {
+                val bucketSize = (waveform.size / barCount).coerceAtLeast(1)
+                levels = FloatArray(barCount) { bar ->
+                    val start = bar * bucketSize
+                    val end = minOf(start + bucketSize, waveform.size)
+                    var sum = 0
+                    var count = 0
+                    for (index in start until end) {
+                        sum += kotlin.math.abs((waveform[index].toInt() and 0xFF) - 128)
+                        count++
+                    }
+                    if (count == 0) 0f else (sum / count) / 128f
+                }
+            }
+            delay(90)
+        }
+    }
+    Canvas(modifier = modifier) {
+        val gap = size.width * 0.014f
+        val barWidth = (size.width - gap * (barCount - 1)) / barCount
+        val brush = Brush.verticalGradient(
+            colors = listOf(accentSecondary, accent),
+            startY = 0f,
+            endY = size.height,
+        )
+        val minHeight = size.height * 0.08f
+        levels.forEachIndexed { index, level ->
+            val barHeight = maxOf(minHeight, size.height * level.coerceIn(0f, 1f))
+            drawRoundRect(
+                brush = brush,
+                topLeft = Offset(
+                    x = index * (barWidth + gap),
+                    y = size.height - barHeight,
+                ),
+                size = Size(barWidth, barHeight),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberArtworkAccentColors(artUri: String): Pair<Color, Color> {
+    val context = LocalContext.current
+    var colors by remember(artUri) {
+        mutableStateOf(Color(0xFF1DB954) to Color(0xFF8A7CFF))
+    }
+    LaunchedEffect(artUri) {
+        if (artUri.isBlank()) return@LaunchedEffect
+        val extracted = withContext(Dispatchers.IO) {
+            runCatching {
+                val uri = Uri.parse(artUri)
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val options = BitmapFactory.Options().apply { inSampleSize = 8 }
+                    BitmapFactory.decodeStream(input, null, options)
+                }
+            }.getOrNull()?.let(::extractAccentColors)
+        }
+        if (extracted != null) {
+            colors = extracted
+        }
+    }
+    return colors
+}
+
+private fun extractAccentColors(bitmap: Bitmap): Pair<Color, Color>? {
+    val buckets = mutableMapOf<Int, IntArray>()
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    for (pixel in pixels) {
+        val red = (pixel shr 16) and 0xFF
+        val green = (pixel shr 8) and 0xFF
+        val blue = pixel and 0xFF
+        val luminance = (red + green + blue) / 3
+        val channelSpread = maxOf(red, green, blue) - minOf(red, green, blue)
+        if (luminance < 28 || luminance > 232 || channelSpread < 24) continue
+        val key = ((red shr 4) shl 8) or ((green shr 4) shl 4) or (blue shr 4)
+        val sums = buckets.getOrPut(key) { IntArray(4) }
+        sums[0]++
+        sums[1] += red
+        sums[2] += green
+        sums[3] += blue
+    }
+    val sorted = buckets.values.sortedByDescending { it[0] }
+    fun averageColor(sums: IntArray): Color = Color(
+        red = (sums[1] / sums[0]) / 255f,
+        green = (sums[2] / sums[0]) / 255f,
+        blue = (sums[3] / sums[0]) / 255f,
+    )
+
+    fun vivid(color: Color): Color {
+        val hsv = FloatArray(3)
+        android.graphics.Color.RGBToHSV(
+            (color.red * 255f).roundToInt(),
+            (color.green * 255f).roundToInt(),
+            (color.blue * 255f).roundToInt(),
+            hsv,
+        )
+        hsv[1] = maxOf(hsv[1], 0.55f)
+        hsv[2] = maxOf(hsv[2], 0.85f)
+        return Color(android.graphics.Color.HSVToColor(hsv))
+    }
+
+    val first = sorted.firstOrNull() ?: return null
+    val firstColor = vivid(averageColor(first))
+    val second = sorted.firstOrNull { sums ->
+        val candidate = averageColor(sums)
+        kotlin.math.abs(candidate.red - firstColor.red) +
+            kotlin.math.abs(candidate.green - firstColor.green) +
+            kotlin.math.abs(candidate.blue - firstColor.blue) > 0.35f
+    }
+    val secondColor = second?.let { vivid(averageColor(it)) } ?: firstColor
+    return firstColor to secondColor
+}
+
