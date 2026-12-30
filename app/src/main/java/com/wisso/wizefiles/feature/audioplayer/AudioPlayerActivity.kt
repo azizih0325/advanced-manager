@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageButton
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -223,7 +224,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
         binding.backButton.setOnClickListener { finish() }
         binding.moreButton.setOnClickListener { showMoreDialog() }
         binding.abLoopButton.setOnClickListener { showAbLoopDialog() }
-        binding.speedButton.setOnClickListener { showAudioFx(AudioFxDialog.TAB_PITCH) }
+        binding.speedButton.setOnClickListener { showSoundPanel(AudioFxDialog.TAB_PITCH) }
         setupPageDots()
         sizeArtworkContainer()
 
@@ -273,7 +274,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 )
             )
         }
-        binding.effectsButton.setOnClickListener { showAudioFx() }
+        binding.effectsButton.setOnClickListener { showSoundPanel(AudioFxDialog.TAB_EQ) }
         binding.queueButton.setOnClickListener { showQueueDialog() }
         binding.favoriteButton.setOnClickListener { toggleFavorite() }
         binding.dislikeButton.setOnClickListener { playbackController.next() }
@@ -356,7 +357,10 @@ class AudioPlayerActivity : BaseThemedActivity() {
             playbackController.removeListener(playerListener)
             playbackController.release()
         }
-        if (::binding.isInitialized) binding.artworkPager.adapter = null
+        if (::binding.isInitialized) {
+            binding.artworkPager.adapter = null
+            binding.soundPanelContainer.removeAllViews()
+        }
         super.onDestroy()
     }
 
@@ -555,8 +559,15 @@ class AudioPlayerActivity : BaseThemedActivity() {
         MaterialColors.getColor(binding.root, attrRes)
     }.getOrDefault(fallback)
 
-    private fun showAudioFx(initialTab: Int = AudioFxDialog.TAB_EQ) {
-        AudioFxDialog.show(
+    /**
+     * Embeds the tabbed EQ / Effects / Pitch panel directly in the player
+     * page (below the transport controls) and scrolls it into view. The
+     * panel is rebuilt on every open so it always reflects the latest
+     * persisted settings and the current speed/pitch values.
+     */
+    private fun showSoundPanel(initialTab: Int) {
+        binding.soundPanelContainer.removeAllViews()
+        val panelRoot = AudioFxDialog.createRootView(
             activity = this,
             getVolume = { playbackController.volumeRatio() },
             setVolume = { volume -> playbackController.setVolumeRatio(volume) },
@@ -567,8 +578,29 @@ class AudioPlayerActivity : BaseThemedActivity() {
                 playbackController.setSpeedAndPitch(speed, pitch)
                 updateTransportModesUi()
             },
-            onSettingsChanged = { playbackController.applyAudioFx() }
+            onSettingsChanged = { playbackController.applyAudioFx() },
+            onClose = { hideSoundPanel() },
+            onReset = { showSoundPanel(initialTab) }
         )
+        binding.soundPanelContainer.addView(
+            panelRoot,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        binding.soundPanelContainer.isVisible = true
+        binding.playerScrollView.post {
+            binding.playerScrollView.smoothScrollTo(0, binding.soundPanelContainer.top)
+        }
+    }
+
+    private fun hideSoundPanel() {
+        binding.soundPanelContainer.removeAllViews()
+        binding.soundPanelContainer.isVisible = false
+        binding.playerScrollView.post {
+            binding.playerScrollView.smoothScrollTo(0, 0)
+        }
     }
 
     private fun showMoreDialog() {

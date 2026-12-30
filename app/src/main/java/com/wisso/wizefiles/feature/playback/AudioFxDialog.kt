@@ -56,6 +56,66 @@ object AudioFxDialog {
         setPlaybackSpeedPitch: ((Float, Float) -> Unit)? = null,
         onSettingsChanged: () -> Unit
     ) {
+        lateinit var dialog: Dialog
+        val root = createRootView(
+            activity = activity,
+            getVolume = getVolume,
+            setVolume = setVolume,
+            initialTab = initialTab,
+            getPlaybackSpeed = getPlaybackSpeed,
+            getPlaybackPitch = getPlaybackPitch,
+            setPlaybackSpeedPitch = setPlaybackSpeedPitch,
+            onSettingsChanged = onSettingsChanged,
+            onClose = {
+                if (runCatching { dialog }.isSuccess) dialog.dismiss()
+            },
+            onReset = {
+                if (runCatching { dialog }.isSuccess) dialog.dismiss()
+                show(
+                    activity,
+                    getVolume,
+                    setVolume,
+                    initialTab,
+                    getPlaybackSpeed,
+                    getPlaybackPitch,
+                    setPlaybackSpeedPitch,
+                    onSettingsChanged
+                )
+            }
+        )
+        dialog = Dialog(activity).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(root)
+            setCanceledOnTouchOutside(true)
+            window?.apply {
+                setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setBackgroundDrawable(ColorDrawable(0xFF26313B.toInt()))
+            }
+            show()
+        }
+    }
+
+    /**
+     * Builds the tabbed EQ / Effects / Pitch panel without showing it, so the
+     * music player can embed it directly in its page. [onClose] is invoked by
+     * the header back button and [onReset] after the header reset button
+     * restores the default settings (the caller rebuilds the panel).
+     */
+    fun createRootView(
+        activity: FragmentActivity,
+        getVolume: (() -> Float)? = null,
+        setVolume: ((Float) -> Unit)? = null,
+        initialTab: Int = TAB_EQ,
+        getPlaybackSpeed: (() -> Float)? = null,
+        getPlaybackPitch: (() -> Float)? = null,
+        setPlaybackSpeedPitch: ((Float, Float) -> Unit)? = null,
+        onSettingsChanged: () -> Unit,
+        onClose: () -> Unit,
+        onReset: () -> Unit
+    ): View {
         val hasPitchControls = getPlaybackSpeed != null &&
             getPlaybackPitch != null && setPlaybackSpeedPitch != null
         val context = activity
@@ -189,8 +249,6 @@ object AudioFxDialog {
                 contentDescription = context.getString(descriptionRes)
             }
 
-        lateinit var dialog: Dialog
-
         // -------------------------------------------------------------- header
 
         val root = LinearLayout(context).apply {
@@ -212,17 +270,7 @@ object AudioFxDialog {
         ).apply {
             setOnClickListener {
                 persist(AudioFxSettings())
-                if (runCatching { dialog }.isSuccess) dialog.dismiss()
-                show(
-                    activity,
-                    getVolume,
-                    setVolume,
-                    initialTab,
-                    getPlaybackSpeed,
-                    getPlaybackPitch,
-                    setPlaybackSpeedPitch,
-                    onSettingsChanged
-                )
+                onReset()
             }
         }
         header.addView(barsButton, LinearLayout.LayoutParams(dp(26), dp(26)))
@@ -276,7 +324,7 @@ object AudioFxDialog {
             R.string.audio_player_back,
             textWhite
         ).apply {
-            setOnClickListener { if (runCatching { dialog }.isSuccess) dialog.dismiss() }
+            setOnClickListener { onClose() }
         }
         header.addView(backButton, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(header)
@@ -1137,19 +1185,7 @@ object AudioFxDialog {
             }
         )
 
-        dialog = Dialog(context).apply {
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            setContentView(root)
-            setCanceledOnTouchOutside(true)
-            window?.apply {
-                setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-                setBackgroundDrawable(ColorDrawable(pageBackground))
-            }
-            show()
-        }
+        return root
     }
 
     private fun dp(context: Context, value: Int): Int =
