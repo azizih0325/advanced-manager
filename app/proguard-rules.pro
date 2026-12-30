@@ -73,3 +73,10 @@
     public static final int *;
     public static final int[] *;
 }
+# keepclassmembers alone is not enough in R8 full mode (AGP 9 default):
+# the R$* classes themselves can be shrunk to empty shells (class_data_off=0,
+# zero defined fields) while field references remain in reflectively
+# inflated views, causing NoSuchFieldError (e.g. colorPrimary read by
+# BreadcrumbLayout). Verified by dex inspection of build 8eb6e5e:
+# Lms9 (Material R$attr) defined ZERO fields. Keep the classes too.
+-keep class **.R$* { *; }
