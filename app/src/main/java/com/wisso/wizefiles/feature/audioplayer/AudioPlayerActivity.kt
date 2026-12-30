@@ -908,7 +908,8 @@ class AudioPlayerActivity : BaseThemedActivity() {
     }
 
     private fun addCurrentToPlaylist(name: String) {
-        if (PlaylistStore.addTrack(this, name, currentItem.path)) {
+        val path = currentTrackPathString()
+        if (path != null && PlaylistStore.addTrack(this, name, path)) {
             Toast.makeText(
                 this,
                 getString(R.string.music_library_added, name),
@@ -951,8 +952,15 @@ class AudioPlayerActivity : BaseThemedActivity() {
             .show()
     }
 
+    private fun currentTrackPathString(): String? =
+        currentItem.path.toLegacyPathOrNull()?.toString()
+
     private fun hideCurrentTrack() {
-        HiddenTracksStore.hide(this, currentItem.path)
+        val path = currentTrackPathString() ?: run {
+            showToast(R.string.audio_player_unavailable)
+            return
+        }
+        HiddenTracksStore.hide(this, path)
         showToast(R.string.audio_more_hidden)
     }
 
@@ -966,7 +974,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
     }
 
     private fun performDeleteCurrent() {
-        val path = currentItem.path
+        val path = currentTrackPathString() ?: return
         Thread {
             val deletedViaStore = runCatching {
                 contentResolver.delete(
@@ -1203,7 +1211,7 @@ class AudioPlayerActivity : BaseThemedActivity() {
 
     private fun View.borderlessRippleBackground() {
         val typedValue = android.util.TypedValue()
-        context.theme.resolveThemeAttr(
+        context.theme.resolveAttribute(
             android.R.attr.selectableItemBackgroundBorderless,
             typedValue,
             true

@@ -271,7 +271,7 @@ class AudioPlaybackService : MediaSessionService() {
             MusicWidgetProvider.updateAll(this@AudioPlaybackService, player.isPlaying)
             if (
                 !MusicPlayerSettingsStore.gaplessPlayback(this@AudioPlaybackService) &&
-                    reason == Player.TRANSITION_REASON_AUTO && player.isPlaying
+                    reason == TRANSITION_REASON_AUTO && player.isPlaying
             ) {
                 // Gapless off: brief audible gap between automatic tracks.
                 pauseForGapless = true
@@ -654,6 +654,7 @@ class AudioPlaybackService : MediaSessionService() {
         private const val LIBRARY_INTENT_REQUEST_CODE = 4102
         internal const val ARG_SESSION_ID =
             "com.wisso.wizefiles.argument.AUDIO_PLAYBACK_SESSION_ID"
+        private const val TRANSITION_REASON_AUTO = 1
     }
 }
 

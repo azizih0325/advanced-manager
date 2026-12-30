@@ -131,7 +131,7 @@ object AudioFxDeviceInfo {
         val equalizer = Equalizer(0, 0)
         try {
             (0 until equalizer.numberOfBands).map { band ->
-                equalizer.getBandFreq(band.toShort()) / 1000
+                equalizer.getCenterFreq(band.toShort()) / 1000
             }
         } finally {
             runCatching { equalizer.release() }
@@ -272,7 +272,7 @@ class AudioFxEngine(context: Context) {
                 val maxLevel = if (range.size >= 2) range[1].toInt() else AudioFxDeviceInfo.DEFAULT_RANGE_MB.last
                 val bands = effect.numberOfBands
                 for (band in 0 until bands) {
-                    val freqHz = effect.getBandFreq(band.toShort()) / 1000
+                    val freqHz = effect.getCenterFreq(band.toShort()) / 1000
                     val gain = AudioFxPresets.gainMbFor(settings, freqHz)
                         .coerceIn(minLevel, maxLevel)
                     effect.setBandLevel(band.toShort(), gain.toShort())
@@ -282,13 +282,13 @@ class AudioFxEngine(context: Context) {
         }
         bassBoost?.let { effect ->
             runCatching {
-                effect.strength = settings.bassStrength.coerceIn(0, 1000)
+                effect.setStrength(settings.bassStrength.coerceIn(0, 1000).toShort())
                 effect.enabled = settings.enabled && settings.bassStrength > 0
             }
         }
         virtualizer?.let { effect ->
             runCatching {
-                effect.strength = settings.virtualizerStrength.coerceIn(0, 1000)
+                effect.setStrength(settings.virtualizerStrength.coerceIn(0, 1000).toShort())
                 effect.enabled = settings.enabled && settings.virtualizerStrength > 0
             }
         }

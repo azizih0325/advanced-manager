@@ -61,7 +61,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private var wordWrapEnabled = true
     private val highlightRunnable = Runnable {
         if (isAdded && highlightEnabled) {
-            CodeSyntaxHighlighter.applyTo(binding.textEdit.text, argsFile.fileName.toString())
+            binding.textEdit.text?.let { editable ->
+                CodeSyntaxHighlighter.applyTo(editable, argsFile.fileName.toString())
+            }
         }
     }
     private val requestAllFilesAccess = registerForActivityResult(RequestAllFilesAccessContract()) { granted ->
@@ -137,11 +139,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         highlightEnabled = !highlightEnabled
                         item.isChecked = highlightEnabled
                         if (highlightEnabled) {
-                            CodeSyntaxHighlighter.applyTo(
-                                binding.textEdit.text, argsFile.fileName.toString()
-                            )
+                            binding.textEdit.text?.let { editable ->
+                                CodeSyntaxHighlighter.applyTo(editable, argsFile.fileName.toString())
+                            }
                         } else {
-                            CodeSyntaxHighlighter.clear(binding.textEdit.text)
+                            binding.textEdit.text?.let { editable -> CodeSyntaxHighlighter.clear(editable) }
                         }
                         true
                     }
@@ -272,7 +274,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         binding.textEdit.setText(text)
         isSettingText = false
         if (highlightEnabled) {
-            CodeSyntaxHighlighter.applyTo(binding.textEdit.text, argsFile.fileName.toString())
+            binding.textEdit.text?.let { editable ->
+                CodeSyntaxHighlighter.applyTo(editable, argsFile.fileName.toString())
+            }
         }
         viewModel.onTextLoaded(text.orEmpty())
     }

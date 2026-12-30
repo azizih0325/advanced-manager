@@ -1310,7 +1310,7 @@ class MusicLibraryActivity : AppCompatActivity() {
                 val hue = Math.floorMod(title.hashCode(), 360).toFloat()
                 avatarView.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(Color.HSVToRGB(floatArrayOf(hue, 0.45f, 0.72f)))
+                    setColor(Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.72f)))
                 }
             }
         }

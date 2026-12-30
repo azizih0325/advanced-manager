@@ -202,7 +202,7 @@ object AudioFxDialog {
         ).apply {
             setOnClickListener {
                 persist(AudioFxSettings())
-                if (::dialog.isInitialized) dialog.dismiss()
+                if (runCatching { dialog }.isSuccess) dialog.dismiss()
                 show(activity, getVolume, setVolume, onSettingsChanged)
             }
         }
@@ -246,7 +246,7 @@ object AudioFxDialog {
             R.string.audio_player_back,
             textWhite
         ).apply {
-            setOnClickListener { if (::dialog.isInitialized) dialog.dismiss() }
+            setOnClickListener { if (runCatching { dialog }.isSuccess) dialog.dismiss() }
         }
         header.addView(backButton, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(header)
@@ -513,7 +513,7 @@ object AudioFxDialog {
         val bandValueLabels = mutableListOf<TextView>()
 
         fun refreshPresetName() {
-            if (::presetNameText.isInitialized) {
+            if (runCatching { presetNameText }.isSuccess) {
                 presetNameText.text = settings.presetName
             }
         }

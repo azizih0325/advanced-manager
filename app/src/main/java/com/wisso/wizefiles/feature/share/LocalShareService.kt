@@ -39,7 +39,24 @@ class LocalShareService : Service() {
     private var networkCallback:ConnectivityManager.NetworkCallback?=null
     private val uploadedBytes=AtomicLong()
     private val downloadedBytes=AtomicLong()
-    private val timeoutCheck=object:Runnable{override fun run(){if(expiresAtMillis>0&&System.currentTimeMillis()>=expiresAtMillis){stopReason=ShareStopReason.EXPIRED;stopSelf();return}val http=server;val ftp=ftpServer;val clients=(http?.authenticatedClients?:0)+(ftp?.connectedClients?:0);val last=maxOf(http?.lastActivityMillis?:0,ftp?.lastActivityMillis?:0);if(http!=null&&timeoutMinutes>0&&clients==0&&System.currentTimeMillis()-last>=timeoutMinutes*60_000L){stopReason=ShareStopReason.INACTIVITY;stopSelf()}else handler.postDelayed(this,60_000)}}
+    private val timeoutCheck = object : Runnable {
+        override fun run() {
+            if (expiresAtMillis > 0 && System.currentTimeMillis() >= expiresAtMillis) {
+                stopReason = ShareStopReason.EXPIRED
+                stopSelf()
+                return
+            }
+            val http = server
+            val ftp = ftpServer
+            val clients = (http?.authenticatedClients ?: 0) + (ftp?.connectedClients ?: 0)
+            val last = maxOf(http?.lastActivityMillis ?: 0, ftp?.lastActivityMillis ?: 0)
+            if (http != null && timeoutMinutes > 0 && clients == 0 &&
+                System.currentTimeMillis() - last >= timeoutMinutes * 60_000L) {
+                stopReason = ShareStopReason.INACTIVITY
+                stopSelf()
+            } else handler.postDelayed(this, 60_000)
+        }
+    }
 
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
@@ -115,7 +132,17 @@ class LocalShareService : Service() {
     }
     private fun stopForNetworkChange(){AppLog.w(LOG_TAG,"Approved LAN changed; stopping local sharing");stopReason=ShareStopReason.NETWORK_CHANGED;stopSelf()}
     private fun createNotificationChannel(){getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL_ID,getString(R.string.app_name),NotificationManager.IMPORTANCE_LOW))}
-    private fun notification(message:String="${active?.scheme}://${active?.address}:${active?.port} • Tap Stop when finished"):Notification {val expirySuffix=if(expiresAtMillis>0) " • Access until " + java.text.SimpleDateFormat("MM/dd HH:mm",java.util.Locale.getDefault()).format(java.util.Date(expiresAtMillis)) else ""val stop=PendingIntent.getService(this,1,Intent(this,LocalShareService::class.java).setAction(ACTION_STOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE);return NotificationCompat.Builder(this,CHANNEL_ID).setSmallIcon(android.R.drawable.stat_sys_upload).setContentTitle("PC Access & Local Sharing").setContentText(message + expirySuffix).setOngoing(true).addAction(0,"Stop",stop).build()}
+    private fun notification(message: String = "${active?.scheme}://${active?.address}:${active?.port} \u2022 Tap Stop when finished"): Notification {
+        val expirySuffix = if (expiresAtMillis > 0) " \u2022 Access until " + java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(expiresAtMillis)) else ""
+        val stop = PendingIntent.getService(this, 1, Intent(this, LocalShareService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("PC Access & Local Sharing")
+            .setContentText(message + expirySuffix)
+            .setOngoing(true)
+            .addAction(0, "Stop", stop)
+            .build()
+    }
 
     companion object {private const val LOG_TAG="LocalShare";private const val CHANNEL_ID="local_share";private const val NOTIFICATION_ID=47;const val ACTION_START="com.wisso.wizefiles.share.START";const val ACTION_STOP="com.wisso.wizefiles.share.STOP";const val EXTRA_PROFILE_ID="profile_id";@Volatile internal var current:ActiveLocalShare?=null;@Volatile private var instance:LocalShareService?=null;fun activeClients():List<String> = instance?.server?.activeClientIds().orEmpty();fun revokeClient(clientId:String){instance?.server?.revokeClient(clientId)}}
 }

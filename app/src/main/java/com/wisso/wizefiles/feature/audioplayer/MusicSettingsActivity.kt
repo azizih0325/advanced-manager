@@ -1079,7 +1079,7 @@ class MusicSettingsActivity : BaseThemedActivity() {
             .setPositiveButton(R.string.audio_player_play) { _, _ ->
                 playDuplicate(entry)
             }
-            .setNeutralButton(android.R.string.delete) { _, _ ->
+            .setNeutralButton(R.string.delete) { _, _ ->
                 deleteDuplicate(entry)
             }
             .setNegativeButton(android.R.string.cancel, null)
