@@ -617,6 +617,12 @@
             android:theme="@style/Theme.WizeFiles" />
 
         <activity
+            android:name="com.wisso.wizefiles.storagecleaner.StorageAnalyzerDetailsActivity"
+            android:exported="false"
+            android:label="@string/storage_disk_map_title"
+            android:theme="@style/Theme.WizeFiles" />
+
+        <activity
             android:name="com.wisso.wizefiles.storage.StorageListActivity"
             android:label="@string/storage_list_title"
             android:launchMode="singleTop"
