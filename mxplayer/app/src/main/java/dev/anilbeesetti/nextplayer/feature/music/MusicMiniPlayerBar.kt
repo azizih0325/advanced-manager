@@ -1691,8 +1691,6 @@ private fun NowPlayingActionButton(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 private fun MusicEqualizerBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
