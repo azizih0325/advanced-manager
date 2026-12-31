@@ -410,14 +410,6 @@ fun MusicMiniPlayerBar(
                 sheetAudioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat(),
             )
         }
-        var volumeOverlayVisible by remember { mutableStateOf(true) }
-        var volumeShowTick by remember { mutableIntStateOf(0) }
-        LaunchedEffect(volumeShowTick) {
-            volumeOverlayVisible = true
-            delay(2500)
-            volumeOverlayVisible = false
-        }
-
         ModalBottomSheet(
             onDismissRequest = { showNowPlayingSheet = false },
             sheetState = sheetState,
@@ -752,7 +744,6 @@ fun MusicMiniPlayerBar(
                                                     .coerceIn(0f, maxVolume.toFloat())
                                                 if (newVolume != volumeLevel) {
                                                     volumeLevel = newVolume
-                                                    volumeShowTick++
                                                     sheetAudioManager.setStreamVolume(
                                                         AudioManager.STREAM_MUSIC,
                                                         newVolume.toInt(),
@@ -1081,7 +1072,6 @@ fun MusicMiniPlayerBar(
                                                 .coerceIn(0f, maxVolume.toFloat())
                                             if (newVolume != volumeLevel) {
                                                 volumeLevel = newVolume
-                                                volumeShowTick++
                                                 sheetAudioManager.setStreamVolume(
                                                     AudioManager.STREAM_MUSIC,
                                                     newVolume.toInt(),
@@ -1159,7 +1149,6 @@ fun MusicMiniPlayerBar(
                                 .coerceIn(0f, maxVolume.toFloat())
                             if (newVolume != volumeLevel) {
                                 volumeLevel = newVolume
-                                volumeShowTick++
                                 sheetAudioManager.setStreamVolume(
                                     AudioManager.STREAM_MUSIC,
                                     newVolume.toInt(),
@@ -1319,23 +1308,6 @@ fun MusicMiniPlayerBar(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
             }
-            VolumeOverlay(
-                visible = volumeOverlayVisible,
-                volumeLevel = volumeLevel,
-                maxVolume = maxVolume,
-                onVolumeChange = { newVolume ->
-                    volumeLevel = newVolume
-                    volumeShowTick++
-                    sheetAudioManager.setStreamVolume(
-                        AudioManager.STREAM_MUSIC,
-                        newVolume.toInt(),
-                        0,
-                    )
-                },
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 2.dp, top = 2.dp),
-            )
           }
         }
     }
@@ -3556,44 +3528,6 @@ private fun LedVolumeKnob(
             fontSize = 18.sp,
             modifier = Modifier.padding(top = 15.dp),
         )
-    }
-}
-
-@Composable
-private fun VolumeOverlay(
-    visible: Boolean,
-    volumeLevel: Float,
-    maxVolume: Int,
-    onVolumeChange: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
-        modifier = modifier,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier.size(width = 46.dp, height = 150.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Slider(
-                    value = volumeLevel,
-                    onValueChange = onVolumeChange,
-                    valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
-                    modifier = Modifier
-                        .width(150.dp)
-                        .rotate(-90f),
-                )
-            }
-            Icon(
-                imageVector = NextIcons.VolumeUp,
-                contentDescription = stringResource(R.string.volume),
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
     }
 }
 
