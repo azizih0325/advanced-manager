@@ -856,6 +856,11 @@
     <string name="player_skin_jetaudio">JetAudio</string>
     <string name="player_skin_deezer">Deezer</string>
     <string name="player_skin_tidal">Tidal</string>
+    <string name="player_skin_auxio">Auxio</string>
+    <string name="player_skin_vinyl">Vinyl</string>
+    <string name="player_skin_metro">Metro</string>
+    <string name="player_skin_retro">Retro</string>
+    <string name="player_skin_mpv">mpv-android</string>
     <string name="eq_bass">Bass</string>
     <string name="eq_treble">Treble</string>
 </resources>

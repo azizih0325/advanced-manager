@@ -3390,6 +3390,11 @@ private fun playerSkinLabelRes(skin: PlayerSkin): Int = when (skin) {
     PlayerSkin.JETAUDIO -> R.string.player_skin_jetaudio
     PlayerSkin.DEEZER -> R.string.player_skin_deezer
     PlayerSkin.TIDAL -> R.string.player_skin_tidal
+    PlayerSkin.AUXIO -> R.string.player_skin_auxio
+    PlayerSkin.VINYL -> R.string.player_skin_vinyl
+    PlayerSkin.METRO -> R.string.player_skin_metro
+    PlayerSkin.RETRO -> R.string.player_skin_retro
+    PlayerSkin.MPV -> R.string.player_skin_mpv
 }
 
 @Composable

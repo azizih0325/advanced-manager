@@ -22,6 +22,7 @@ val PlayerSkin.scene: PlayerSkinScene
         PlayerSkin.AIMP,
         PlayerSkin.WINAMP,
         PlayerSkin.DEEZER,
+        PlayerSkin.METRO,
         -> PlayerSkinScene.GLOW
 
         PlayerSkin.POWERAMP,
@@ -34,6 +35,10 @@ val PlayerSkin.scene: PlayerSkinScene
         PlayerSkin.APPLE_MUSIC,
         PlayerSkin.YT_MUSIC,
         PlayerSkin.BLACKPLAYER,
+        PlayerSkin.AUXIO,
+        PlayerSkin.VINYL,
+        PlayerSkin.RETRO,
+        PlayerSkin.MPV,
         -> PlayerSkinScene.NONE
     }
 
@@ -41,6 +46,7 @@ val PlayerSkin.skinIsDark: Boolean
     get() = when (this) {
         PlayerSkin.SAMSUNG_MUSIC,
         PlayerSkin.APPLE_MUSIC,
+        PlayerSkin.RETRO,
         -> false
 
         else -> true
@@ -172,6 +178,51 @@ fun PlayerSkin.skinColorScheme(): ColorScheme = when (this) {
         onSecondary = Color(0xFF00333B),
         background = Color.Black,
         surface = Color(0xFF0D0D12),
+    )
+
+    PlayerSkin.AUXIO -> skinDarkScheme(
+        primary = Color(0xFF8FE388),
+        onPrimary = Color(0xFF0A1F0D),
+        secondary = Color(0xFFB9FBC0),
+        onSecondary = Color(0xFF0A1F0D),
+        background = Color(0xFF0B0E0B),
+        surface = Color(0xFF151815),
+    )
+
+    PlayerSkin.VINYL -> skinDarkScheme(
+        primary = Color(0xFFEC407A),
+        onPrimary = Color.White,
+        secondary = Color(0xFF7986CB),
+        onSecondary = Color.White,
+        background = Color(0xFF121218),
+        surface = Color(0xFF1B1B24),
+    )
+
+    PlayerSkin.METRO -> skinDarkScheme(
+        primary = Color(0xFFF26522),
+        onPrimary = Color.White,
+        secondary = Color(0xFFFFAB91),
+        onSecondary = Color(0xFF401505),
+        background = Color(0xFF07090C),
+        surface = Color(0xFF11151C),
+    )
+
+    PlayerSkin.RETRO -> skinLightScheme(
+        primary = Color(0xFFEC407A),
+        onPrimary = Color.White,
+        secondary = Color(0xFFF48FB1),
+        onSecondary = Color(0xFF4A0E22),
+        background = Color.White,
+        surface = Color(0xFFFBF3F6),
+    )
+
+    PlayerSkin.MPV -> skinDarkScheme(
+        primary = Color(0xFFB39DDB),
+        onPrimary = Color(0xFF1B1030),
+        secondary = Color(0xFF9575CD),
+        onSecondary = Color.White,
+        background = Color(0xFF14101C),
+        surface = Color(0xFF1E1829),
     )
 }
 

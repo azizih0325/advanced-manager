@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 /**
  * Selectable player skins modeled on famous players:
  * MX Player Pro (video + music screens), Spotify, Poweramp, Samsung Music,
- * Apple Music, YouTube Music, VLC, AIMP and Music Player Pro.
+ * Apple Music, YouTube Music, VLC, AIMP, Music Player Pro, Auxio, Vinyl,
+ * Metro, Retro and mpv-android.
  */
 @Serializable
 enum class PlayerSkin {
@@ -24,4 +25,9 @@ enum class PlayerSkin {
     JETAUDIO,
     DEEZER,
     TIDAL,
+    AUXIO,
+    VINYL,
+    METRO,
+    RETRO,
+    MPV,
 }

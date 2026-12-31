@@ -771,6 +771,11 @@
     <string name="player_skin_jetaudio">جت‌آدیو</string>
     <string name="player_skin_deezer">دیزر</string>
     <string name="player_skin_tidal">تایدال</string>
+    <string name="player_skin_auxio">اکسیو</string>
+    <string name="player_skin_vinyl">وینیل</string>
+    <string name="player_skin_metro">مترو</string>
+    <string name="player_skin_retro">رترو</string>
+    <string name="player_skin_mpv">mpv</string>
     <string name="eq_bass">بیس</string>
     <string name="eq_treble">تریبل</string>
 </resources>
