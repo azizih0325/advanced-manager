@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.feature.player.service
 import android.app.PendingIntent
 import android.content.ContentResolver
 import android.content.Intent
+import android.view.View
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -1704,6 +1705,35 @@ class PlayerService : MediaLibraryService() {
         )
     }
 
+    /**
+     * Media button preferences that keep prev/next correct on the
+     * Android 13+ lock-screen/QS player in RTL locales. The system
+     * player mirrors its button row, so previous lands on the right
+     * and next on the left. Claiming the back/forward slots with
+     * swapped commands makes the mirrored panel render
+     * previous-left / next-right again (icons follow commands).
+     * The notification provider re-orders the same buttons back for
+     * the (unmirrored) notification.
+     */
+    @OptIn(UnstableApi::class)
+    private fun lockScreenMediaButtonPreferences(): List<CommandButton> =
+        listOf(
+            CommandButton.Builder(ICON_UNDEFINED)
+                .setCustomIconResId(coreUiR.drawable.ic_skip_next)
+                .setDisplayName(getString(coreUiR.string.next_track))
+                .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                .setSlots(CommandButton.SLOT_BACK)
+                .setEnabled(true)
+                .build(),
+            CommandButton.Builder(ICON_UNDEFINED)
+                .setCustomIconResId(coreUiR.drawable.ic_skip_prev)
+                .setDisplayName(getString(coreUiR.string.previous_track))
+                .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                .setSlots(CommandButton.SLOT_FORWARD)
+                .setEnabled(true)
+                .build(),
+        )
+
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
@@ -1810,6 +1840,9 @@ class PlayerService : MediaLibraryService() {
                             .build(),
                     ),
                 )
+                if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+                    setMediaButtonPreferences(lockScreenMediaButtonPreferences())
+                }
             }.build()
         } catch (e: Exception) {
             e.printStackTrace()
