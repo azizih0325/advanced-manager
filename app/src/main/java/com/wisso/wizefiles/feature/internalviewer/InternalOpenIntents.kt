@@ -109,10 +109,11 @@ object InternalOpenIntents {
         }
         val target = Intent(context, PlayerActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = uri
-            if (mimeType.value.isNotBlank()) {
-                type = mimeType.value
-            }
+            // setDataAndType is required: calling setType() after
+            // setData() clears the data URI, and PlayerActivity
+            // then receives a null intent.data and silently keeps
+            // playing the previous (music) session.
+            setDataAndType(uri, mimeType.value.takeIf { it.isNotBlank() })
             // MXPro PlayerActivity playlist contract (PlayerApi.API_PLAYLIST).
             if (intentPlaylist != null) {
                 putExtra(EXTRA_VIDEO_LIST_IS_EXPLICIT, true)

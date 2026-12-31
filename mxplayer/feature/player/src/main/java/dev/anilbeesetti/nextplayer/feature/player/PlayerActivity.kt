@@ -422,7 +422,11 @@ class PlayerActivity : ComponentActivity() {
             finishAndStopPlayerSession()
             return
         }
-        val uri = intent.data ?: return
+        val uri = intent.data
+        if (uri == null) {
+            Logger.logError("Playback", "startPlayback: intent.data is null")
+            return
+        }
 
         val returningFromBackground = !isIntentNew
         val currentUri = controller.currentMediaItem?.localConfiguration?.uri
