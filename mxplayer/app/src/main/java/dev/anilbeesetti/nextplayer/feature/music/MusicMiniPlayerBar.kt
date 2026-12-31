@@ -28,6 +28,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
+import kotlin.math.atan2
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -121,6 +122,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.draw.rotate
@@ -138,6 +140,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import dev.anilbeesetti.nextplayer.core.common.Logger
@@ -1131,17 +1134,39 @@ fun MusicMiniPlayerBar(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    NowPlayingActionButton(
-                        icon = NextIcons.Tune,
-                        label = stringResource(R.string.pitch),
-                        onClick = { showSoundSheet = true },
-                    )
-                    NowPlayingActionButton(
-                        icon = NextIcons.Effects,
-                        label = stringResource(R.string.audio_effects),
-                        onClick = { showFxEffectsSheet = true },
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        NowPlayingActionButton(
+                            icon = NextIcons.Tune,
+                            label = stringResource(R.string.pitch),
+                            onClick = { showSoundSheet = true },
+                        )
+                        NowPlayingActionButton(
+                            icon = NextIcons.Effects,
+                            label = stringResource(R.string.audio_effects),
+                            onClick = { showFxEffectsSheet = true },
+                        )
+                    }
+                    LedVolumeKnob(
+                        volumeFraction = if (maxVolume > 0) {
+                            volumeLevel / maxVolume.toFloat()
+                        } else {
+                            0f
+                        },
+                        onVolumeFractionChange = { fraction ->
+                            val newVolume = (fraction * maxVolume.toFloat())
+                                .coerceIn(0f, maxVolume.toFloat())
+                            if (newVolume != volumeLevel) {
+                                volumeLevel = newVolume
+                                volumeShowTick++
+                                sheetAudioManager.setStreamVolume(
+                                    AudioManager.STREAM_MUSIC,
+                                    newVolume.toInt(),
+                                    0,
+                                )
+                            }
+                        },
                     )
                 }
 
@@ -3415,6 +3440,123 @@ private fun playerSkinLabelRes(skin: PlayerSkin): Int = when (skin) {
     PlayerSkin.JETAUDIO -> R.string.player_skin_jetaudio
     PlayerSkin.DEEZER -> R.string.player_skin_deezer
     PlayerSkin.TIDAL -> R.string.player_skin_tidal
+}
+
+@Composable
+private fun LedVolumeKnob(
+    volumeFraction: Float,
+    onVolumeFractionChange: (Float) -> Unit,
+) {
+    val fraction = volumeFraction.coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .size(92.dp)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    val slopPx = viewConfiguration.touchSlop
+                    val centerX = size.width / 2f
+                    val centerY = size.height / 2f
+                    val deadRadiusPx = 12.dp.toPx()
+                    fun fractionFor(position: Offset): Float? {
+                        val dx = (position.x - centerX).toDouble()
+                        val dy = (centerY - position.y).toDouble()
+                        if (dx * dx + dy * dy < deadRadiusPx * deadRadiusPx) return null
+                        val degrees = Math.toDegrees(atan2(dx, dy)).toFloat()
+                        return (degrees.coerceIn(-135f, 135f) + 135f) / 270f
+                    }
+                    while (true) {
+                        val downEvent = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = downEvent.changes.firstOrNull {
+                            it.changedToDownIgnoreConsumed()
+                        } ?: continue
+                        fractionFor(down.position)?.let(onVolumeFractionChange)
+                        var dragging = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes
+                                .firstOrNull { it.id == down.id }
+                                ?: event.changes.firstOrNull()
+                                ?: break
+                            if (!dragging) {
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (dx * dx + dy * dy > slopPx * slopPx) {
+                                    dragging = true
+                                    Logger.logInfo("VolumeGesture", "LED knob drag start")
+                                }
+                            }
+                            if (dragging) {
+                                change.consume()
+                                fractionFor(change.position)?.let(onVolumeFractionChange)
+                            }
+                            if (!change.pressed) break
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val litCount = (fraction * 27).roundToInt()
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val outerRadius = size.minDimension / 2f
+            val segLen = 12.dp.toPx()
+            val segWid = 5.dp.toPx()
+            val segRadius = outerRadius - segLen / 2f - 1.dp.toPx()
+            val knobRadius = outerRadius - segLen - 6.dp.toPx()
+            for (i in 0 until 27) {
+                val angle = -135f + i * 10f
+                val segColor = when {
+                    i < 15 -> Color(0xFF39E75F)
+                    i < 21 -> Color(0xFFFFD23F)
+                    else -> Color(0xFFFF5252)
+                }
+                withTransform({ rotate(angle, pivot = Offset(cx, cy)) }) {
+                    drawRoundRect(
+                        color = segColor.copy(alpha = if (i < litCount) 1f else 0.16f),
+                        topLeft = Offset(cx - segWid / 2f, cy - segRadius - segLen / 2f),
+                        size = Size(segWid, segLen),
+                        cornerRadius = CornerRadius(segWid / 2f, segWid / 2f),
+                    )
+                }
+            }
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF2C313A), Color(0xFF101216)),
+                    center = Offset(cx - knobRadius * 0.35f, cy - knobRadius * 0.4f),
+                    radius = knobRadius * 1.7f,
+                ),
+                radius = knobRadius,
+                center = Offset(cx, cy),
+            )
+            drawCircle(
+                color = Color(0xFF050607),
+                radius = knobRadius,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            val pointerAngle = -135f + 270f * fraction
+            withTransform({ rotate(pointerAngle, pivot = Offset(cx, cy)) }) {
+                drawRoundRect(
+                    color = Color(0xFFE8ECF1),
+                    topLeft = Offset(
+                        cx - 2.5.dp.toPx(),
+                        cy - knobRadius + 5.dp.toPx(),
+                    ),
+                    size = Size(5.dp.toPx(), 14.dp.toPx()),
+                    cornerRadius = CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
+                )
+            }
+        }
+        Text(
+            text = "${(fraction * 100).roundToInt()}%",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(top = 15.dp),
+        )
+    }
 }
 
 @Composable
