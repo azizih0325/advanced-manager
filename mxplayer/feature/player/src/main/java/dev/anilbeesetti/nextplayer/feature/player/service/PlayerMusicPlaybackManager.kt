@@ -10,8 +10,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -66,7 +64,6 @@ class PlayerMusicPlaybackManager(
 
     private var lastAudioSessionMediaId: String? = null
 
-    private var trackChangeVibrationArmed = false
 
     @Volatile
     private var shakeToSkipEnabled: Boolean = false
@@ -88,7 +85,8 @@ class PlayerMusicPlaybackManager(
                     it.copy(volumeBoostPercent = prefs.volumeBoostPercent)
                 }
                 shakeToSkipEnabled = prefs.shakeToSkipEnabled
-                shakeCooldownMs = prefs.shakeToSkipCooldownSeconds.coerceIn(1, 5) * 1_000L
+                shakeCooldownMs =
+                    (prefs.shakeToSkipCooldownSeconds.coerceIn(0.25f, 5f) * 1000f).toLong()
                 updateShakeListenerRegistration()
             }
         }
@@ -171,14 +169,6 @@ class PlayerMusicPlaybackManager(
         }
     }
 
-    private fun vibrateOnTrackChange() {
-        if (!preferencesRepository.playerPreferences.value.vibrateOnTrackChange) return
-        val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-        vibrator.vibrate(
-            VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE),
-        )
-    }
-
     private val controllerMutex = Mutex()
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
@@ -213,12 +203,6 @@ class PlayerMusicPlaybackManager(
             ) {
                 triggerSleepTimerPause(seekToStart = true)
                 return
-            }
-            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
-                reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
-            ) {
-                if (trackChangeVibrationArmed) vibrateOnTrackChange()
-                trackChangeVibrationArmed = true
             }
             mediaController?.let(::syncFromPlayer)
         }

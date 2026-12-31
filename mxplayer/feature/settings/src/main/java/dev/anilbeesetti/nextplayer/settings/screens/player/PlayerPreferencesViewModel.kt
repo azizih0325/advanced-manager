@@ -55,9 +55,6 @@ class PlayerPreferencesViewModel(
             is PlayerPreferencesUiEvent.ToggleAutoPip -> toggleAutoPip()
 
             is PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay -> toggleAutoBackgroundPlay()
-            is PlayerPreferencesUiEvent.ToggleVibrateOnTrackChange ->
-                toggleVibrateOnTrackChange()
-
             is PlayerPreferencesUiEvent.ToggleShakeToSkip -> toggleShakeToSkip()
 
             is PlayerPreferencesUiEvent.UpdateShakeToSkipCooldown ->
@@ -146,14 +143,6 @@ class PlayerPreferencesViewModel(
         }
     }
 
-    private fun toggleVibrateOnTrackChange() {
-        viewModelScope.launch {
-            preferencesRepository.updatePlayerPreferences {
-                it.copy(vibrateOnTrackChange = !it.vibrateOnTrackChange)
-            }
-        }
-    }
-
     private fun toggleShakeToSkip() {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
@@ -162,10 +151,10 @@ class PlayerPreferencesViewModel(
         }
     }
 
-    private fun updateShakeToSkipCooldown(seconds: Int) {
+    private fun updateShakeToSkipCooldown(seconds: Float) {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
-                it.copy(shakeToSkipCooldownSeconds = seconds.coerceIn(1, 5))
+                it.copy(shakeToSkipCooldownSeconds = seconds.coerceIn(0.25f, 5f))
             }
         }
     }
@@ -306,9 +295,8 @@ sealed interface PlayerPreferencesUiEvent {
     data object ToggleTunneledPlayback : PlayerPreferencesUiEvent
     data object ToggleAutoPip : PlayerPreferencesUiEvent
     data object ToggleAutoBackgroundPlay : PlayerPreferencesUiEvent
-    data object ToggleVibrateOnTrackChange : PlayerPreferencesUiEvent
     data object ToggleShakeToSkip : PlayerPreferencesUiEvent
-    data class UpdateShakeToSkipCooldown(val value: Int) : PlayerPreferencesUiEvent
+    data class UpdateShakeToSkipCooldown(val value: Float) : PlayerPreferencesUiEvent
     data object ToggleReplayGain : PlayerPreferencesUiEvent
     data object ToggleOnlineLyrics : PlayerPreferencesUiEvent
     data object ToggleLoudnessScan : PlayerPreferencesUiEvent

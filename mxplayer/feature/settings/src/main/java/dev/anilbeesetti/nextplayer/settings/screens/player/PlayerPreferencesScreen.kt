@@ -239,15 +239,6 @@ private fun PlayerPreferencesScreenContent(
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay) },
                 )
                 PreferenceSwitch(
-                    title = stringResource(id = R.string.vibrate_on_track_change),
-                    description = stringResource(
-                        id = R.string.vibrate_on_track_change_description,
-                    ),
-                    icon = NextIcons.Tap,
-                    isChecked = state.preferences.vibrateOnTrackChange,
-                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleVibrateOnTrackChange) },
-                )
-                PreferenceSwitch(
                     title = stringResource(id = R.string.shake_to_skip),
                     description = stringResource(id = R.string.shake_to_skip_description),
                     icon = NextIcons.SkipNext,
@@ -259,15 +250,17 @@ private fun PlayerPreferencesScreenContent(
                         title = stringResource(id = R.string.shake_to_skip_cooldown),
                         description = stringResource(
                             id = R.string.shake_to_skip_cooldown_description,
-                            state.preferences.shakeToSkipCooldownSeconds,
+                            "%.2f".format(state.preferences.shakeToSkipCooldownSeconds)
+                                .trimEnd('0')
+                                .trimEnd('.'),
                         ),
-                        value = state.preferences.shakeToSkipCooldownSeconds.toFloat(),
-                        valueRange = 1f..5f,
-                        steps = 3,
+                        value = state.preferences.shakeToSkipCooldownSeconds,
+                        valueRange = 0.25f..5f,
+                        steps = 18,
                         onValueChange = { seconds ->
                             onAction(
                                 PlayerPreferencesUiEvent.UpdateShakeToSkipCooldown(
-                                    value = seconds.roundToInt(),
+                                    value = seconds,
                                 ),
                             )
                         },

@@ -51,9 +51,8 @@ data class PlayerPreferences(
     val showSystemVolumePanel: Boolean = true,
     val enableVolumeBoost: Boolean = false,
     val volumeBoostPercent: Int = 100,
-    val vibrateOnTrackChange: Boolean = false,
     val shakeToSkipEnabled: Boolean = false,
-    val shakeToSkipCooldownSeconds: Int = 2,
+    val shakeToSkipCooldownSeconds: Float = 2f,
     val replayGainEnabled: Boolean = false,
     val crossfadeSeconds: Int = 0,
 

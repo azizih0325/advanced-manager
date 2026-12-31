@@ -162,12 +162,10 @@
     <string name="resolution">ابعاد</string>
     <string name="volume_boost">تقویت صدا</string>
     <string name="volume">صدا</string>
-    <string name="vibrate_on_track_change">لرزش هنگام تغییر آهنگ</string>
-    <string name="vibrate_on_track_change_description">وقتی آهنگ بعدی شروع می‌شود، گوشی کمی بلرزد</string>
     <string name="shake_to_skip">تکان دادن گوشی برای رد کردن آهنگ</string>
     <string name="shake_to_skip_description">وقتی موزیک پخش می‌شود، با تکان دادن گوشی به آهنگ بعدی بروید</string>
     <string name="shake_to_skip_cooldown">زمان بین تکان‌ها</string>
-    <string name="shake_to_skip_cooldown_description">حداقل فاصلهٔ زمانی بین دو تکان: %1$d ثانیه</string>
+    <string name="shake_to_skip_cooldown_description">حداقل فاصلهٔ زمانی بین دو تکان: %1$s ثانیه</string>
     <string name="replay_gain">نرمال‌سازی ReplayGain</string>
     <string name="replay_gain_description">اعمال برچسب ReplayGain داخل فایل‌ها برای حجم یکدست بین آهنگ‌ها</string>
     <string name="crossfade">کراسفید بین آهنگ‌ها</string>
