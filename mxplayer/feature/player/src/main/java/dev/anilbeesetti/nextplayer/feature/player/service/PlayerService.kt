@@ -168,6 +168,16 @@ class PlayerService : MediaLibraryService() {
 
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var exoPlayer: ExoPlayer? = null
+
+    /** Actual player instance; the UI attaches its video surface to this directly. */
+    val directPlayer: Player? get() = exoPlayer
+
+    companion object {
+        /** Live service instance (same process), for direct player access from the UI. */
+        @Volatile
+        var activeInstance: PlayerService? = null
+            private set
+    }
     private val musicAudioFxController = MusicAudioEffectsController()
     private var currentVolumeGain: Int = 0
     private var currentReplayGainMillibels: Int = 0
@@ -1696,6 +1706,8 @@ class PlayerService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        activeInstance = this
+        Logger.init(applicationContext)
         setMediaNotificationProvider(
             QueueAwareMediaNotificationProvider(context = applicationContext),
         )
@@ -1940,6 +1952,7 @@ class PlayerService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
         cancelPendingMediaItems()
         finishScrobbleCandidate()
         super.onDestroy()

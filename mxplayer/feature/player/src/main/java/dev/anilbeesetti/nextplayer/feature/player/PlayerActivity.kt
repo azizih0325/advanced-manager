@@ -33,6 +33,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import dev.anilbeesetti.nextplayer.core.common.extensions.getInitialDirectoryUri
 import androidx.core.net.toUri
+import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.core.common.extensions.getMediaContentUri
 import dev.anilbeesetti.nextplayer.core.common.service.registerForSuspendActivityResult
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackManager
@@ -182,6 +183,7 @@ class PlayerActivity : ComponentActivity() {
         val request = PlayerApi(intent)
         if (request.launchInBackground) setTheme(R.style.NextPlayer_Background)
         super.onCreate(savedInstanceState)
+        Logger.init(applicationContext)
         activityCreated = true
         playerApi = request
         if (request.launchInBackground && intent.data == null) {
@@ -253,6 +255,7 @@ class PlayerActivity : ComponentActivity() {
                     MediaPlayerScreen(
                         viewModel = viewModel,
                         player = player,
+                        surfacePlayer = PlayerService.activeInstance?.directPlayer,
                         api = playerApi,
                     )
                 }
@@ -427,13 +430,18 @@ class PlayerActivity : ComponentActivity() {
                 intent.hasExtra(PlaylistPlaybackContract.EXTRA_PLAYLIST_ID)
         isIntentNew = false
 
-        if (shouldResumeExistingPlayback(
-                returningFromBackground = returningFromBackground,
-                isRequestedUriCurrent = currentUri.toString() == uri.toString(),
-                hasExplicitPlaylist = hasExplicitPlaylist,
-                hasNextMediaItem = controller.hasNextMediaItem(),
-            )
-        ) {
+        val shouldResume = shouldResumeExistingPlayback(
+            returningFromBackground = returningFromBackground,
+            isRequestedUriCurrent = currentUri.toString() == uri.toString(),
+            hasExplicitPlaylist = hasExplicitPlaylist,
+            hasNextMediaItem = controller.hasNextMediaItem(),
+        )
+        Logger.logInfo(
+            "Playback",
+            "startPlayback uri=$uri isNew=$isIntentNew explicit=$hasExplicitPlaylist " +
+                "current=$currentUri resume=$shouldResume",
+        )
+        if (shouldResume) {
             controller.prepare()
             controller.playWhenReady = viewModel.state.value.playWhenReady
             return
@@ -522,6 +530,11 @@ class PlayerActivity : ComponentActivity() {
                 useMediaSourceForNetwork = true,
             )
         }
+        Logger.logInfo(
+            "Playback",
+            "playVideo playlist=${playlist.size} index=$mediaItemIndexToPlay " +
+                "first=${playlist.firstOrNull()}",
+        )
         val mediaItems = request.createMediaItems(
             playlist,
             mediaItemIndexToPlay,

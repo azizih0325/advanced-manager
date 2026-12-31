@@ -52,11 +52,17 @@ val LocalUseMaterialYouControls = compositionLocalOf { false }
 
 @OptIn(UnstableApi::class)
 @Composable
-fun MediaPlayerScreen(viewModel: PlayerViewModel, player: Player?, api: PlayerApi? = null) {
+fun MediaPlayerScreen(
+    viewModel: PlayerViewModel,
+    player: Player?,
+    surfacePlayer: Player? = null,
+    api: PlayerApi? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     MediaPlayerContent(
         player = player,
+        surfacePlayer = surfacePlayer,
         state = state,
         onAction = viewModel::onAction,
         api = api,
@@ -67,6 +73,7 @@ fun MediaPlayerScreen(viewModel: PlayerViewModel, player: Player?, api: PlayerAp
 @Composable
 internal fun MediaPlayerContent(
     player: Player?,
+    surfacePlayer: Player? = null,
     state: PlayerUiState,
     onAction: (PlayerAction) -> Unit,
     api: PlayerApi? = null,
@@ -182,7 +189,7 @@ internal fun MediaPlayerContent(
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         if (pictureInPictureState != null) {
             PlayerContentFrame(
-                player = player,
+                player = surfacePlayer ?: player,
                 pictureInPictureState = pictureInPictureState,
                 videoZoomAndContentScaleState = videoZoomAndContentScaleState,
                 videoVisible = api?.videoVisible ?: true,

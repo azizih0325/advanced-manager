@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -23,6 +24,7 @@ import dev.anilbeesetti.nextplayer.core.ui.theme.PlayerSkinSceneBackground
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPresentationState
+import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.feature.player.extensions.toContentScale
 import dev.anilbeesetti.nextplayer.feature.player.state.CuesState
 import dev.anilbeesetti.nextplayer.feature.player.state.PictureInPictureState
@@ -47,6 +49,13 @@ fun PlayerContentFrame(
     displayAspectRatio: Float? = null,
 ) {
     val presentationState = rememberPresentationState(player = player)
+    LaunchedEffect(player) {
+        Logger.logInfo(
+            "Surface",
+            "frame player=${player.javaClass.simpleName} " +
+                "cmdSetSurface=${player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)}",
+        )
+    }
     val videoModifier = Modifier
         .resizeWithContentScale(
             contentScale = videoZoomAndContentScaleState.videoContentScale
