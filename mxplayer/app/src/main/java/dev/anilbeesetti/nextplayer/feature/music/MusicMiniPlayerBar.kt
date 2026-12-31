@@ -1121,61 +1121,65 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        NowPlayingActionButton(
-                            icon = NextIcons.Tune,
-                            label = stringResource(R.string.pitch),
-                            onClick = { showSoundSheet = true },
-                        )
-                        NowPlayingActionButton(
-                            icon = NextIcons.Effects,
-                            label = stringResource(R.string.audio_effects),
-                            onClick = { showFxEffectsSheet = true },
-                        )
-                    }
-                    LedVolumeKnob(
-                        volumeFraction = if (maxVolume > 0) {
-                            volumeLevel / maxVolume.toFloat()
-                        } else {
-                            0f
-                        },
-                        onVolumeFractionChange = { fraction ->
-                            val newVolume = (fraction * maxVolume.toFloat())
-                                .coerceIn(0f, maxVolume.toFloat())
-                            if (newVolume != volumeLevel) {
-                                volumeLevel = newVolume
-                                sheetAudioManager.setStreamVolume(
-                                    AudioManager.STREAM_MUSIC,
-                                    newVolume.toInt(),
-                                    0,
-                                )
-                            }
-                        },
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = stringResource(R.string.volume_boost),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MxMutedText,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        VolumeBoostCircles(
-                            selectedPercent = audioFxState.volumeBoostPercent,
-                            onSelect = onSetVolumeBoost,
-                        )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            LedVolumeKnob(
+                                volumeFraction = if (maxVolume > 0) {
+                                    volumeLevel / maxVolume.toFloat()
+                                } else {
+                                    0f
+                                },
+                                onVolumeFractionChange = { fraction ->
+                                    val newVolume = (fraction * maxVolume.toFloat())
+                                        .coerceIn(0f, maxVolume.toFloat())
+                                    if (newVolume != volumeLevel) {
+                                        volumeLevel = newVolume
+                                        sheetAudioManager.setStreamVolume(
+                                            AudioManager.STREAM_MUSIC,
+                                            newVolume.toInt(),
+                                            0,
+                                        )
+                                    }
+                                },
+                            )
+                            Text(
+                                text = stringResource(R.string.volume),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MxMutedText,
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            NowPlayingActionButton(
+                                icon = NextIcons.Tune,
+                                label = stringResource(R.string.pitch),
+                                onClick = { showSoundSheet = true },
+                            )
+                            NowPlayingActionButton(
+                                icon = NextIcons.Effects,
+                                label = stringResource(R.string.audio_effects),
+                                onClick = { showFxEffectsSheet = true },
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            LedVolumeKnob(
+                                volumeFraction = ((audioFxState.volumeBoostPercent - 100) / 100f)
+                                    .coerceIn(0f, 1f),
+                                onVolumeFractionChange = { fraction ->
+                                    onSetVolumeBoost((100f + fraction * 100f).roundToInt())
+                                },
+                                centerLabel = "${audioFxState.volumeBoostPercent}%",
+                            )
+                            Text(
+                                text = stringResource(R.string.volume_boost),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MxMutedText,
+                            )
+                        }
                     }
                 }
 
@@ -3388,54 +3392,10 @@ private fun playerSkinLabelRes(skin: PlayerSkin): Int = when (skin) {
 }
 
 @Composable
-private fun VolumeBoostCircles(
-    selectedPercent: Int,
-    onSelect: (Int) -> Unit,
-) {
-    val levels = listOf(100, 125, 150, 175, 200)
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        levels.forEach { level ->
-            val isExact = level == selectedPercent
-            val isPassed = level < selectedPercent
-            val background = when {
-                isExact -> Color(0xFF39E75F)
-                isPassed -> Color(0xFF39E75F).copy(alpha = 0.45f)
-                else -> Color.White.copy(alpha = 0.08f)
-            }
-            val textColor = when {
-                isExact || isPassed -> Color(0xFF101216)
-                else -> MxMutedText
-            }
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(background)
-                    .then(
-                        if (isExact) {
-                            Modifier.border(1.5.dp, Color.White, CircleShape)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable { onSelect(level) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "$level%",
-                    color = textColor,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun LedVolumeKnob(
     volumeFraction: Float,
     onVolumeFractionChange: (Float) -> Unit,
+    centerLabel: String? = null,
 ) {
     val fraction = volumeFraction.coerceIn(0f, 1f)
     Box(
@@ -3540,7 +3500,7 @@ private fun LedVolumeKnob(
             }
         }
         Text(
-            text = "${(fraction * 100).roundToInt()}%",
+            text = centerLabel ?: "${(fraction * 100).roundToInt()}%",
             color = Color.White,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp,
