@@ -62,7 +62,9 @@ import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Gavel
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.HeadsetOff
@@ -228,6 +230,8 @@ object NextIcons {
     val GridView = Icons.Rounded.GridView
     val ViewList = Icons.AutoMirrored.Rounded.ViewList
     val GraphicEq = Icons.Rounded.GraphicEq
+    val Effects = Icons.Rounded.AutoFixHigh
+    val Tune = Icons.Rounded.Tune
     val Favorite = Icons.Rounded.Favorite
     val FavoriteBorder = Icons.Rounded.FavoriteBorder
     val Shuffle = Icons.Rounded.Shuffle

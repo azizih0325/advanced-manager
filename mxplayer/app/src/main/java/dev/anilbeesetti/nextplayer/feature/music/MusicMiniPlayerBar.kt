@@ -1,6 +1,8 @@
 package dev.anilbeesetti.nextplayer.feature.music
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.media.AudioManager
 import android.media.RingtoneManager
@@ -8,6 +10,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -73,6 +78,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -164,11 +170,9 @@ fun MusicMiniPlayerBar(
     audioFxState: AudioFxState = AudioFxState(),
     playlists: List<AudioPlaylistSummary> = emptyList(),
     onUpdateAudioFx: (AudioFxState) -> Unit = {},
-    onSetVolumeBoost: (Int) -> Unit = {},
     onAddToPlaylist: (Long, String) -> Unit = { _, _ -> },
     onCreatePlaylist: (String, String) -> Unit = { _, _ -> },
     onDeleteTrack: (AudioTrack) -> Unit = {},
-    onHideTrack: (AudioTrack) -> Unit = {},
     onPlayTracks: (List<AudioTrack>) -> Unit = {},
     onLoadCollectionTracks: suspend (AudioTrack, Boolean) -> List<AudioTrack> =
         { _, _ -> emptyList() },
@@ -181,9 +185,9 @@ fun MusicMiniPlayerBar(
     var showSleepTimerSheet by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
-    var showFxSheet by rememberSaveable { mutableStateOf(false) }
+    var showEqSheet by rememberSaveable { mutableStateOf(false) }
+    var showFxEffectsSheet by rememberSaveable { mutableStateOf(false) }
     var showSoundSheet by rememberSaveable { mutableStateOf(false) }
-    var showArtworkDialog by rememberSaveable { mutableStateOf(false) }
     var showEffectsDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showAddPlaylistSheet by rememberSaveable { mutableStateOf(false) }
@@ -339,6 +343,52 @@ fun MusicMiniPlayerBar(
                 emptyList()
             }
         }
+        var visualizerPermissionGranted by remember {
+            mutableStateOf(
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO,
+                ) == PackageManager.PERMISSION_GRANTED,
+            )
+        }
+        val visualizerPermissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted ->
+            visualizerPermissionGranted = granted
+        }
+        val anyReactiveEffect = playerPreferences.nowPlayingVisualizerEnabled ||
+            playerPreferences.nowPlayingWaveformEnabled ||
+            playerPreferences.nowPlayingBeatRingsEnabled
+        LaunchedEffect(anyReactiveEffect) {
+            if (anyReactiveEffect && !visualizerPermissionGranted) {
+                visualizerPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+        val audioLevels = rememberAudioLevels(
+            audioSessionId = audioSessionId,
+            isPlaying = playbackState.isPlaying,
+            barCount = 48,
+            permissionGranted = visualizerPermissionGranted && anyReactiveEffect,
+        )
+        val sheetAudioManager = remember {
+            context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        }
+        val maxVolume = remember {
+            sheetAudioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        }
+        var volumeLevel by remember {
+            mutableStateOf(
+                sheetAudioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat(),
+            )
+        }
+        var volumeOverlayVisible by remember { mutableStateOf(true) }
+        var volumeShowTick by remember { mutableIntStateOf(0) }
+        LaunchedEffect(volumeShowTick) {
+            volumeOverlayVisible = true
+            delay(2500)
+            volumeOverlayVisible = false
+        }
+
         ModalBottomSheet(
             onDismissRequest = { showNowPlayingSheet = false },
             sheetState = sheetState,
@@ -435,19 +485,6 @@ fun MusicMiniPlayerBar(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.view_artwork)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = NextIcons.Image,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showMenu = false
-                                    showArtworkDialog = true
-                                },
-                            )
-                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.album)) },
                                 leadingIcon = {
                                     Icon(
@@ -494,25 +531,6 @@ fun MusicMiniPlayerBar(
 
                                         else -> Unit
                                     }
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.hide)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = NextIcons.HideSource,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showMenu = false
-                                    onHideTrack(track)
-                                    showNowPlayingSheet = false
-                                    Toast.makeText(
-                                        context,
-                                        R.string.moved_to_private_folder,
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
                                 },
                             )
                             DropdownMenuItem(
@@ -599,6 +617,14 @@ fun MusicMiniPlayerBar(
                     ) {
                         PulseRings(
                             modifier = Modifier.size(252.dp),
+                        )
+                    }
+                    if (playerPreferences.nowPlayingBeatRingsEnabled) {
+                        CircularBeatRings(
+                            levels = audioLevels,
+                            accent = accentColors.first,
+                            accentSecondary = accentColors.second,
+                            modifier = Modifier.size(304.dp),
                         )
                     }
                     Box(
@@ -729,8 +755,7 @@ fun MusicMiniPlayerBar(
                     playerPreferences.nowPlayingWaveformEnabled
                 ) {
                     LiveSpectrumVisualizer(
-                        audioSessionId = audioSessionId,
-                        isPlaying = playbackState.isPlaying,
+                        levels = audioLevels,
                         accent = accentColors.first,
                         accentSecondary = accentColors.second,
                         showBars = playerPreferences.nowPlayingVisualizerEnabled,
@@ -740,6 +765,45 @@ fun MusicMiniPlayerBar(
                             .height(54.dp)
                             .padding(horizontal = 10.dp),
                     )
+                }
+
+                AnimatedVisibility(
+                    visible = volumeOverlayVisible,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 2.dp, top = 2.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier.size(width = 46.dp, height = 150.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Slider(
+                                value = volumeLevel,
+                                onValueChange = { newVolume ->
+                                    volumeLevel = newVolume
+                                    volumeShowTick++
+                                    sheetAudioManager.setStreamVolume(
+                                        AudioManager.STREAM_MUSIC,
+                                        newVolume.toInt(),
+                                        0,
+                                    )
+                                },
+                                valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
+                                modifier = Modifier
+                                    .width(150.dp)
+                                    .rotate(-90f),
+                            )
+                        }
+                        Icon(
+                            imageVector = NextIcons.VolumeUp,
+                            contentDescription = stringResource(R.string.volume),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
                 }
 
@@ -917,6 +981,33 @@ fun MusicMiniPlayerBar(
                 }
 
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    NowPlayingActionButton(
+                        icon = NextIcons.VolumeUp,
+                        label = stringResource(R.string.volume),
+                        tint = if (volumeOverlayVisible) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.White
+                        },
+                        onClick = { volumeShowTick++ },
+                    )
+                    NowPlayingActionButton(
+                        icon = NextIcons.Tune,
+                        label = stringResource(R.string.pitch),
+                        onClick = { showSoundSheet = true },
+                    )
+                    NowPlayingActionButton(
+                        icon = NextIcons.Effects,
+                        label = stringResource(R.string.audio_effects),
+                        onClick = { showFxEffectsSheet = true },
+                    )
+                }
+
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(
@@ -1027,48 +1118,6 @@ fun MusicMiniPlayerBar(
                         )
                     }
                 }
-                val audioManager = remember {
-                    context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                }
-                val maxVolume = remember {
-                    audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                }
-                var volumeLevel by remember {
-                    mutableStateOf(
-                        audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat(),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = NextIcons.VolumeUp,
-                        contentDescription = stringResource(R.string.volume),
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.volume),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.White,
-                    )
-                    Slider(
-                        value = volumeLevel,
-                        onValueChange = { newVolume ->
-                            volumeLevel = newVolume
-                            audioManager.setStreamVolume(
-                                AudioManager.STREAM_MUSIC,
-                                newVolume.toInt(),
-                                0,
-                            )
-                        },
-                        valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top,
@@ -1092,12 +1141,7 @@ fun MusicMiniPlayerBar(
                     NowPlayingActionButton(
                         icon = NextIcons.GraphicEq,
                         label = stringResource(R.string.equalizer),
-                        onClick = { showFxSheet = true },
-                    )
-                    NowPlayingActionButton(
-                        icon = NextIcons.VolumeUp,
-                        label = stringResource(R.string.sound_settings),
-                        onClick = { showSoundSheet = true },
+                        onClick = { showEqSheet = true },
                     )
                     NowPlayingActionButton(
                         icon = NextIcons.Bedtime,
@@ -1138,11 +1182,19 @@ fun MusicMiniPlayerBar(
         )
     }
 
-    if (showFxSheet) {
-        MusicAudioFxBottomSheet(
+    if (showEqSheet) {
+        MusicEqualizerBottomSheet(
             audioFxState = audioFxState,
             onUpdate = onUpdateAudioFx,
-            onDismiss = { showFxSheet = false },
+            onDismiss = { showEqSheet = false },
+        )
+    }
+
+    if (showFxEffectsSheet) {
+        MusicEffectsBottomSheet(
+            audioFxState = audioFxState,
+            onUpdate = onUpdateAudioFx,
+            onDismiss = { showFxEffectsSheet = false },
         )
     }
 
@@ -1150,19 +1202,11 @@ fun MusicMiniPlayerBar(
         MusicSoundSettingsBottomSheet(
             audioFxState = audioFxState,
             onUpdate = onUpdateAudioFx,
-            onSetVolumeBoost = onSetVolumeBoost,
             onDismiss = { showSoundSheet = false },
         )
     }
 
     val dialogTrack = playbackState.currentTrack
-
-    if (showArtworkDialog && dialogTrack != null) {
-        MusicArtworkDialog(
-            track = dialogTrack,
-            onDismiss = { showArtworkDialog = false },
-        )
-    }
 
     if (showEffectsDialog) {
         NowPlayingEffectsDialog(
@@ -1599,20 +1643,11 @@ private fun NowPlayingActionButton(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MusicAudioFxBottomSheet(
+private fun MusicEqualizerBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val effects = listOf(
-        AudioFxEffect.NONE to R.string.effect_default,
-        AudioFxEffect.TUBE to R.string.effect_tube,
-        AudioFxEffect.ROTATE_3D to R.string.effect_rotate_3d,
-        AudioFxEffect.BASS_TONE to R.string.effect_bass_tone,
-        AudioFxEffect.SURROUND to R.string.effect_surround,
-        AudioFxEffect.MAGIC to R.string.effect_magic,
-        AudioFxEffect.LIVE_TREBLE to R.string.effect_live_treble,
-    )
     val bandLabels = listOf(
         "31Hz", "62Hz", "125Hz", "250Hz", "500Hz",
         "1KHz", "2KHz", "4KHz", "8KHz", "16KHz",
@@ -1630,37 +1665,6 @@ private fun MusicAudioFxBottomSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = stringResource(R.string.audio_effects),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-            )
-            effects.chunked(3).forEach { rowEffects ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowEffects.forEach { (effect, labelRes) ->
-                        FilterChip(
-                            selected = audioFxState.effect == effect,
-                            onClick = {
-                                onUpdate(audioFxState.copy(effect = effect))
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(labelRes),
-                                    maxLines = 1,
-                                )
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    repeat(3 - rowEffects.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-            HorizontalDivider(color = MxElevatedCard)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1668,7 +1672,7 @@ private fun MusicAudioFxBottomSheet(
             ) {
                 Text(
                     text = stringResource(R.string.equalizer),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     modifier = Modifier.weight(1f),
                 )
@@ -1699,7 +1703,7 @@ private fun MusicAudioFxBottomSheet(
                         Box(
                             modifier = Modifier.size(
                                 width = 36.dp,
-                                height = 150.dp,
+                                height = 220.dp,
                             ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1715,7 +1719,7 @@ private fun MusicAudioFxBottomSheet(
                                 enabled = audioFxState.eqEnabled,
                                 valueRange = AudioFxState.EQ_MIN_DB..AudioFxState.EQ_MAX_DB,
                                 modifier = Modifier
-                                    .width(150.dp)
+                                    .width(220.dp)
                                     .rotate(-90f),
                             )
                         }
@@ -1760,10 +1764,72 @@ private fun MusicAudioFxBottomSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun MusicEffectsBottomSheet(
+    audioFxState: AudioFxState,
+    onUpdate: (AudioFxState) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val effects = listOf(
+        AudioFxEffect.NONE to R.string.effect_default,
+        AudioFxEffect.TUBE to R.string.effect_tube,
+        AudioFxEffect.ROTATE_3D to R.string.effect_rotate_3d,
+        AudioFxEffect.BASS_TONE to R.string.effect_bass_tone,
+        AudioFxEffect.SURROUND to R.string.effect_surround,
+        AudioFxEffect.MAGIC to R.string.effect_magic,
+        AudioFxEffect.LIVE_TREBLE to R.string.effect_live_treble,
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MxCardSurface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.audio_effects),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+            effects.chunked(3).forEach { rowEffects ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowEffects.forEach { (effect, labelRes) ->
+                        FilterChip(
+                            selected = audioFxState.effect == effect,
+                            onClick = {
+                                onUpdate(audioFxState.copy(effect = effect))
+                            },
+                            label = {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    maxLines = 1,
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(3 - rowEffects.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun MusicSoundSettingsBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
-    onSetVolumeBoost: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -1783,51 +1849,6 @@ private fun MusicSoundSettingsBottomSheet(
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
             )
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.volume_boost),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Color.White,
-                        )
-                        Text(
-                            text = stringResource(R.string.volume_boost_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MxMutedText,
-                        )
-                    }
-                    Text(
-                        text = "${audioFxState.volumeBoostPercent}%",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                    )
-                    IconButton(onClick = { onSetVolumeBoost(100) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_reset),
-                            contentDescription = null,
-                            tint = Color.White,
-                        )
-                    }
-                }
-                Slider(
-                    value = audioFxState.volumeBoostPercent.toFloat(),
-                    onValueChange = { newPercent ->
-                        onSetVolumeBoost(newPercent.roundToInt())
-                    },
-                    valueRange = 100f..200f,
-                    steps = 19,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            HorizontalDivider(color = MxElevatedCard)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1895,39 +1916,6 @@ private fun MusicSoundSettingsBottomSheet(
                         painter = painterResource(R.drawable.ic_reset),
                         contentDescription = null,
                         tint = Color.White,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MusicArtworkDialog(track: AudioTrack, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MxCardSurface,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(320.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = NextIcons.MusicNote,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(96.dp),
-                )
-                if (track.albumArtUriString.isNotBlank()) {
-                    AsyncImage(
-                        model = track.albumArtUriString,
-                        contentDescription = track.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
@@ -2183,19 +2171,17 @@ private fun PulseRings(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun LiveSpectrumVisualizer(
+private fun rememberAudioLevels(
     audioSessionId: Int,
     isPlaying: Boolean,
-    accent: Color,
-    accentSecondary: Color,
-    showBars: Boolean = true,
-    showWaveform: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    val barCount = 28
-    var levels by remember(audioSessionId) { mutableStateOf(FloatArray(barCount)) }
-    val visualizer = remember(audioSessionId) {
-        if (audioSessionId <= 0) {
+    barCount: Int,
+    permissionGranted: Boolean,
+): FloatArray {
+    var levels by remember(audioSessionId, barCount) {
+        mutableStateOf(FloatArray(barCount))
+    }
+    val visualizer = remember(audioSessionId, permissionGranted) {
+        if (audioSessionId <= 0 || !permissionGranted) {
             null
         } else {
             runCatching {
@@ -2243,6 +2229,19 @@ private fun LiveSpectrumVisualizer(
             delay(90)
         }
     }
+    return levels
+}
+
+@Composable
+private fun LiveSpectrumVisualizer(
+    levels: FloatArray,
+    accent: Color,
+    accentSecondary: Color,
+    showBars: Boolean = true,
+    showWaveform: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val barCount = levels.size.coerceAtLeast(1)
     Canvas(modifier = modifier) {
         val gap = size.width * 0.014f
         val barWidth = (size.width - gap * (barCount - 1)) / barCount
@@ -2267,25 +2266,98 @@ private fun LiveSpectrumVisualizer(
             }
         }
         if (showWaveform) {
-            val wavePath = Path()
-            levels.forEachIndexed { index, level ->
-                val barHeight = maxOf(minHeight, size.height * level.coerceIn(0f, 1f))
-                val waveX = index * (barWidth + gap) + barWidth / 2f
-                val waveY = size.height - barHeight
-                if (index == 0) {
-                    wavePath.moveTo(waveX, waveY)
-                } else {
-                    wavePath.lineTo(waveX, waveY)
+            val centerY = size.height / 2f
+            val amplitude = size.height * 0.46f
+            fun buildWavePath(mirrored: Boolean): Path {
+                val path = Path()
+                levels.forEachIndexed { index, level ->
+                    val boosted = (level * 1.9f).coerceIn(0f, 1f)
+                    val waveX = index * (barWidth + gap) + barWidth / 2f
+                    val waveY = if (mirrored) {
+                        centerY + boosted * amplitude
+                    } else {
+                        centerY - boosted * amplitude
+                    }
+                    if (index == 0) {
+                        path.moveTo(waveX, waveY)
+                    } else {
+                        path.lineTo(waveX, waveY)
+                    }
                 }
+                return path
             }
             drawPath(
-                path = wavePath,
-                color = accentSecondary,
+                path = buildWavePath(mirrored = true),
+                color = accent.copy(alpha = 0.35f),
                 style = Stroke(
-                    width = 3.dp.toPx(),
+                    width = 2.dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 ),
+            )
+            drawPath(
+                path = buildWavePath(mirrored = false),
+                color = accentSecondary.copy(alpha = 0.22f),
+                style = Stroke(
+                    width = 6.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+            drawPath(
+                path = buildWavePath(mirrored = false),
+                color = accentSecondary,
+                style = Stroke(
+                    width = 2.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CircularBeatRings(
+    levels: FloatArray,
+    accent: Color,
+    accentSecondary: Color,
+    modifier: Modifier = Modifier,
+) {
+    val barCount = levels.size.coerceAtLeast(1)
+    val transition = rememberInfiniteTransition(label = "beatRingsRotation")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 36_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "beatRingsRotationValue",
+    )
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val baseRadius = size.minDimension * 0.34f
+        val maxLength = size.minDimension * 0.13f
+        levels.forEachIndexed { index, level ->
+            val angleRad = Math.toRadians(
+                (rotation + index * (360f / barCount)).toDouble(),
+            ).toFloat()
+            val length = 2.dp.toPx() + level.coerceIn(0f, 1f) * maxLength
+            drawLine(
+                color = if (index % 2 == 0) accent else accentSecondary,
+                start = Offset(
+                    x = center.x + baseRadius * kotlin.math.cos(angleRad.toDouble()).toFloat(),
+                    y = center.y + baseRadius * kotlin.math.sin(angleRad.toDouble()).toFloat(),
+                ),
+                end = Offset(
+                    x = center.x + (baseRadius + length) *
+                        kotlin.math.cos(angleRad.toDouble()).toFloat(),
+                    y = center.y + (baseRadius + length) *
+                        kotlin.math.sin(angleRad.toDouble()).toFloat(),
+                ),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round,
             )
         }
     }
@@ -2446,6 +2518,14 @@ private fun NowPlayingEffectsDialog(
             selected = playerPreferences.nowPlayingWaveformEnabled,
             onToggle = toggle { prefs ->
                 prefs.copy(nowPlayingWaveformEnabled = !prefs.nowPlayingWaveformEnabled)
+            },
+        ),
+        NowPlayingEffectToggle(
+            labelRes = R.string.now_playing_beat_rings,
+            icon = NextIcons.Effects,
+            selected = playerPreferences.nowPlayingBeatRingsEnabled,
+            onToggle = toggle { prefs ->
+                prefs.copy(nowPlayingBeatRingsEnabled = !prefs.nowPlayingBeatRingsEnabled)
             },
         ),
         NowPlayingEffectToggle(

@@ -279,6 +279,7 @@
     <string name="now_playing_dynamic_colors">Dynamic colors from artwork</string>
     <string name="now_playing_glass_controls">Glass control bar</string>
     <string name="now_playing_live_waveform">Live waveform</string>
+    <string name="now_playing_beat_rings">Circular beat rings</string>
     <string name="now_playing_artwork_breathing">Slow artwork breathing</string>
     <string name="now_playing_backdrop_zoom">Cinematic backdrop zoom</string>
     <string name="now_playing_animated_gradient">Animated color gradient</string>

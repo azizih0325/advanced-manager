@@ -66,6 +66,7 @@ data class PlayerPreferences(
     val nowPlayingDynamicAccentColorsEnabled: Boolean = true,
     val nowPlayingGlassControlsEnabled: Boolean = true,
     val nowPlayingWaveformEnabled: Boolean = false,
+    val nowPlayingBeatRingsEnabled: Boolean = false,
     val nowPlayingArtworkBreathingEnabled: Boolean = true,
     val nowPlayingBackdropZoomEnabled: Boolean = true,
     val nowPlayingAnimatedGradientEnabled: Boolean = true,
