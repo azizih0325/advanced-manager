@@ -137,8 +137,6 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxAmoledBlack
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxCardSurface
-import dev.anilbeesetti.nextplayer.core.model.PlayerSkin
-import dev.anilbeesetti.nextplayer.core.ui.theme.PlayerSkinSceneBackground
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxElevatedCard
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxMutedText
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxRedBadge
@@ -187,7 +185,6 @@ fun MusicMiniPlayerBar(
     var showSoundSheet by rememberSaveable { mutableStateOf(false) }
     var showArtworkDialog by rememberSaveable { mutableStateOf(false) }
     var showEffectsDialog by rememberSaveable { mutableStateOf(false) }
-    var showSkinDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showAddPlaylistSheet by rememberSaveable { mutableStateOf(false) }
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -350,12 +347,6 @@ fun MusicMiniPlayerBar(
             modifier = Modifier.fillMaxHeight(),
         ) {
           Box(modifier = Modifier.fillMaxSize()) {
-            playerPreferences.playerSkin?.let { skin ->
-                PlayerSkinSceneBackground(
-                    skin = skin,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
             NowPlayingBackdrop(
                 artUri = track.albumArtUriString,
                 accent = accentColors.first,
@@ -441,19 +432,6 @@ fun MusicMiniPlayerBar(
                                 onClick = {
                                     showMenu = false
                                     showEffectsDialog = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.player_skin)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = NextIcons.Style,
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    showMenu = false
-                                    showSkinDialog = true
                                 },
                             )
                             DropdownMenuItem(
@@ -1191,19 +1169,6 @@ fun MusicMiniPlayerBar(
             playerPreferences = playerPreferences,
             onUpdatePlayerPreferences = onUpdatePlayerPreferences,
             onDismiss = { showEffectsDialog = false },
-        )
-    }
-
-    if (showSkinDialog) {
-        PlayerSkinDialog(
-            selectedSkin = playerPreferences.playerSkin,
-            onSelect = { skin ->
-                onUpdatePlayerPreferences { preferences ->
-                    preferences.copy(playerSkin = skin)
-                }
-                showSkinDialog = false
-            },
-            onDismiss = { showSkinDialog = false },
         )
     }
 
@@ -2612,119 +2577,6 @@ private fun NowPlayingEffectsDialog(
             }
         },
     )
-}
-
-@Composable
-private fun PlayerSkinDialog(
-    selectedSkin: PlayerSkin?,
-    onSelect: (PlayerSkin) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MxCardSurface,
-        title = {
-            Text(
-                text = stringResource(R.string.player_skin),
-                color = Color.White,
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                PlayerSkin.entries.chunked(2).forEach { rowSkins ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        rowSkins.forEach { skin ->
-                            PlayerSkinOptionCard(
-                                skin = skin,
-                                selected = skin == selectedSkin,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onSelect(skin) },
-                            )
-                        }
-                        if (rowSkins.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.okay))
-            }
-        },
-    )
-}
-
-@Composable
-private fun PlayerSkinOptionCard(
-    skin: PlayerSkin,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = modifier.clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(72.dp)
-                .clip(RoundedCornerShape(12.dp)),
-        ) {
-            PlayerSkinSceneBackground(
-                skin = skin,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = NextIcons.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
-            }
-        }
-        Text(
-            text = stringResource(playerSkinLabelRes(skin)),
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                Color.White
-            },
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 2,
-        )
-    }
-}
-
-private fun playerSkinLabelRes(skin: PlayerSkin): Int = when (skin) {
-    PlayerSkin.MX_CLASSIC -> R.string.player_skin_mx_classic
-    PlayerSkin.MIDNIGHT_NEON -> R.string.player_skin_midnight_neon
-    PlayerSkin.AMOLED_BLACK -> R.string.player_skin_amoled_black
-    PlayerSkin.OCEAN_GLASS -> R.string.player_skin_ocean_glass
-    PlayerSkin.SUNSET_CINEMA -> R.string.player_skin_sunset_cinema
-    PlayerSkin.EMERALD_PRO -> R.string.player_skin_emerald_pro
-    PlayerSkin.CHROME_LIGHT -> R.string.player_skin_chrome_light
-    PlayerSkin.ROSE_GOLD -> R.string.player_skin_rose_gold
-    PlayerSkin.CYBER_GRID -> R.string.player_skin_cyber_grid
-    PlayerSkin.MONO_MINIMAL -> R.string.player_skin_mono_minimal
 }
 
 @Composable

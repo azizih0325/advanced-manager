@@ -73,8 +73,6 @@ import dev.anilbeesetti.nextplayer.core.ui.components.LocalTopLevelFabSetter
 import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
-import dev.anilbeesetti.nextplayer.core.ui.theme.skinColorScheme
-import dev.anilbeesetti.nextplayer.core.ui.theme.skinIsDark
 import dev.anilbeesetti.nextplayer.feature.music.MusicMiniPlayerBar
 import dev.anilbeesetti.nextplayer.feature.music.musicNavGraph
 import dev.anilbeesetti.nextplayer.navigation.NextNavigationBar
@@ -151,18 +149,14 @@ class MainActivity : FragmentActivity() {
             val playerPreferences by viewModel.playerPreferences.collectAsStateWithLifecycle()
             val musicPlaylists by viewModel.musicPlaylists.collectAsStateWithLifecycle()
             val shouldUseDarkTheme = shouldUseDarkTheme(state = state)
-            val skinColorScheme = playerPreferences.playerSkin?.skinColorScheme()
-            val effectiveDarkTheme =
-                playerPreferences.playerSkin?.skinIsDark ?: shouldUseDarkTheme
-
-            LaunchedEffect(key1 = effectiveDarkTheme) {
-                darkSystemBars = effectiveDarkTheme
+            LaunchedEffect(key1 = shouldUseDarkTheme) {
+                darkSystemBars = shouldUseDarkTheme
                 WindowCompat.getInsetsController(
                     window,
                     window.decorView,
                 ).apply {
-                    isAppearanceLightStatusBars = !effectiveDarkTheme
-                    isAppearanceLightNavigationBars = !effectiveDarkTheme
+                    isAppearanceLightStatusBars = !shouldUseDarkTheme
+                    isAppearanceLightNavigationBars = !shouldUseDarkTheme
                 }
             }
 
@@ -170,7 +164,6 @@ class MainActivity : FragmentActivity() {
                 darkTheme = shouldUseDarkTheme,
                 highContrastDarkTheme = shouldUseHighContrastDarkTheme(state = state),
                 dynamicColor = shouldUseDynamicTheming(state = state),
-                colorSchemeOverride = skinColorScheme,
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

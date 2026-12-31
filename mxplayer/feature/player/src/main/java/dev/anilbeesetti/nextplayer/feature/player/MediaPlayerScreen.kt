@@ -194,7 +194,6 @@ internal fun MediaPlayerContent(
                 videoZoomAndContentScaleState = videoZoomAndContentScaleState,
                 videoVisible = api?.videoVisible ?: true,
                 displayAspectRatio = api?.displayAspectRatio,
-                playerSkin = playerPreferences.playerSkin,
                 cuesState = cuesState,
                 subtitlePositionState = subtitlePositionState,
                 subtitleConfiguration = SubtitleConfiguration(

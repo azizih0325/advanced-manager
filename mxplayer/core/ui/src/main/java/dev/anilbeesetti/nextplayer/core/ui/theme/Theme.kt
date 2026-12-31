@@ -246,10 +246,9 @@ fun NextPlayerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     highContrastDarkTheme: Boolean = true,
     dynamicColor: Boolean = false,
-    colorSchemeOverride: ColorScheme? = null,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = colorSchemeOverride ?: when {
+    val colorScheme = when {
         dynamicColor && supportsDynamicTheming() -> {
             val context = LocalContext.current
             when {
