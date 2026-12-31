@@ -24,7 +24,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpOrCanceled
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -181,6 +185,7 @@ fun MusicMiniPlayerBar(
     audioFxState: AudioFxState = AudioFxState(),
     playlists: List<AudioPlaylistSummary> = emptyList(),
     onUpdateAudioFx: (AudioFxState) -> Unit = {},
+    onSetVolumeBoost: (Int) -> Unit = {},
     onAddToPlaylist: (Long, String) -> Unit = { _, _ -> },
     onCreatePlaylist: (String, String) -> Unit = { _, _ -> },
     onDeleteTrack: (AudioTrack) -> Unit = {},
@@ -944,24 +949,68 @@ fun MusicMiniPlayerBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .pointerInput(maxVolume) {
-                            detectVerticalDragGestures(
-                                onDragStart = { volumeShowTick++ },
-                                onDragEnd = { volumeShowTick++ },
-                                onDragCancel = { volumeShowTick++ },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                val rangePx = 140.dp.toPx().coerceAtLeast(1f)
-                                val newVolume = (volumeLevel -
-                                    dragAmount * maxVolume.toFloat() / rangePx)
-                                    .coerceIn(0f, maxVolume.toFloat())
-                                if (newVolume != volumeLevel) {
-                                    volumeLevel = newVolume
-                                    volumeShowTick++
-                                    sheetAudioManager.setStreamVolume(
-                                        AudioManager.STREAM_MUSIC,
-                                        newVolume.toInt(),
-                                        0,
-                                    )
+                            // Vertical swipe on the seekbar adjusts the
+                            // stream volume. This runs in the Initial pass:
+                            // the Slider child consumes pointer changes in
+                            // the Main pass, which silently starves a plain
+                            // detectVerticalDragGestures attached to this
+                            // parent. The drag axis is decided via touch
+                            // slop so horizontal seek drags still reach
+                            // the Slider untouched.
+                            awaitPointerEventScope {
+                                val touchSlopPx = viewConfiguration.touchSlop
+                                while (true) {
+                                    val downEvent =
+                                        awaitPointerEvent(PointerEventPass.Initial)
+                                    val down = downEvent.changes.firstOrNull {
+                                        it.changedToDownIgnoreConsumed()
+                                    } ?: continue
+                                    val startX = down.position.x
+                                    val startY = down.position.y
+                                    val startVolume = sheetAudioManager
+                                        .getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        .toFloat()
+                                        .also { volumeLevel = it }
+                                    var directionDecided = false
+                                    var verticalVolumeDrag = false
+                                    while (true) {
+                                        val event =
+                                            awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes
+                                            .firstOrNull { it.id == down.id }
+                                            ?: event.changes.firstOrNull()
+                                            ?: break
+                                        val dyTotal = change.position.y - startY
+                                        val dxTotal = change.position.x - startX
+                                        if (!directionDecided) {
+                                            if (abs(dyTotal) > touchSlopPx &&
+                                                abs(dyTotal) > abs(dxTotal)
+                                            ) {
+                                                directionDecided = true
+                                                verticalVolumeDrag = true
+                                            } else if (abs(dxTotal) > touchSlopPx) {
+                                                directionDecided = true
+                                            }
+                                        }
+                                        if (verticalVolumeDrag) {
+                                            change.consume()
+                                            val rangePx =
+                                                140.dp.toPx().coerceAtLeast(1f)
+                                            val newVolume = (startVolume -
+                                                dyTotal * maxVolume.toFloat() / rangePx)
+                                                .coerceIn(0f, maxVolume.toFloat())
+                                            if (newVolume != volumeLevel) {
+                                                volumeLevel = newVolume
+                                                volumeShowTick++
+                                                sheetAudioManager.setStreamVolume(
+                                                    AudioManager.STREAM_MUSIC,
+                                                    newVolume.toInt(),
+                                                    0,
+                                                )
+                                            }
+                                        }
+                                        if (change.changedToUpOrCanceled()) break
+                                    }
                                 }
                             }
                         },
@@ -1237,6 +1286,7 @@ fun MusicMiniPlayerBar(
         MusicSoundSettingsBottomSheet(
             audioFxState = audioFxState,
             onUpdate = onUpdateAudioFx,
+            onSetVolumeBoost = onSetVolumeBoost,
             onDismiss = { showSoundSheet = false },
         )
     }
@@ -2224,6 +2274,7 @@ private fun MusicEffectsBottomSheet(
 private fun MusicSoundSettingsBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
+    onSetVolumeBoost: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -2243,6 +2294,51 @@ private fun MusicSoundSettingsBottomSheet(
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
             )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.volume_boost),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = stringResource(R.string.volume_boost_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MxMutedText,
+                        )
+                    }
+                    Text(
+                        text = "${audioFxState.volumeBoostPercent}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                    )
+                    IconButton(onClick = { onSetVolumeBoost(100) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_reset),
+                            contentDescription = null,
+                            tint = Color.White,
+                        )
+                    }
+                }
+                Slider(
+                    value = audioFxState.volumeBoostPercent.toFloat(),
+                    onValueChange = { newPercent ->
+                        onSetVolumeBoost(newPercent.roundToInt())
+                    },
+                    valueRange = 100f..200f,
+                    steps = 19,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            HorizontalDivider(color = MxElevatedCard)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

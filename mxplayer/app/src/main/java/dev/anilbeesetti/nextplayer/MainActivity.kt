@@ -288,6 +288,7 @@ class MainActivity : FragmentActivity() {
                                 audioFxState = musicAudioFxState,
                                 playlists = musicPlaylists,
                                 onUpdateAudioFx = viewModel::updateMusicAudioFx,
+                                onSetVolumeBoost = viewModel::setMusicVolumeBoost,
                                 onAddToPlaylist = viewModel::addMusicTrackToPlaylist,
                                 onCreatePlaylist = viewModel::createMusicPlaylist,
                                 onDeleteTrack = viewModel::deleteMusicTrack,
