@@ -20,15 +20,20 @@ val PlayerSkin.scene: PlayerSkinScene
         PlayerSkin.SPOTIFY,
         PlayerSkin.VLC,
         PlayerSkin.AIMP,
+        PlayerSkin.WINAMP,
+        PlayerSkin.DEEZER,
         -> PlayerSkinScene.GLOW
 
         PlayerSkin.POWERAMP,
         PlayerSkin.MUSIC_PLAYER_PRO,
+        PlayerSkin.JETAUDIO,
+        PlayerSkin.TIDAL,
         -> PlayerSkinScene.SPECTRUM
 
         PlayerSkin.SAMSUNG_MUSIC,
         PlayerSkin.APPLE_MUSIC,
         PlayerSkin.YT_MUSIC,
+        PlayerSkin.BLACKPLAYER,
         -> PlayerSkinScene.NONE
     }
 
@@ -122,6 +127,51 @@ fun PlayerSkin.skinColorScheme(): ColorScheme = when (this) {
         secondary = Color(0xFFB04DFF),
         background = Color(0xFF150A2E),
         surface = Color(0xFF1D0F42),
+    )
+
+    PlayerSkin.WINAMP -> skinDarkScheme(
+        primary = Color(0xFF8DC63F),
+        onPrimary = Color(0xFF0D1402),
+        secondary = Color(0xFFFF7A00),
+        onSecondary = Color(0xFF231600),
+        background = Color(0xFF0E1206),
+        surface = Color(0xFF171D0B),
+    )
+
+    PlayerSkin.BLACKPLAYER -> skinDarkScheme(
+        primary = Color(0xFF00ACC1),
+        onPrimary = Color.White,
+        secondary = Color(0xFF4DD0E1),
+        onSecondary = Color(0xFF00252B),
+        background = Color(0xFF07090B),
+        surface = Color(0xFF11161B),
+    )
+
+    PlayerSkin.JETAUDIO -> skinDarkScheme(
+        primary = Color(0xFFFF9800),
+        onPrimary = Color(0xFF231600),
+        secondary = Color(0xFFFFC107),
+        onSecondary = Color(0xFF231600),
+        background = Color(0xFF121212),
+        surface = Color(0xFF1C1C1C),
+    )
+
+    PlayerSkin.DEEZER -> skinDarkScheme(
+        primary = Color(0xFFA238FF),
+        onPrimary = Color.White,
+        secondary = Color(0xFFFF5DA2),
+        onSecondary = Color.White,
+        background = Color(0xFF121118),
+        surface = Color(0xFF1B1826),
+    )
+
+    PlayerSkin.TIDAL -> skinDarkScheme(
+        primary = Color(0xFF00E0FF),
+        onPrimary = Color(0xFF002830),
+        secondary = Color(0xFF7DF9FF),
+        onSecondary = Color(0xFF00333B),
+        background = Color.Black,
+        surface = Color(0xFF0D0D12),
     )
 }
 

@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.app.BaseThemedActivity
 import com.wisso.wizefiles.feature.internalviewer.MediaPermissionPolicy
+import dev.anilbeesetti.nextplayer.core.common.Logger
 import com.wisso.wizefiles.util.getParcelableExtraSafe
 
 /**
@@ -29,12 +30,18 @@ class MediaPlaybackGateActivity : BaseThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Logger.init(this)
         val target = intent.getParcelableExtraSafe<Intent>(EXTRA_TARGET)
         if (target == null) {
             finish()
             return
         }
         val isAudio = intent.getBooleanExtra(EXTRA_IS_AUDIO, false)
+        Logger.logInfo(
+            "OpenIntent",
+            "gate isAudio=$isAudio hasAccess=${hasMediaAccess(isAudio)} " +
+                "target=${target.component} data=${target.data}",
+        )
         if (hasMediaAccess(isAudio)) {
             startPlayback(target)
             return
@@ -51,6 +58,12 @@ class MediaPlaybackGateActivity : BaseThemedActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Logger.logInfo(
+            "OpenIntent",
+            "gate permission result request=$requestCode " +
+                "granted=${grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED} " +
+                "results=${grantResults.toList()}",
+        )
         val target = intent.getParcelableExtraSafe<Intent>(EXTRA_TARGET)
         if (requestCode == REQUEST_MEDIA_PERMISSION &&
             target != null &&
@@ -64,7 +77,13 @@ class MediaPlaybackGateActivity : BaseThemedActivity() {
     }
 
     private fun startPlayback(target: Intent) {
-        runCatching { startActivity(target) }
+        Logger.logInfo(
+            "OpenIntent",
+            "gate startPlayback component=${target.component} data=${target.data}",
+        )
+        runCatching { startActivity(target) }.onFailure { error ->
+            Logger.logError("OpenIntent", "gate startPlayback failed: ${error.message}")
+        }
         finish()
     }
 

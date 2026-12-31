@@ -766,4 +766,9 @@
     <string name="player_skin_vlc">VLC</string>
     <string name="player_skin_aimp">AIMP</string>
     <string name="player_skin_music_pro">Music Player Pro</string>
+    <string name="player_skin_winamp">وین‌امپ</string>
+    <string name="player_skin_blackplayer">بلک‌پلیر</string>
+    <string name="player_skin_jetaudio">جت‌آدیو</string>
+    <string name="player_skin_deezer">دیزر</string>
+    <string name="player_skin_tidal">تایدال</string>
 </resources>

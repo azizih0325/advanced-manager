@@ -11,6 +11,7 @@ import com.wisso.wizefiles.core.files.mime.MimeType
 import com.wisso.wizefiles.feature.internalviewer.InternalOpenPolicy
 import dev.anilbeesetti.nextplayer.MainActivity
 import dev.anilbeesetti.nextplayer.MusicPlaybackContract
+import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import com.wisso.wizefiles.feature.packageinstaller.AndroidPackageInstallerInput
 import com.wisso.wizefiles.feature.packageinstaller.PackageInstallerActivity
@@ -26,6 +27,7 @@ internal const val EXTRA_EXTERNAL_DISPLAY_NAME =
 class ExternalViewRouterActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Logger.init(this)
         if (savedInstanceState == null) {
             route(intent)
         }
@@ -34,10 +36,19 @@ class ExternalViewRouterActivity : Activity() {
 
     private fun route(sourceIntent: Intent) {
         val uri = sourceIntent.data
+        Logger.logInfo(
+            "OpenIntent",
+            "router action=${sourceIntent.action} uri=$uri type=${sourceIntent.type} " +
+                "flags=${sourceIntent.flags}",
+        )
         if (sourceIntent.action != Intent.ACTION_VIEW ||
             uri == null ||
             !ExternalIntentValidator.isSupportedLocalExternalUri(uri)
         ) {
+            Logger.logError(
+                "OpenIntent",
+                "router dropped intent: unsupported action/uri",
+            )
             return
         }
 
@@ -60,9 +71,18 @@ class ExternalViewRouterActivity : Activity() {
             isBackup,
             sourceDisplayName
         )
+        Logger.logInfo(
+            "OpenIntent",
+            "router target=$target mime=${sourceIntent.type} resolved=$resolvedMimeType " +
+                "name=$sourceDisplayName backup=$isBackup",
+        )
         if (target != ExternalViewTarget.PACKAGE_INSTALLER &&
             !ExternalIntentValidator.isTrustedExternalUri(uri)
         ) {
+            Logger.logError(
+                "OpenIntent",
+                "router dropped intent: untrusted uri=$uri",
+            )
             return
         }
         val targetIntent = when (target) {

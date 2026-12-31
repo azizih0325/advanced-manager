@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
@@ -25,6 +26,7 @@ import androidx.media3.ui.compose.state.rememberPresentationState
 import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.core.model.PlayerSkin
 import dev.anilbeesetti.nextplayer.core.ui.theme.PlayerSkinSceneBackground
+import dev.anilbeesetti.nextplayer.core.ui.theme.skinColorScheme
 import dev.anilbeesetti.nextplayer.feature.player.extensions.toContentScale
 import dev.anilbeesetti.nextplayer.feature.player.state.CuesState
 import dev.anilbeesetti.nextplayer.feature.player.state.PictureInPictureState
@@ -101,6 +103,26 @@ fun PlayerContentFrame(
                         )
                         pictureInPictureState.setVideoViewRect(rect)
                     },
+            )
+        }
+
+        // The opaque video surface hides the scene behind it, so also tint
+        // the top/bottom edges over the video with the skin colors.
+        playerSkin?.let { skin ->
+            val scheme = skin.skinColorScheme()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                scheme.primary.copy(alpha = 0.28f),
+                                scheme.primary.copy(alpha = 0f),
+                                scheme.secondary.copy(alpha = 0f),
+                                scheme.secondary.copy(alpha = 0.20f),
+                            ),
+                        ),
+                    ),
             )
         }
 

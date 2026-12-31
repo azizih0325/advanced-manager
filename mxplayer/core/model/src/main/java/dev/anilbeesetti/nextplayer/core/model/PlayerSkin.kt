@@ -19,4 +19,9 @@ enum class PlayerSkin {
     VLC,
     AIMP,
     MUSIC_PLAYER_PRO,
+    WINAMP,
+    BLACKPLAYER,
+    JETAUDIO,
+    DEEZER,
+    TIDAL,
 }

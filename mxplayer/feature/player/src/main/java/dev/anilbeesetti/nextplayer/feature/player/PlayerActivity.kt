@@ -35,6 +35,7 @@ import dev.anilbeesetti.nextplayer.core.common.extensions.getInitialDirectoryUri
 import androidx.core.net.toUri
 import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.core.common.extensions.getMediaContentUri
+import dev.anilbeesetti.nextplayer.core.common.extensions.scanPaths
 import dev.anilbeesetti.nextplayer.core.common.service.registerForSuspendActivityResult
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackManager
 import dev.anilbeesetti.nextplayer.core.data.repository.PlaylistRepository
@@ -483,6 +484,20 @@ class PlayerActivity : ComponentActivity() {
         }
 
         val mediaContentUri = if (request.isApiAccess) null else getMediaContentUri(uri)
+        val resolvedMediaContentUri =
+            if (!request.isApiAccess && uri.scheme == "file" && mediaContentUri == null) {
+                // Folder intents hand over file:// URIs. Files not yet indexed
+                // by MediaStore cannot be opened through scoped storage with
+                // only media permission, so index the file and retry once.
+                Logger.logInfo(
+                    "Playback",
+                    "mediaContentUri missing for file uri=$uri; scanning then retrying",
+                )
+                uri.path?.let { path -> scanPaths(paths = listOf(path)) }
+                getMediaContentUri(uri)
+            } else {
+                mediaContentUri
+            }
         // file:// URIs handed over by the host file manager cannot be opened
         // through scoped storage when only media permission is granted, so
         // resolve playlist entries to MediaStore content URIs when possible.
@@ -497,7 +512,7 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         val playlist = explicitPlaylist.takeIf { it.isNotEmpty() }
-            ?: mediaContentUri?.let { mediaUri ->
+            ?: resolvedMediaContentUri?.let { mediaUri ->
                 viewModel.getPlaylistFromUri(uri = mediaUri)
                     .map { it.uriString }
                     .toMutableList()
@@ -511,8 +526,13 @@ class PlayerActivity : ComponentActivity() {
                     }
             } ?: listOf(uri.toString())
 
+        Logger.logInfo(
+            "Playback",
+            "playVideo resolved playlist=${playlist.size} " +
+                "first=${playlist.firstOrNull()} mediaContentUri=$resolvedMediaContentUri",
+        )
         val selectedUriCandidates = listOfNotNull(
-            mediaContentUri?.toString(),
+            resolvedMediaContentUri?.toString(),
             getMediaContentUri(uri)?.toString(),
             uri.toString(),
         )

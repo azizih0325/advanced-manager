@@ -17,6 +17,7 @@ import com.wisso.wizefiles.provider.archive.isArchivePath
 import com.wisso.wizefiles.storage.path.AppPath
 import com.wisso.wizefiles.storage.path.toLegacyPathOrNull
 import dev.anilbeesetti.nextplayer.MusicPlaybackContract
+import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import java.io.File
 
@@ -80,7 +81,19 @@ object InternalOpenIntents {
         mimeType: MimeType,
         siblings: List<AppPath>
     ): Intent? {
-        val uri = localFileUriOrNull(path) ?: return null
+        Logger.init(context)
+        val uri = localFileUriOrNull(path)
+        if (uri == null) {
+            Logger.logError(
+                "OpenIntent",
+                "videoIntent: no local file uri for path=${path.name} mime=${mimeType.value}",
+            )
+            return null
+        }
+        Logger.logInfo(
+            "OpenIntent",
+            "videoIntent uri=$uri siblings=${siblings.size} mime=${mimeType.value}",
+        )
         val playlist = siblings.mapNotNull { localFileUriOrNull(it) }
         val target = Intent(context, PlayerActivity::class.java).apply {
             action = Intent.ACTION_VIEW

@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -41,6 +42,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -133,6 +136,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
+import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.core.common.Utils
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackState
 import dev.anilbeesetti.nextplayer.core.model.AudioRepeatMode
@@ -328,7 +332,11 @@ fun MusicMiniPlayerBar(
         val isFavorite = track.uriString in favoriteUris
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val extractedAccentColors = rememberArtworkAccentColors(artUri = track.albumArtUriString)
-        val accentColors = if (playerPreferences.nowPlayingDynamicAccentColorsEnabled) {
+        val playerSkin = playerPreferences.playerSkin
+        val accentColors = playerSkin?.let { skin ->
+            val scheme = skin.skinColorScheme()
+            scheme.primary to scheme.secondary
+        } ?: if (playerPreferences.nowPlayingDynamicAccentColorsEnabled) {
             extractedAccentColors
         } else {
             MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.secondary
@@ -401,12 +409,6 @@ fun MusicMiniPlayerBar(
             modifier = Modifier.fillMaxHeight(),
         ) {
           Box(modifier = Modifier.fillMaxSize()) {
-            playerPreferences.playerSkin?.let { skin ->
-                PlayerSkinSceneBackground(
-                    skin = skin,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
             NowPlayingBackdrop(
                 artUri = track.albumArtUriString,
                 accent = accentColors.first,
@@ -425,6 +427,12 @@ fun MusicMiniPlayerBar(
                 FloatingLightParticles(
                     accent = accentColors.first,
                     accentSecondary = accentColors.second,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            playerPreferences.playerSkin?.let { skin ->
+                PlayerSkinSceneBackground(
+                    skin = skin,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -928,7 +936,32 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(maxVolume) {
+                            detectVerticalDragGestures(
+                                onDragStart = { volumeShowTick++ },
+                                onDragEnd = { volumeShowTick++ },
+                                onDragCancel = { volumeShowTick++ },
+                            ) { change, dragAmount ->
+                                change.consume()
+                                val rangePx = 140.dp.toPx().coerceAtLeast(1f)
+                                val newVolume = (volumeLevel -
+                                    dragAmount * maxVolume.toFloat() / rangePx)
+                                    .coerceIn(0f, maxVolume.toFloat())
+                                if (newVolume != volumeLevel) {
+                                    volumeLevel = newVolume
+                                    volumeShowTick++
+                                    sheetAudioManager.setStreamVolume(
+                                        AudioManager.STREAM_MUSIC,
+                                        newVolume.toInt(),
+                                        0,
+                                    )
+                                }
+                            }
+                        },
+                ) {
                     Slider(
                         value = sliderPosition.coerceIn(
                             0f,
@@ -970,16 +1003,6 @@ fun MusicMiniPlayerBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    NowPlayingActionButton(
-                        icon = NextIcons.VolumeUp,
-                        label = stringResource(R.string.volume),
-                        tint = if (volumeOverlayVisible) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            Color.White
-                        },
-                        onClick = { volumeShowTick++ },
-                    )
                     NowPlayingActionButton(
                         icon = NextIcons.Tune,
                         label = stringResource(R.string.pitch),
@@ -2193,19 +2216,32 @@ private fun rememberAudioLevels(
     permissionGranted: Boolean,
 ): FloatArray {
     var levels by remember(audioSessionId, barCount) {
-        mutableStateOf(FloatArray(barCount))
+        mutableStateOf(FloatArray(barCount), policy = neverEqualPolicy())
     }
     val visualizer = remember(audioSessionId, permissionGranted) {
-        if (audioSessionId <= 0 || !permissionGranted) {
+        if (!permissionGranted) {
             null
         } else {
+            // Fall back to the global output mix (session 0) when the player
+            // has not reported a real session id yet; otherwise the sampler
+            // would never start and the waveform would stay flat.
+            val sessionId = if (audioSessionId > 0) audioSessionId else 0
             runCatching {
-                Visualizer(audioSessionId).apply {
+                Visualizer(sessionId).apply {
                     scalingMode = Visualizer.SCALING_MODE_NORMALIZED
                     val range = Visualizer.getCaptureSizeRange()
                     captureSize = range.max()
                     enabled = true
+                    Logger.logInfo(
+                        "Waveform",
+                        "visualizer created session=$sessionId reported=$audioSessionId",
+                    )
                 }
+            }.onFailure { error ->
+                Logger.logError(
+                    "Waveform",
+                    "visualizer create failed session=$sessionId: ${error.message}",
+                )
             }.getOrNull()
         }
     }
@@ -2735,6 +2771,7 @@ private fun PlayerSkinOptionCard(
         modifier = modifier.clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        val scheme = skin.skinColorScheme()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2748,8 +2785,62 @@ private fun PlayerSkinOptionCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(skin.skinColorScheme().background.copy(alpha = 0.55f)),
+                    .background(scheme.background.copy(alpha = 0.55f)),
             )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Color.White.copy(alpha = 0.25f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction = 0.55f)
+                            .fillMaxHeight()
+                            .background(scheme.primary),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Icon(
+                        imageVector = NextIcons.SkipPrevious,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(scheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = NextIcons.Play,
+                            contentDescription = null,
+                            tint = scheme.onPrimary,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                    Icon(
+                        imageVector = NextIcons.SkipNext,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
             if (selected) {
                 Box(
                     modifier = Modifier
@@ -2790,6 +2881,11 @@ private fun playerSkinLabelRes(skin: PlayerSkin): Int = when (skin) {
     PlayerSkin.VLC -> R.string.player_skin_vlc
     PlayerSkin.AIMP -> R.string.player_skin_aimp
     PlayerSkin.MUSIC_PLAYER_PRO -> R.string.player_skin_music_pro
+    PlayerSkin.WINAMP -> R.string.player_skin_winamp
+    PlayerSkin.BLACKPLAYER -> R.string.player_skin_blackplayer
+    PlayerSkin.JETAUDIO -> R.string.player_skin_jetaudio
+    PlayerSkin.DEEZER -> R.string.player_skin_deezer
+    PlayerSkin.TIDAL -> R.string.player_skin_tidal
 }
 
 @Composable
