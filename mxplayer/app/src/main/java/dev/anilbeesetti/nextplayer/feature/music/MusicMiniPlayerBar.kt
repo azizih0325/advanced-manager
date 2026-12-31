@@ -143,6 +143,7 @@ import dev.anilbeesetti.nextplayer.core.model.SleepTimerMode
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.theme.PlayerSkinSceneBackground
+import dev.anilbeesetti.nextplayer.core.ui.theme.skinColorScheme
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxAmoledBlack
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxCardSurface
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxElevatedCard
@@ -733,6 +734,7 @@ fun MusicMiniPlayerBar(
                         }
                     }
                 }
+                }
 
                 if (playerPreferences.nowPlayingArtworkReflectionEnabled &&
                     track.albumArtUriString.isNotBlank()
@@ -789,45 +791,6 @@ fun MusicMiniPlayerBar(
                     )
                 }
 
-                AnimatedVisibility(
-                    visible = volumeOverlayVisible,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 2.dp, top = 2.dp),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier.size(width = 46.dp, height = 150.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Slider(
-                                value = volumeLevel,
-                                onValueChange = { newVolume ->
-                                    volumeLevel = newVolume
-                                    volumeShowTick++
-                                    sheetAudioManager.setStreamVolume(
-                                        AudioManager.STREAM_MUSIC,
-                                        newVolume.toInt(),
-                                        0,
-                                    )
-                                },
-                                valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
-                                modifier = Modifier
-                                    .width(150.dp)
-                                    .rotate(-90f),
-                            )
-                        }
-                        Icon(
-                            imageVector = NextIcons.VolumeUp,
-                            contentDescription = stringResource(R.string.volume),
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                }
 
                 if (playerPreferences.nowPlayingLyricsEnabled && lyrics.isNotEmpty()) {
                     val lyricIndex = lyrics.indexAt(playbackState.currentPositionMs)
@@ -1177,6 +1140,44 @@ fun MusicMiniPlayerBar(
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
+            }
+            AnimatedVisibility(
+                visible = volumeOverlayVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 2.dp, top = 2.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier.size(width = 46.dp, height = 150.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Slider(
+                            value = volumeLevel,
+                            onValueChange = { newVolume ->
+                                volumeLevel = newVolume
+                                volumeShowTick++
+                                sheetAudioManager.setStreamVolume(
+                                    AudioManager.STREAM_MUSIC,
+                                    newVolume.toInt(),
+                                    0,
+                                )
+                            },
+                            valueRange = 0f..maxVolume.toFloat().coerceAtLeast(1f),
+                            modifier = Modifier
+                                .width(150.dp)
+                                .rotate(-90f),
+                        )
+                    }
+                    Icon(
+                        imageVector = NextIcons.VolumeUp,
+                        contentDescription = stringResource(R.string.volume),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
           }
         }
