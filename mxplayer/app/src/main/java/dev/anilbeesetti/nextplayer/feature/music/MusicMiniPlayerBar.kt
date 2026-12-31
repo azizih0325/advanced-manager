@@ -1013,6 +1013,68 @@ fun MusicMiniPlayerBar(
                     }
                 }
 
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            LedVolumeKnob(
+                                volumeFraction = if (maxVolume > 0) {
+                                    volumeLevel / maxVolume.toFloat()
+                                } else {
+                                    0f
+                                },
+                                onVolumeFractionChange = { fraction ->
+                                    val newVolume = (fraction * maxVolume.toFloat())
+                                        .coerceIn(0f, maxVolume.toFloat())
+                                    if (newVolume != volumeLevel) {
+                                        volumeLevel = newVolume
+                                        sheetAudioManager.setStreamVolume(
+                                            AudioManager.STREAM_MUSIC,
+                                            newVolume.toInt(),
+                                            0,
+                                        )
+                                    }
+                                },
+                            )
+                            Text(
+                                text = stringResource(R.string.volume),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MxMutedText,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            NowPlayingActionButton(
+                                icon = NextIcons.Tune,
+                                label = stringResource(R.string.pitch),
+                                onClick = { showSoundSheet = true },
+                            )
+                            NowPlayingActionButton(
+                                icon = NextIcons.Effects,
+                                label = stringResource(R.string.audio_effects),
+                                onClick = { showFxEffectsSheet = true },
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            LedVolumeKnob(
+                                volumeFraction = ((audioFxState.volumeBoostPercent - 100) / 100f)
+                                    .coerceIn(0f, 1f),
+                                onVolumeFractionChange = { fraction ->
+                                    onSetVolumeBoost((100f + fraction * 100f).roundToInt())
+                                },
+                                centerLabel = "${audioFxState.volumeBoostPercent}%",
+                            )
+                            Text(
+                                text = stringResource(R.string.volume_boost),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MxMutedText,
+                            )
+                        }
+                    }
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1119,68 +1181,6 @@ fun MusicMiniPlayerBar(
                             style = MaterialTheme.typography.labelSmall,
                             color = MxMutedText,
                         )
-                    }
-                }
-
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            LedVolumeKnob(
-                                volumeFraction = if (maxVolume > 0) {
-                                    volumeLevel / maxVolume.toFloat()
-                                } else {
-                                    0f
-                                },
-                                onVolumeFractionChange = { fraction ->
-                                    val newVolume = (fraction * maxVolume.toFloat())
-                                        .coerceIn(0f, maxVolume.toFloat())
-                                    if (newVolume != volumeLevel) {
-                                        volumeLevel = newVolume
-                                        sheetAudioManager.setStreamVolume(
-                                            AudioManager.STREAM_MUSIC,
-                                            newVolume.toInt(),
-                                            0,
-                                        )
-                                    }
-                                },
-                            )
-                            Text(
-                                text = stringResource(R.string.volume),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MxMutedText,
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            NowPlayingActionButton(
-                                icon = NextIcons.Tune,
-                                label = stringResource(R.string.pitch),
-                                onClick = { showSoundSheet = true },
-                            )
-                            NowPlayingActionButton(
-                                icon = NextIcons.Effects,
-                                label = stringResource(R.string.audio_effects),
-                                onClick = { showFxEffectsSheet = true },
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            LedVolumeKnob(
-                                volumeFraction = ((audioFxState.volumeBoostPercent - 100) / 100f)
-                                    .coerceIn(0f, 1f),
-                                onVolumeFractionChange = { fraction ->
-                                    onSetVolumeBoost((100f + fraction * 100f).roundToInt())
-                                },
-                                centerLabel = "${audioFxState.volumeBoostPercent}%",
-                            )
-                            Text(
-                                text = stringResource(R.string.volume_boost),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MxMutedText,
-                            )
-                        }
                     }
                 }
 
@@ -3397,7 +3397,7 @@ private fun LedVolumeKnob(
     volumeFraction: Float,
     onVolumeFractionChange: (Float) -> Unit,
     centerLabel: String? = null,
-    knobSize: Dp = 92.dp,
+    knobSize: Dp = 100.dp,
 ) {
     val fraction = volumeFraction.coerceIn(0f, 1f)
     Box(
