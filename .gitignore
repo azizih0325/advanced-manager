@@ -10,3 +10,5 @@
 *.iml
 /app/libs/rclone-gomobile.aar
 gha-creds-*.json
+/keystore/
+*.jks
