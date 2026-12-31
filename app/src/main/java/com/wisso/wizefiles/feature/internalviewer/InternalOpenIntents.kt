@@ -29,8 +29,8 @@ import java.io.File
  * extra). Audio goes to the MXPro music engine on its own tab instead of
  * the video surface. Both are wrapped in [MediaPlaybackGateActivity] so a
  * first install asks for media access before playing, while an already
- * granted permission plays immediately. Images have no internal viewer
- * anymore and return null so callers fall back to an external gallery app.
+ * granted permission plays immediately. Images open in the internal
+ * gallery viewer, paging through the image siblings in the folder.
  */
 object InternalOpenIntents {
     fun create(context: Context, current: FileItem, siblings: List<FileItem>): Intent? =
@@ -51,7 +51,19 @@ object InternalOpenIntents {
                     audioSiblings.map { it.path },
                 )
             }
-            InternalOpenPolicy.Target.IMAGE_PREVIEW -> null
+            InternalOpenPolicy.Target.IMAGE_PREVIEW -> {
+                val imageSiblings = siblings.filter { sibling ->
+                    InternalOpenPolicy.targetAfterExtraction(
+                        sibling.mimeType,
+                        sibling.path.name,
+                    ) == InternalOpenPolicy.Target.IMAGE_PREVIEW
+                }
+                imageIntent(
+                    context,
+                    current.path,
+                    imageSiblings.map { it.path },
+                )
+            }
             InternalOpenPolicy.Target.PDF_VIEWER ->
                 PdfViewerIntents.create(context, current)
             InternalOpenPolicy.Target.EBOOK_VIEWER ->
@@ -71,6 +83,9 @@ object InternalOpenIntents {
 
             InternalOpenPolicy.Target.AUDIO_PLAYER ->
                 musicIntent(context, path, mimeType, listOf(path))
+
+            InternalOpenPolicy.Target.IMAGE_PREVIEW ->
+                imageIntent(context, path, listOf(path))
 
             else -> null
         }
@@ -124,6 +139,23 @@ object InternalOpenIntents {
             }
         }
         return MediaPlaybackGateActivity.createIntent(context, target, isAudio = false)
+    }
+
+    private fun imageIntent(
+        context: Context,
+        path: AppPath,
+        siblings: List<AppPath>
+    ): Intent? {
+        Logger.init(context)
+        val currentUri = localFileUriOrNull(path) ?: return null
+        val uris = siblings.mapNotNull { localFileUriOrNull(it) }.distinct()
+        val allUris = if (currentUri in uris) uris else uris + currentUri
+        val index = allUris.indexOf(currentUri)
+        Logger.logInfo(
+            "OpenIntent",
+            "imageIntent uris=${allUris.size} index=$index path=${path.name}",
+        )
+        return ImageViewerActivity.createIntent(context, allUris, index)
     }
 
     private fun musicIntent(
