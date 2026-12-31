@@ -103,7 +103,8 @@ import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.components.tvFocusRing
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
-import dev.anilbeesetti.nextplayer.feature.more.navigation.MoreRoute
+import dev.anilbeesetti.nextplayer.feature.more.navigation.HistoryRoute
+import dev.anilbeesetti.nextplayer.settings.navigation.SettingsRoute
 import dev.anilbeesetti.nextplayer.feature.music.MusicRoute
 import dev.anilbeesetti.nextplayer.feature.videopicker.navigation.MediaPickerRoute
 
@@ -129,10 +130,15 @@ enum class TopLevelDestination(
         R.string.music,
         TopLevelFabKey.MUSIC,
     ),
-    MORE(
-        MoreRoute,
-        NextIcons.Tools,
-        R.string.tools,
+    SETTINGS(
+        SettingsRoute,
+        NextIcons.Settings,
+        R.string.settings,
+    ),
+    HISTORY(
+        HistoryRoute,
+        NextIcons.History,
+        R.string.history,
     ),
 }
 

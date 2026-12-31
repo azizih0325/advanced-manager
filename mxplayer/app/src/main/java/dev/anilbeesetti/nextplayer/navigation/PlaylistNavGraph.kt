@@ -57,12 +57,12 @@ fun EntryProviderScope<NavKey>.playlistNavGraph(
 }
 
 internal fun TopLevelNavState.openPlaylist(playlistId: Long) {
-    val moreStack = backStacks.getValue(key = TopLevelDestination.MORE.route)
-    moreStack.clear()
-    moreStack.add(element = TopLevelDestination.MORE.route)
-    moreStack.add(element = PlaylistListRoute)
-    moreStack.add(element = PlaylistDetailRoute(playlistId = playlistId))
-    switchTo(route = TopLevelDestination.MORE.route)
+    val musicStack = backStacks.getValue(key = TopLevelDestination.MUSIC.route)
+    musicStack.clear()
+    musicStack.add(element = TopLevelDestination.MUSIC.route)
+    musicStack.add(element = PlaylistListRoute)
+    musicStack.add(element = PlaylistDetailRoute(playlistId = playlistId))
+    switchTo(route = TopLevelDestination.MUSIC.route)
 }
 
 internal fun Context.startPlaylistPlayback(playlistId: Long, startUri: Uri) {

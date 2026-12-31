@@ -198,7 +198,10 @@ class MainActivity : FragmentActivity() {
 
                     val mediaStack = navState.backStacks.getValue(TopLevelDestination.MEDIA.route)
                     val musicStack = navState.backStacks.getValue(TopLevelDestination.MUSIC.route)
-                    val moreStack = navState.backStacks.getValue(TopLevelDestination.MORE.route)
+                    val settingsStack =
+                        navState.backStacks.getValue(TopLevelDestination.SETTINGS.route)
+                    val historyStack =
+                        navState.backStacks.getValue(TopLevelDestination.HISTORY.route)
 
                     val provider = entryProvider {
                         mediaNavGraph(
@@ -236,11 +239,11 @@ class MainActivity : FragmentActivity() {
                         )
                         playlistNavGraph(
                             context = this@MainActivity,
-                            backStack = moreStack,
+                            backStack = musicStack,
                         )
                         moreNavGraph(
                             context = this@MainActivity,
-                            backStack = moreStack,
+                            backStack = historyStack,
                         )
                         settingsNavGraph(backStack = navState.currentStack)
                     }
