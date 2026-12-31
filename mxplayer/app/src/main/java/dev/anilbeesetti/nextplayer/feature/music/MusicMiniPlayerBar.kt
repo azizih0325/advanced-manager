@@ -688,6 +688,74 @@ fun MusicMiniPlayerBar(
                             )
                             .clip(if (vinylMode) CircleShape else RoundedCornerShape(24.dp))
                             .background(MxCardSurface)
+                            .pointerInput(maxVolume) {
+                                // Horizontal swipe on the artwork
+                                // (above the track name, full width):
+                                // right raises the volume, left lowers
+                                // it. Initial pass + axis lock, so taps
+                                // (vinyl toggle) and vertical sheet
+                                // drags keep working.
+                                awaitPointerEventScope {
+                                    val touchSlopPx = viewConfiguration.touchSlop
+                                    while (true) {
+                                        val downEvent =
+                                            awaitPointerEvent(PointerEventPass.Initial)
+                                        val down = downEvent.changes.firstOrNull {
+                                            it.changedToDownIgnoreConsumed()
+                                        } ?: continue
+                                        val startX = down.position.x
+                                        val startY = down.position.y
+                                        val startVolume = sheetAudioManager
+                                            .getStreamVolume(AudioManager.STREAM_MUSIC)
+                                            .toFloat()
+                                            .also { volumeLevel = it }
+                                        var directionDecided = false
+                                        var horizontalVolumeDrag = false
+                                        while (true) {
+                                            val event =
+                                                awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes
+                                                .firstOrNull { it.id == down.id }
+                                                ?: event.changes.firstOrNull()
+                                                ?: break
+                                            val dxTotal = change.position.x - startX
+                                            val dyTotal = change.position.y - startY
+                                            if (!directionDecided) {
+                                                if (abs(dxTotal) > touchSlopPx &&
+                                                    abs(dxTotal) > abs(dyTotal)
+                                                ) {
+                                                    directionDecided = true
+                                                    horizontalVolumeDrag = true
+                                                    Logger.logInfo(
+                                                        "VolumeGesture",
+                                                        "cover horizontal volume drag start",
+                                                    )
+                                                } else if (abs(dyTotal) > touchSlopPx) {
+                                                    directionDecided = true
+                                                }
+                                            }
+                                            if (horizontalVolumeDrag) {
+                                                change.consume()
+                                                val rangePx =
+                                                    200.dp.toPx().coerceAtLeast(1f)
+                                                val newVolume = (startVolume +
+                                                    dxTotal * maxVolume.toFloat() / rangePx)
+                                                    .coerceIn(0f, maxVolume.toFloat())
+                                                if (newVolume != volumeLevel) {
+                                                    volumeLevel = newVolume
+                                                    volumeShowTick++
+                                                    sheetAudioManager.setStreamVolume(
+                                                        AudioManager.STREAM_MUSIC,
+                                                        newVolume.toInt(),
+                                                        0,
+                                                    )
+                                                }
+                                            }
+                                            if (!change.pressed) break
+                                        }
+                                    }
+                                }
+                            }
                             .clickable {
                                 onUpdatePlayerPreferences { preferences ->
                                     preferences.copy(
@@ -987,6 +1055,10 @@ fun MusicMiniPlayerBar(
                                             ) {
                                                 directionDecided = true
                                                 verticalVolumeDrag = true
+                                                Logger.logInfo(
+                                                    "VolumeGesture",
+                                                    "seekbar vertical volume drag start",
+                                                )
                                             } else if (abs(dxTotal) > touchSlopPx) {
                                                 directionDecided = true
                                             }
