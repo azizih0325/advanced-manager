@@ -31,6 +31,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.Dialog
 import dev.anilbeesetti.nextplayer.core.model.AudioFxEffect
@@ -1129,6 +1130,7 @@ fun MusicMiniPlayerBar(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             LedVolumeKnob(
+                                knobSize = 80.dp,
                                 volumeFraction = if (maxVolume > 0) {
                                     volumeLevel / maxVolume.toFloat()
                                 } else {
@@ -1153,7 +1155,7 @@ fun MusicMiniPlayerBar(
                                 color = MxMutedText,
                             )
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             NowPlayingActionButton(
                                 icon = NextIcons.Tune,
                                 label = stringResource(R.string.pitch),
@@ -1167,6 +1169,7 @@ fun MusicMiniPlayerBar(
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             LedVolumeKnob(
+                                knobSize = 80.dp,
                                 volumeFraction = ((audioFxState.volumeBoostPercent - 100) / 100f)
                                     .coerceIn(0f, 1f),
                                 onVolumeFractionChange = { fraction ->
@@ -3396,11 +3399,12 @@ private fun LedVolumeKnob(
     volumeFraction: Float,
     onVolumeFractionChange: (Float) -> Unit,
     centerLabel: String? = null,
+    knobSize: Dp = 92.dp,
 ) {
     val fraction = volumeFraction.coerceIn(0f, 1f)
     Box(
         modifier = Modifier
-            .size(92.dp)
+            .size(knobSize)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     val slopPx = viewConfiguration.touchSlop
