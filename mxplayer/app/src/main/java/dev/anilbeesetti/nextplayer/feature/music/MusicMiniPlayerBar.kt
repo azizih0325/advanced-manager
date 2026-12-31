@@ -26,7 +26,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
-import androidx.compose.ui.input.pointer.changedToUpOrCanceled
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
 import androidx.compose.ui.platform.LocalContext
@@ -1009,7 +1008,7 @@ fun MusicMiniPlayerBar(
                                                 )
                                             }
                                         }
-                                        if (change.changedToUpOrCanceled()) break
+                                        if (!change.pressed) break
                                     }
                                 }
                             }
