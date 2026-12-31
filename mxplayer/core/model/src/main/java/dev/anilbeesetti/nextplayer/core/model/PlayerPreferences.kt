@@ -49,6 +49,7 @@ data class PlayerPreferences(
     val pauseOnHeadsetDisconnect: Boolean = true,
     val requireAudioFocus: Boolean = true,
     val showSystemVolumePanel: Boolean = true,
+    val playerSkin: PlayerSkin? = null,
     val enableVolumeBoost: Boolean = false,
     val volumeBoostPercent: Int = 100,
     val shakeToSkipEnabled: Boolean = false,

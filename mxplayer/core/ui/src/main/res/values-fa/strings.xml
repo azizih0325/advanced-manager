@@ -755,4 +755,15 @@
         <item quantity="one">%d آهنگ انتخاب‌شده به سطل زباله منتقل شود؟</item>
         <item quantity="other">%d آهنگ انتخاب‌شده به سطل زباله منتقل شود؟</item>
     </plurals>
+    <string name="player_skin">پوسته پلیر</string>
+    <string name="player_skin_mx_classic">MX کلاسیک</string>
+    <string name="player_skin_mx_music">MX موزیک</string>
+    <string name="player_skin_spotify">اسپاتیفای</string>
+    <string name="player_skin_poweramp">پاورامپ</string>
+    <string name="player_skin_samsung_music">موزیک سامسونگ</string>
+    <string name="player_skin_apple_music">اپل موزیک</string>
+    <string name="player_skin_yt_music">یوتیوب موزیک</string>
+    <string name="player_skin_vlc">VLC</string>
+    <string name="player_skin_aimp">AIMP</string>
+    <string name="player_skin_music_pro">Music Player Pro</string>
 </resources>

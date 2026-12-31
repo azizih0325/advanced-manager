@@ -840,4 +840,15 @@
     <string name="about_gplv3_title">Open Source • GPLv3 License</string>
     <string name="about_gplv3_description">MXPro is built on open-source software licensed under the GNU General Public License v3.0 (GPLv3), powered by Jetpack Media3 &amp; FFmpeg. Full source code is publicly available.</string>
     <string name="about_source_repository">View Source Repository</string>
+    <string name="player_skin">Player skin</string>
+    <string name="player_skin_mx_classic">MX Classic</string>
+    <string name="player_skin_mx_music">MX Music</string>
+    <string name="player_skin_spotify">Spotify</string>
+    <string name="player_skin_poweramp">Poweramp</string>
+    <string name="player_skin_samsung_music">Samsung Music</string>
+    <string name="player_skin_apple_music">Apple Music</string>
+    <string name="player_skin_yt_music">YouTube Music</string>
+    <string name="player_skin_vlc">VLC</string>
+    <string name="player_skin_aimp">AIMP</string>
+    <string name="player_skin_music_pro">Music Player Pro</string>
 </resources>

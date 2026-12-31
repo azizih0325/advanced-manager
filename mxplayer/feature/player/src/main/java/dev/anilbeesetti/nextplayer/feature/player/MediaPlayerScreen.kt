@@ -190,6 +190,7 @@ internal fun MediaPlayerContent(
         if (pictureInPictureState != null) {
             PlayerContentFrame(
                 player = surfacePlayer ?: player,
+                playerSkin = playerPreferences.playerSkin,
                 pictureInPictureState = pictureInPictureState,
                 videoZoomAndContentScaleState = videoZoomAndContentScaleState,
                 videoVisible = api?.videoVisible ?: true,

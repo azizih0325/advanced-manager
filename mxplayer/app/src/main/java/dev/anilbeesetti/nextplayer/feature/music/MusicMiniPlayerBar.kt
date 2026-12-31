@@ -138,9 +138,11 @@ import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackState
 import dev.anilbeesetti.nextplayer.core.model.AudioRepeatMode
 import dev.anilbeesetti.nextplayer.core.model.AudioTrack
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
+import dev.anilbeesetti.nextplayer.core.model.PlayerSkin
 import dev.anilbeesetti.nextplayer.core.model.SleepTimerMode
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
+import dev.anilbeesetti.nextplayer.core.ui.theme.PlayerSkinSceneBackground
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxAmoledBlack
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxCardSurface
 import dev.anilbeesetti.nextplayer.core.ui.theme.MxElevatedCard
@@ -189,6 +191,7 @@ fun MusicMiniPlayerBar(
     var showFxEffectsSheet by rememberSaveable { mutableStateOf(false) }
     var showSoundSheet by rememberSaveable { mutableStateOf(false) }
     var showEffectsDialog by rememberSaveable { mutableStateOf(false) }
+    var showSkinDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showAddPlaylistSheet by rememberSaveable { mutableStateOf(false) }
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
@@ -397,6 +400,12 @@ fun MusicMiniPlayerBar(
             modifier = Modifier.fillMaxHeight(),
         ) {
           Box(modifier = Modifier.fillMaxSize()) {
+            playerPreferences.playerSkin?.let { skin ->
+                PlayerSkinSceneBackground(
+                    skin = skin,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             NowPlayingBackdrop(
                 artUri = track.albumArtUriString,
                 accent = accentColors.first,
@@ -482,6 +491,19 @@ fun MusicMiniPlayerBar(
                                 onClick = {
                                     showMenu = false
                                     showEffectsDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_skin)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = NextIcons.Style,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showSkinDialog = true
                                 },
                             )
                             DropdownMenuItem(
@@ -1213,6 +1235,19 @@ fun MusicMiniPlayerBar(
             playerPreferences = playerPreferences,
             onUpdatePlayerPreferences = onUpdatePlayerPreferences,
             onDismiss = { showEffectsDialog = false },
+        )
+    }
+
+    if (showSkinDialog) {
+        PlayerSkinDialog(
+            selectedSkin = playerPreferences.playerSkin,
+            onSelect = { skin ->
+                onUpdatePlayerPreferences { preferences ->
+                    preferences.copy(playerSkin = skin)
+                }
+                showSkinDialog = false
+            },
+            onDismiss = { showSkinDialog = false },
         )
     }
 
@@ -2657,6 +2692,124 @@ private fun NowPlayingEffectsDialog(
             }
         },
     )
+}
+
+@Composable
+private fun PlayerSkinDialog(
+    selectedSkin: PlayerSkin?,
+    onSelect: (PlayerSkin) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MxCardSurface,
+        title = {
+            Text(
+                text = stringResource(R.string.player_skin),
+                color = Color.White,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PlayerSkin.entries.chunked(2).forEach { rowSkins ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        rowSkins.forEach { skin ->
+                            PlayerSkinOptionCard(
+                                skin = skin,
+                                selected = skin == selectedSkin,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onSelect(skin) },
+                            )
+                        }
+                        if (rowSkins.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.okay))
+            }
+        },
+    )
+}
+
+@Composable
+private fun PlayerSkinOptionCard(
+    skin: PlayerSkin,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .clip(RoundedCornerShape(12.dp)),
+        ) {
+            PlayerSkinSceneBackground(
+                skin = skin,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(skin.skinColorScheme().background.copy(alpha = 0.55f)),
+            )
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NextIcons.Check,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp),
+                    )
+                }
+            }
+        }
+        Text(
+            text = stringResource(playerSkinLabelRes(skin)),
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                Color.White
+            },
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 2,
+        )
+    }
+}
+
+private fun playerSkinLabelRes(skin: PlayerSkin): Int = when (skin) {
+    PlayerSkin.MX_CLASSIC -> R.string.player_skin_mx_classic
+    PlayerSkin.MX_MUSIC -> R.string.player_skin_mx_music
+    PlayerSkin.SPOTIFY -> R.string.player_skin_spotify
+    PlayerSkin.POWERAMP -> R.string.player_skin_poweramp
+    PlayerSkin.SAMSUNG_MUSIC -> R.string.player_skin_samsung_music
+    PlayerSkin.APPLE_MUSIC -> R.string.player_skin_apple_music
+    PlayerSkin.YT_MUSIC -> R.string.player_skin_yt_music
+    PlayerSkin.VLC -> R.string.player_skin_vlc
+    PlayerSkin.AIMP -> R.string.player_skin_aimp
+    PlayerSkin.MUSIC_PLAYER_PRO -> R.string.player_skin_music_pro
 }
 
 @Composable
