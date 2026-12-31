@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.app.BaseThemedActivity
 import com.wisso.wizefiles.feature.internalviewer.MediaPermissionPolicy
+import androidx.core.content.IntentCompat
 import dev.anilbeesetti.nextplayer.core.common.Logger
 import com.wisso.wizefiles.util.getParcelableExtraSafe
 
@@ -32,7 +33,14 @@ class MediaPlaybackGateActivity : BaseThemedActivity() {
         super.onCreate(savedInstanceState)
         Logger.init(this)
         val target = intent.getParcelableExtraSafe<Intent>(EXTRA_TARGET)
+            ?: IntentCompat.getParcelableExtra(intent, EXTRA_TARGET, Intent::class.java)
+        Logger.logInfo(
+            "OpenIntent",
+            "gate created targetPresent=${target != null} " +
+                "component=${target?.component} data=${target?.data}",
+        )
         if (target == null) {
+            Logger.logError("OpenIntent", "gate finished: target extra missing")
             finish()
             return
         }
@@ -65,6 +73,7 @@ class MediaPlaybackGateActivity : BaseThemedActivity() {
                 "results=${grantResults.toList()}",
         )
         val target = intent.getParcelableExtraSafe<Intent>(EXTRA_TARGET)
+            ?: IntentCompat.getParcelableExtra(intent, EXTRA_TARGET, Intent::class.java)
         if (requestCode == REQUEST_MEDIA_PERMISSION &&
             target != null &&
             grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED

@@ -7,6 +7,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import dev.anilbeesetti.nextplayer.core.common.Logger
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -248,9 +249,22 @@ fun Context.showToast(text: CharSequence, duration: Int = Toast.LENGTH_SHORT) {
 }
 
 fun Context.startActivitySafe(intent: Intent, options: Bundle? = null) {
+    Logger.init(this)
     try {
         startActivity(intent, options)
     } catch (e: ActivityNotFoundException) {
+        Logger.logError(
+            "OpenIntent",
+            "startActivitySafe not found component=${intent.component} " +
+                "data=${intent.data}: ${e.message}",
+        )
+        showToast(R.string.activity_not_found)
+    } catch (e: Exception) {
+        Logger.logError(
+            "OpenIntent",
+            "startActivitySafe failed component=${intent.component} " +
+                "data=${intent.data}: ${e.message}",
+        )
         showToast(R.string.activity_not_found)
     }
 }

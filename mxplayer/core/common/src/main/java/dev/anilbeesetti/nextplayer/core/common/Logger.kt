@@ -30,8 +30,12 @@ object Logger {
     private const val maxLogBytes = 2_000_000L
     private const val downloadsFileName = "wize-debug.log"
     private const val exportsEveryAppends = 25
+    private const val EXPORT_INTERVAL_MS = 1_000L
 
     private var appendsSinceExport = 0
+
+    @Volatile
+    private var lastExportAtMs = 0L
 
     private val exportExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "wize-log-export").apply { isDaemon = true }
@@ -61,8 +65,14 @@ object Logger {
                 file.appendText("${timeFormat.format(Date())} $level/$tag: $message\n")
             }
             appendsSinceExport++
-            shouldExport = level == "E" || appendsSinceExport >= exportsEveryAppends
-            if (shouldExport) appendsSinceExport = 0
+            val nowMs = System.currentTimeMillis()
+            shouldExport = level == "E" ||
+                appendsSinceExport >= exportsEveryAppends ||
+                nowMs - lastExportAtMs >= EXPORT_INTERVAL_MS
+            if (shouldExport) {
+                appendsSinceExport = 0
+                lastExportAtMs = nowMs
+            }
         }
         if (shouldExport) exportToDownloads()
     }

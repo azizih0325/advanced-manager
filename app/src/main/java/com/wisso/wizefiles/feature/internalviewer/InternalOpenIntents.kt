@@ -95,6 +95,18 @@ object InternalOpenIntents {
             "videoIntent uri=$uri siblings=${siblings.size} mime=${mimeType.value}",
         )
         val playlist = siblings.mapNotNull { localFileUriOrNull(it) }
+        // Huge folders would blow the binder transaction limit with every
+        // sibling URI nested inside the gate intent. Beyond the cap, omit
+        // the explicit playlist and let the player derive the folder queue
+        // from MediaStore (or play the single file).
+        val intentPlaylist = playlist.takeIf { it.size <= MAX_INTENT_PLAYLIST_SIZE }
+        if (intentPlaylist == null) {
+            Logger.logInfo(
+                "OpenIntent",
+                "videoIntent playlist omitted size=${playlist.size} " +
+                    "(>$MAX_INTENT_PLAYLIST_SIZE siblings)",
+            )
+        }
         val target = Intent(context, PlayerActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = uri
@@ -102,11 +114,13 @@ object InternalOpenIntents {
                 type = mimeType.value
             }
             // MXPro PlayerActivity playlist contract (PlayerApi.API_PLAYLIST).
-            putExtra(EXTRA_VIDEO_LIST_IS_EXPLICIT, true)
-            putParcelableArrayListExtra(
-                EXTRA_VIDEO_LIST,
-                ArrayList(if (playlist.isEmpty()) listOf(uri) else playlist)
-            )
+            if (intentPlaylist != null) {
+                putExtra(EXTRA_VIDEO_LIST_IS_EXPLICIT, true)
+                putParcelableArrayListExtra(
+                    EXTRA_VIDEO_LIST,
+                    ArrayList(if (intentPlaylist.isEmpty()) listOf(uri) else intentPlaylist),
+                )
+            }
         }
         return MediaPlaybackGateActivity.createIntent(context, target, isAudio = false)
     }
@@ -142,6 +156,7 @@ object InternalOpenIntents {
         return Uri.fromFile(File(filePath))
     }
 
+    private const val MAX_INTENT_PLAYLIST_SIZE = 200
     private const val EXTRA_VIDEO_LIST = "video_list"
     private const val EXTRA_VIDEO_LIST_IS_EXPLICIT = "video_list_is_explicit"
 }
