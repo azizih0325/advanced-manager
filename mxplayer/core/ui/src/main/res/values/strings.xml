@@ -288,7 +288,7 @@
     <string name="now_playing_title_glow">Glowing track title</string>
     <string name="now_playing_artwork_transition">Artwork change animation</string>
     <string name="equalizer">Equalizer</string>
-    <string name="audio_effects">Audio effects</string>
+    <string name="audio_effects">Effect</string>
     <string name="sound_settings">Sound &amp; speed</string>
     <string name="effect_default">Default</string>
     <string name="effect_tube">Electronic tube</string>

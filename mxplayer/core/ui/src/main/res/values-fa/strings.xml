@@ -221,7 +221,7 @@
     <string name="now_playing_title_glow">درخشش عنوان آهنگ</string>
     <string name="now_playing_artwork_transition">انیمیشن تعویض کاور</string>
     <string name="equalizer">اکولایزر</string>
-    <string name="audio_effects">افکت‌های صوتی</string>
+    <string name="audio_effects">افکت</string>
     <string name="sound_settings">صدا و سرعت</string>
     <string name="effect_default">پیش‌فرض</string>
     <string name="effect_tube">الکترونیک لوله‌ای</string>

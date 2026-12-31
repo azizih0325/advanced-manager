@@ -1130,7 +1130,6 @@ fun MusicMiniPlayerBar(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             LedVolumeKnob(
-                                knobSize = 80.dp,
                                 volumeFraction = if (maxVolume > 0) {
                                     volumeLevel / maxVolume.toFloat()
                                 } else {
@@ -1169,7 +1168,6 @@ fun MusicMiniPlayerBar(
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             LedVolumeKnob(
-                                knobSize = 80.dp,
                                 volumeFraction = ((audioFxState.volumeBoostPercent - 100) / 100f)
                                     .coerceIn(0f, 1f),
                                 onVolumeFractionChange = { fraction ->
