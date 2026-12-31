@@ -195,8 +195,14 @@ fun MusicMiniPlayerBar(
     playerPreferences: PlayerPreferences = PlayerPreferences(),
     onUpdatePlayerPreferences: ((PlayerPreferences) -> PlayerPreferences) -> Unit = {},
     modifier: Modifier = Modifier,
+    openNowPlaying: Boolean = false,
 ) {
     var showNowPlayingSheet by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openNowPlaying) {
+        if (openNowPlaying) {
+            showNowPlayingSheet = true
+        }
+    }
     var showSleepTimerSheet by rememberSaveable { mutableStateOf(false) }
     var showQueueSheet by rememberSaveable { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }

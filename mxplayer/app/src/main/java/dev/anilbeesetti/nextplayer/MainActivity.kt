@@ -96,6 +96,12 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MainActivity : FragmentActivity() {
 
+    companion object {
+        /** Set when the media notification is tapped during music playback. */
+        const val EXTRA_OPEN_NOW_PLAYING =
+            "dev.anilbeesetti.nextplayer.EXTRA_OPEN_NOW_PLAYING"
+    }
+
     private val mediaOperationsService: MediaOperationsService by inject()
 
     private val systemService: SystemService by inject()
@@ -105,6 +111,8 @@ class MainActivity : FragmentActivity() {
     private var pendingPlaylistId by mutableStateOf<Long?>(value = null)
 
     private var pendingMusicRequest by mutableStateOf<MusicPlaybackContract.Request?>(value = null)
+
+    private var pendingOpenNowPlaying by mutableStateOf(value = false)
     private var darkSystemBars = true
 
     override fun onNewIntent(intent: Intent) {
@@ -112,6 +120,7 @@ class MainActivity : FragmentActivity() {
         setIntent(intent)
         pendingPlaylistId = PlaylistShortcut.playlistId(intent = intent)
         pendingMusicRequest = MusicPlaybackContract.parse(intent = intent)
+        pendingOpenNowPlaying = intent.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false)
     }
 
     @OptIn(ExperimentalPermissionsApi::class)
@@ -120,6 +129,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             pendingPlaylistId = PlaylistShortcut.playlistId(intent = intent)
             pendingMusicRequest = MusicPlaybackContract.parse(intent = intent)
+            pendingOpenNowPlaying = intent.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false)
         }
         systemService.initialize(activity = this@MainActivity)
         mediaOperationsService.initialize(activity = this@MainActivity)
@@ -297,6 +307,7 @@ class MainActivity : FragmentActivity() {
                                 audioSessionId = musicAudioSessionId,
                                 playerPreferences = playerPreferences,
                                 onUpdatePlayerPreferences = viewModel::updatePlayerPreferences,
+                                openNowPlaying = pendingOpenNowPlaying,
                             )
                         },
                     ) { layoutPaddingValues ->

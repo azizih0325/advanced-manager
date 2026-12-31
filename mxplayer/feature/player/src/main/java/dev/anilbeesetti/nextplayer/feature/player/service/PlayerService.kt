@@ -178,6 +178,14 @@ class PlayerService : MediaLibraryService() {
         @Volatile
         var activeInstance: PlayerService? = null
             private set
+
+        /**
+         * Whether the player's current item belongs to music playback.
+         * Updated on every media-item transition; read by
+         * MediaSessionTapRouterActivity to route notification taps.
+         */
+        @Volatile
+        var activePlaybackIsMusic: Boolean = false
     }
     private val musicAudioFxController = MusicAudioEffectsController()
     private var currentVolumeGain: Int = 0
@@ -324,6 +332,7 @@ class PlayerService : MediaLibraryService() {
                 mediaItem,
                 reason,
             )
+            activePlaybackIsMusic = mediaItem?.isMusicItem == true
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
             val sourceReload =
                 mediaItem?.mediaId == pendingSourceReloadId && pendingSourceReloadId != null
@@ -1819,13 +1828,16 @@ class PlayerService : MediaLibraryService() {
                         false,
                     ),
                 )
+                // Route notification taps by playback kind (see
+                // MediaSessionTapRouterActivity): music opens the
+                // music page, video opens the video player.
                 setSessionActivity(
                     PendingIntent.getActivity(
                         this@PlayerService,
                         0,
                         Intent(
                             this@PlayerService,
-                            PlayerActivity::class.java,
+                            MediaSessionTapRouterActivity::class.java,
                         ),
                         PendingIntent.FLAG_IMMUTABLE,
                     ),
