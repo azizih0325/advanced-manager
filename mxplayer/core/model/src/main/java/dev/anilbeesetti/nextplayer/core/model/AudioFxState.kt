@@ -22,7 +22,9 @@ enum class AudioFxEffect {
 data class AudioFxState(
     val eqEnabled: Boolean = false,
     val eqBandsDb: List<Float> = DEFAULT_EQ_BANDS,
+    val eqPreampDb: Float = 0f,
     val bassBoost: Int = 0,
+    val trebleBoost: Int = 0,
     val effect: AudioFxEffect = AudioFxEffect.NONE,
     val volumeBoostPercent: Int = 100,
     val playbackSpeed: Float = 1f,

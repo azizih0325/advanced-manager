@@ -75,6 +75,8 @@ enum class CustomCommands(val customAction: String) {
         const val MUSIC_FX_EQ_BANDS_KEY = "music_fx_eq_bands"
         const val MUSIC_FX_BASS_KEY = "music_fx_bass"
         const val MUSIC_FX_EFFECT_KEY = "music_fx_effect"
+        const val MUSIC_FX_PREAMP_KEY = "music_fx_preamp"
+        const val MUSIC_FX_TREBLE_KEY = "music_fx_treble"
     }
 }
 
@@ -329,6 +331,8 @@ suspend fun MediaController.setMusicAudioFx(audioFxState: AudioFxState): Boolean
             audioFxState.eqBandsDb.toFloatArray(),
         )
         putInt(CustomCommands.MUSIC_FX_BASS_KEY, audioFxState.bassBoost)
+        putFloat(CustomCommands.MUSIC_FX_PREAMP_KEY, audioFxState.eqPreampDb)
+        putInt(CustomCommands.MUSIC_FX_TREBLE_KEY, audioFxState.trebleBoost)
         putString(CustomCommands.MUSIC_FX_EFFECT_KEY, audioFxState.effect.name)
     }
     return sendCustomCommand(
@@ -344,6 +348,8 @@ internal fun Bundle.toAudioFxState(): AudioFxState = AudioFxState(
         ?.takeIf { it.isNotEmpty() }
         ?: AudioFxState.DEFAULT_EQ_BANDS,
     bassBoost = getInt(CustomCommands.MUSIC_FX_BASS_KEY),
+    eqPreampDb = getFloat(CustomCommands.MUSIC_FX_PREAMP_KEY),
+    trebleBoost = getInt(CustomCommands.MUSIC_FX_TREBLE_KEY),
     effect = AudioFxEffect.entries.find {
         it.name == getString(CustomCommands.MUSIC_FX_EFFECT_KEY)
     } ?: AudioFxEffect.NONE,

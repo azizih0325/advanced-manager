@@ -121,6 +121,8 @@ class MusicAudioEffectsController {
 
     private fun apply(fxState: AudioFxState) {
         val resolved = resolve(fxState)
+        val preampDb = if (fxState.eqEnabled) fxState.eqPreampDb else 0f
+        val trebleDb = if (fxState.eqEnabled) fxState.trebleBoost / 100f * 12f else 0f
         val eqActive = fxState.eqEnabled || fxState.effect != AudioFxEffect.NONE
 
         equalizer?.let { eq ->
@@ -138,7 +140,11 @@ class MusicAudioEffectsController {
                             (band * resolved.bandsDb.lastIndex / (deviceBands - 1))
                                 .coerceIn(0, resolved.bandsDb.lastIndex)
                         }
-                        val db = resolved.bandsDb.getOrElse(userBand) { 0f }
+                        val isTrebleBand =
+                            userBand >= resolved.bandsDb.lastIndex - 1
+                        val db = resolved.bandsDb.getOrElse(userBand) { 0f } +
+                            preampDb +
+                            if (isTrebleBand) trebleDb else 0f
                         val levelMb = (db * 100).toInt().coerceIn(minLevel, maxLevel)
                         eq.setBandLevel(band.toShort(), levelMb.toShort())
                     }

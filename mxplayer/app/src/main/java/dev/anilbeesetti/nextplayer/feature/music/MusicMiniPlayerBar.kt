@@ -81,6 +81,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
@@ -137,6 +138,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import dev.anilbeesetti.nextplayer.core.common.Logger
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import dev.anilbeesetti.nextplayer.core.common.Utils
 import dev.anilbeesetti.nextplayer.core.data.repository.MusicPlaybackState
 import dev.anilbeesetti.nextplayer.core.model.AudioRepeatMode
@@ -1212,6 +1216,12 @@ fun MusicMiniPlayerBar(
             audioFxState = audioFxState,
             onUpdate = onUpdateAudioFx,
             onDismiss = { showEqSheet = false },
+            audioSessionId = audioSessionId,
+            isPlaying = playbackState.isPlaying,
+            onOpenPresets = {
+                showEqSheet = false
+                showFxEffectsSheet = true
+            },
         )
     }
 
@@ -1681,14 +1691,32 @@ private fun NowPlayingActionButton(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun MusicEqualizerBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
     onDismiss: () -> Unit,
+    audioSessionId: Int,
+    isPlaying: Boolean,
+    onOpenPresets: () -> Unit,
 ) {
     val bandLabels = listOf(
-        "31Hz", "62Hz", "125Hz", "250Hz", "500Hz",
-        "1KHz", "2KHz", "4KHz", "8KHz", "16KHz",
+        "31", "62", "125", "250", "500",
+        "1K", "2K", "4K", "8K", "16K",
+    )
+    val sheetContext = LocalContext.current
+    val hasRecordAudioPermission = remember {
+        ContextCompat.checkSelfPermission(
+            sheetContext,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+    val spectrumLevels = rememberAudioLevels(
+        audioSessionId = audioSessionId,
+        isPlaying = isPlaying,
+        barCount = 48,
+        permissionGranted = hasRecordAudioPermission,
     )
 
     ModalBottomSheet(
@@ -1699,9 +1727,9 @@ private fun MusicEqualizerBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1721,32 +1749,51 @@ private fun MusicEqualizerBottomSheet(
                     },
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                bandLabels.forEachIndexed { index, label ->
-                    val bandDb = audioFxState.eqBandsDb.getOrElse(index) { 0f }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = "${bandDb.toInt()}dB",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            maxLines = 1,
-                        )
-                        Box(
-                            modifier = Modifier.size(
-                                width = 36.dp,
-                                height = 220.dp,
-                            ),
-                            contentAlignment = Alignment.Center,
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.width(46.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    PowerampBandSlider(
+                        valueDb = audioFxState.eqPreampDb,
+                        enabled = audioFxState.eqEnabled,
+                        onValueChange = { newValue ->
+                            onUpdate(audioFxState.copy(eqPreampDb = newValue))
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(168.dp),
+                    )
+                    Text(
+                        text = "Preamp",
+                        color = MxMutedText,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "${audioFxState.eqPreampDb.toInt()}",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    bandLabels.forEachIndexed { index, label ->
+                        val bandDb = audioFxState.eqBandsDb.getOrElse(index) { 0f }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Slider(
-                                value = bandDb,
+                            PowerampBandSlider(
+                                valueDb = bandDb,
+                                enabled = audioFxState.eqEnabled,
                                 onValueChange = { newValue ->
                                     val newBands =
                                         audioFxState.eqBandsDb.toMutableList().apply {
@@ -1754,51 +1801,362 @@ private fun MusicEqualizerBottomSheet(
                                         }
                                     onUpdate(audioFxState.copy(eqBandsDb = newBands))
                                 },
-                                enabled = audioFxState.eqEnabled,
-                                valueRange = AudioFxState.EQ_MIN_DB..AudioFxState.EQ_MAX_DB,
                                 modifier = Modifier
-                                    .width(220.dp)
-                                    .rotate(-90f),
+                                    .fillMaxWidth()
+                                    .height(168.dp),
+                            )
+                            Text(
+                                text = label,
+                                color = MxMutedText,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "${bandDb.toInt()}",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
                             )
                         }
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MxMutedText,
-                            maxLines = 1,
-                        )
                     }
                 }
             }
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+            ) {
+                val barCount = spectrumLevels.size.coerceAtLeast(1)
+                val gap = size.width * 0.01f
+                val barWidth = (size.width - gap * (barCount - 1)) / barCount
+                val minHeight = 2.dp.toPx()
+                spectrumLevels.forEachIndexed { barIndex, level ->
+                    val barHeight = maxOf(minHeight, size.height * level.coerceIn(0f, 1f))
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.75f),
+                        topLeft = Offset(
+                            barIndex * (barWidth + gap),
+                            size.height - barHeight,
+                        ),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                    )
+                }
+                val centerY = size.height / 2f
+                drawLine(
+                    color = Color.White.copy(alpha = 0.18f),
+                    start = Offset(0f, centerY),
+                    end = Offset(size.width, centerY),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                val responsePath = Path()
+                bandLabels.indices.forEach { bandIndex ->
+                    val bandDb = audioFxState.eqBandsDb.getOrElse(bandIndex) { 0f }
+                    val x = (bandIndex + 0.5f) / bandLabels.size * size.width
+                    val y = centerY -
+                        (bandDb / AudioFxState.EQ_MAX_DB) * (centerY - 4.dp.toPx())
+                    if (bandIndex == 0) {
+                        responsePath.moveTo(x, y)
+                    } else {
+                        responsePath.lineTo(x, y)
+                    }
+                    drawCircle(
+                        color = Color.White,
+                        radius = 2.5.dp.toPx(),
+                        center = Offset(x, y),
+                    )
+                }
+                drawPath(
+                    path = responsePath,
+                    color = Color.White,
+                    style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.bass_boost),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MxMutedText,
-                    modifier = Modifier.width(52.dp),
-                )
-                Slider(
-                    value = audioFxState.bassBoost.toFloat(),
-                    onValueChange = { newValue ->
-                        onUpdate(audioFxState.copy(bassBoost = newValue.toInt()))
+                PowerampChip(
+                    label = stringResource(R.string.equalizer),
+                    icon = NextIcons.GraphicEq,
+                    selected = audioFxState.eqEnabled,
+                    onClick = {
+                        onUpdate(
+                            audioFxState.copy(eqEnabled = !audioFxState.eqEnabled),
+                        )
                     },
-                    enabled = audioFxState.eqEnabled,
-                    valueRange = 0f..100f,
+                )
+                PowerampChip(
+                    label = stringResource(R.string.audio_effects),
+                    icon = null,
+                    selected = false,
+                    onClick = onOpenPresets,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = "${audioFxState.bassBoost}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                    modifier = Modifier.width(44.dp),
+                PowerampChip(
+                    label = stringResource(R.string.reset),
+                    icon = null,
+                    selected = false,
+                    onClick = {
+                        onUpdate(
+                            audioFxState.copy(
+                                eqPreampDb = 0f,
+                                eqBandsDb = AudioFxState.DEFAULT_EQ_BANDS,
+                                bassBoost = 0,
+                                trebleBoost = 0,
+                            ),
+                        )
+                    },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                PowerampKnob(
+                    label = stringResource(R.string.eq_bass),
+                    percent = audioFxState.bassBoost,
+                    color = Color(0xFF66BB6A),
+                    enabled = audioFxState.eqEnabled,
+                    onPercentChange = { newPercent ->
+                        onUpdate(audioFxState.copy(bassBoost = newPercent))
+                    },
+                )
+                PowerampKnob(
+                    label = stringResource(R.string.eq_treble),
+                    percent = audioFxState.trebleBoost,
+                    color = Color(0xFF42A5F5),
+                    enabled = audioFxState.eqEnabled,
+                    onPercentChange = { newPercent ->
+                        onUpdate(audioFxState.copy(trebleBoost = newPercent))
+                    },
                 )
             }
         }
     }
 }
+
+@Composable
+private fun PowerampBandSlider(
+    valueDb: Float,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var startDb by remember { mutableFloatStateOf(0f) }
+    var totalDrag by remember { mutableFloatStateOf(0f) }
+    Canvas(
+        modifier = modifier.pointerInput(enabled) {
+            detectVerticalDragGestures(
+                onDragStart = {
+                    if (enabled) {
+                        startDb = valueDb
+                        totalDrag = 0f
+                    }
+                },
+                onDragEnd = {},
+                onDragCancel = {},
+            ) { change, dragAmount ->
+                if (!enabled) return@detectVerticalDragGestures
+                change.consume()
+                totalDrag += dragAmount
+                val rangePx = size.height.toFloat().coerceAtLeast(1f)
+                val deltaDb = -totalDrag / rangePx *
+                    (AudioFxState.EQ_MAX_DB - AudioFxState.EQ_MIN_DB)
+                onValueChange(
+                    (startDb + deltaDb).coerceIn(
+                        AudioFxState.EQ_MIN_DB,
+                        AudioFxState.EQ_MAX_DB,
+                    ),
+                )
+            }
+        },
+    ) {
+        val centerX = size.width / 2f
+        val fraction = ((valueDb - AudioFxState.EQ_MIN_DB) /
+            (AudioFxState.EQ_MAX_DB - AudioFxState.EQ_MIN_DB)).coerceIn(0f, 1f)
+        val fillTop = size.height * (1f - fraction)
+        val trackBrush = Brush.verticalGradient(
+            colors = listOf(Color(0xFFFFEA00), Color(0xFF76FF03)),
+            startY = fillTop,
+            endY = size.height,
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.22f),
+            start = Offset(centerX, 0f),
+            end = Offset(centerX, size.height),
+            strokeWidth = 3.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        if (fraction > 0f) {
+            drawLine(
+                brush = trackBrush,
+                start = Offset(centerX, size.height),
+                end = Offset(centerX, fillTop),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+        val thumbWidth = size.width * 0.94f
+        val thumbHeight = 44.dp.toPx()
+        val thumbTop = (fillTop - thumbHeight / 2f)
+            .coerceIn(0f, (size.height - thumbHeight).coerceAtLeast(0f))
+        drawRoundRect(
+            color = Color(0xFF262626),
+            topLeft = Offset(centerX - thumbWidth / 2f, thumbTop),
+            size = Size(thumbWidth, thumbHeight),
+            cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+        )
+        drawLine(
+            color = Color(0xFFC8C8C8),
+            start = Offset(centerX - 9.dp.toPx(), thumbTop + thumbHeight / 2f),
+            end = Offset(centerX + 9.dp.toPx(), thumbTop + thumbHeight / 2f),
+            strokeWidth = 2.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+@Composable
+private fun PowerampChip(
+    label: String,
+    icon: ImageVector?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) Color.White else Color(0xFF1C1C1C))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color.Black else Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(
+            text = label,
+            color = if (selected) Color.Black else Color.White,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun PowerampKnob(
+    label: String,
+    percent: Int,
+    color: Color,
+    enabled: Boolean,
+    onPercentChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var startPercent by remember { mutableIntStateOf(0) }
+    var totalDrag by remember { mutableFloatStateOf(0f) }
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Canvas(
+            modifier = Modifier
+                .size(84.dp)
+                .pointerInput(enabled) {
+                    detectVerticalDragGestures(
+                        onDragStart = {
+                            if (enabled) {
+                                startPercent = percent
+                                totalDrag = 0f
+                            }
+                        },
+                        onDragEnd = {},
+                        onDragCancel = {},
+                    ) { change, dragAmount ->
+                        if (!enabled) return@detectVerticalDragGestures
+                        change.consume()
+                        totalDrag += dragAmount
+                        val rangePx = 120.dp.toPx().coerceAtLeast(1f)
+                        val newPercent = (startPercent -
+                            totalDrag / rangePx * 100f).roundToInt().coerceIn(0, 100)
+                        onPercentChange(newPercent)
+                    }
+                },
+        ) {
+            val stroke = 5.dp.toPx()
+            val inset = stroke / 2f + 2.dp.toPx()
+            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+            val arcTopLeft = Offset(inset, inset)
+            val sweep = 270f
+            val valueSweep = sweep * (percent / 100f).coerceIn(0f, 1f)
+            drawArc(
+                color = Color.White.copy(alpha = 0.18f),
+                startAngle = 135f,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            if (valueSweep > 0f) {
+                drawArc(
+                    color = color,
+                    startAngle = 135f,
+                    sweepAngle = valueSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
+            val faceRadius = size.minDimension / 2f - 13.dp.toPx()
+            drawCircle(color = Color(0xFF1B1B1B), radius = faceRadius, center = center)
+            drawCircle(
+                color = Color.White.copy(alpha = 0.10f),
+                radius = faceRadius,
+                center = center,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            val angleRad = Math.toRadians((135f + valueSweep).toDouble())
+            val indicatorEnd = Offset(
+                x = center.x + faceRadius * 0.72f * cos(angleRad).toFloat(),
+                y = center.y + faceRadius * 0.72f * sin(angleRad).toFloat(),
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.85f),
+                start = center,
+                end = indicatorEnd,
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+        Text(
+            text = label,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+        )
+        Text(
+            text = "$percent%",
+            color = MxMutedText,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+        )
+    }
+}
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

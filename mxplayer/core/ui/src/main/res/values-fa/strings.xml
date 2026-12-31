@@ -771,4 +771,7 @@
     <string name="player_skin_jetaudio">جت‌آدیو</string>
     <string name="player_skin_deezer">دیزر</string>
     <string name="player_skin_tidal">تایدال</string>
+    <string name="eq_bass">بیس</string>
+    <string name="eq_treble">تریبل</string>
+    <string name="reset">بازنشانی</string>
 </resources>
