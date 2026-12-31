@@ -1162,6 +1162,26 @@ fun MusicMiniPlayerBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = stringResource(R.string.volume_boost),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MxMutedText,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        VolumeBoostCircles(
+                            selectedPercent = audioFxState.volumeBoostPercent,
+                            onSelect = onSetVolumeBoost,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
                         .then(
                             if (playerPreferences.nowPlayingGlassControlsEnabled) {
                                 Modifier
@@ -1360,7 +1380,6 @@ fun MusicMiniPlayerBar(
         MusicSoundSettingsBottomSheet(
             audioFxState = audioFxState,
             onUpdate = onUpdateAudioFx,
-            onSetVolumeBoost = onSetVolumeBoost,
             onDismiss = { showSoundSheet = false },
         )
     }
@@ -2348,7 +2367,6 @@ private fun MusicEffectsBottomSheet(
 private fun MusicSoundSettingsBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
-    onSetVolumeBoost: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -2368,51 +2386,6 @@ private fun MusicSoundSettingsBottomSheet(
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White,
             )
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.volume_boost),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Color.White,
-                        )
-                        Text(
-                            text = stringResource(R.string.volume_boost_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MxMutedText,
-                        )
-                    }
-                    Text(
-                        text = "${audioFxState.volumeBoostPercent}%",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White,
-                    )
-                    IconButton(onClick = { onSetVolumeBoost(100) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_reset),
-                            contentDescription = null,
-                            tint = Color.White,
-                        )
-                    }
-                }
-                Slider(
-                    value = audioFxState.volumeBoostPercent.toFloat(),
-                    onValueChange = { newPercent ->
-                        onSetVolumeBoost(newPercent.roundToInt())
-                    },
-                    valueRange = 100f..200f,
-                    steps = 19,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            HorizontalDivider(color = MxElevatedCard)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3412,6 +3385,51 @@ private fun playerSkinLabelRes(skin: PlayerSkin): Int = when (skin) {
     PlayerSkin.JETAUDIO -> R.string.player_skin_jetaudio
     PlayerSkin.DEEZER -> R.string.player_skin_deezer
     PlayerSkin.TIDAL -> R.string.player_skin_tidal
+}
+
+@Composable
+private fun VolumeBoostCircles(
+    selectedPercent: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val levels = listOf(100, 125, 150, 175, 200)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        levels.forEach { level ->
+            val isExact = level == selectedPercent
+            val isPassed = level < selectedPercent
+            val background = when {
+                isExact -> Color(0xFF39E75F)
+                isPassed -> Color(0xFF39E75F).copy(alpha = 0.45f)
+                else -> Color.White.copy(alpha = 0.08f)
+            }
+            val textColor = when {
+                isExact || isPassed -> Color(0xFF101216)
+                else -> MxMutedText
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(background)
+                    .then(
+                        if (isExact) {
+                            Modifier.border(1.5.dp, Color.White, CircleShape)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .clickable { onSelect(level) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "$level%",
+                    color = textColor,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.sp,
+                )
+            }
+        }
+    }
 }
 
 @Composable
