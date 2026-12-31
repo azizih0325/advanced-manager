@@ -13,9 +13,16 @@ import dev.anilbeesetti.nextplayer.feature.videopicker.navigation.vaultEntry
 fun EntryProviderScope<NavKey>.moreNavGraph(
     context: Context,
     backStack: NavBackStack<NavKey>,
+    onRootNavigateUp: () -> Unit = {},
 ) {
     historyEntry(
-        onNavigateUp = { backStack.removeLastIfNotRoot() },
+        onNavigateUp = {
+            if (backStack.size > 1) {
+                backStack.removeLastIfNotRoot()
+            } else {
+                onRootNavigateUp()
+            }
+        },
         onPlayVideo = { context.startPlayback(it.toUri()) },
     )
 

@@ -358,12 +358,6 @@ internal fun MusicScreenContent(state: MusicUiState, onAction: (MusicAction) -> 
                                 onDismiss = { showSortMenu = false },
                             )
                         }
-                        IconButton(onClick = { onAction(MusicAction.OnSettingsClick) }) {
-                            Icon(
-                                imageVector = NextIcons.Settings,
-                                contentDescription = stringResource(R.string.settings),
-                            )
-                        }
                     },
                 )
             }

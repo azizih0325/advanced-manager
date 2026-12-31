@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -244,13 +245,26 @@ class MainActivity : FragmentActivity() {
                         moreNavGraph(
                             context = this@MainActivity,
                             backStack = historyStack,
+                            onRootNavigateUp = {
+                                navState.switchTo(route = TopLevelDestination.MEDIA.route)
+                            },
                         )
-                        settingsNavGraph(backStack = navState.currentStack)
+                        settingsNavGraph(
+                            backStack = settingsStack,
+                            onRootNavigateUp = {
+                                navState.switchTo(route = TopLevelDestination.MEDIA.route)
+                            },
+                        )
                     }
 
                     val topLevelFabStates =
                         remember { mutableStateMapOf<String, TopLevelFabState>() }
                     var showTopLevelBottomBar by remember { mutableStateOf(value = true) }
+                    BackHandler(
+                        enabled = navState.selectedIndex == 0 && mediaStack.size <= 1,
+                    ) {
+                        this@MainActivity.finish()
+                    }
                     NavigationLayout(
                         state = navState,
                         fabStates = topLevelFabStates,
