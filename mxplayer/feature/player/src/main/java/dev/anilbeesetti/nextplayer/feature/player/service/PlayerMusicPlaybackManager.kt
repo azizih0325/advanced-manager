@@ -1,5 +1,7 @@
 package dev.anilbeesetti.nextplayer.feature.player.service
 
+import dev.anilbeesetti.nextplayer.core.common.Logger
+
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
@@ -640,6 +642,7 @@ class PlayerMusicPlaybackManager(
 
     override fun skipToNext() {
         applicationScope.launch(Dispatchers.Main) {
+            Logger.logInfo("MediaButtons", "in-app skipToNext")
             val controller = mediaController ?: return@launch
             if (controller.hasNextMediaItem()) {
                 controller.seekToNextMediaItem()
@@ -651,6 +654,7 @@ class PlayerMusicPlaybackManager(
 
     override fun skipToPrevious() {
         applicationScope.launch(Dispatchers.Main) {
+            Logger.logInfo("MediaButtons", "in-app skipToPrevious")
             val controller = mediaController ?: return@launch
             if (controller.currentPosition > 3_000L || !controller.hasPreviousMediaItem()) {
                 controller.seekTo(0L)

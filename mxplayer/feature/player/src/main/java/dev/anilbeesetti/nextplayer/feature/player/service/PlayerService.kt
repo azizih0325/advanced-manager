@@ -2464,6 +2464,10 @@ private fun volumeBoostPercentToMillibels(percent: Int): Int =
 private class SkipAwareForwardingPlayer(player: Player) : ForwardingPlayer(player) {
 
     override fun seekToNextMediaItem() {
+        Logger.logInfo(
+            "MediaButtons",
+            "seekToNextMediaItem invoked index=$currentMediaItemIndex",
+        )
         if (repeatMode != Player.REPEAT_MODE_ONE) {
             super.seekToNextMediaItem()
             return
@@ -2478,6 +2482,11 @@ private class SkipAwareForwardingPlayer(player: Player) : ForwardingPlayer(playe
     }
 
     override fun seekToPreviousMediaItem() {
+        Logger.logInfo(
+            "MediaButtons",
+            "seekToPreviousMediaItem invoked index=$currentMediaItemIndex " +
+                "pos=$currentPosition",
+        )
         val shouldMoveToPrevious = repeatMode == Player.REPEAT_MODE_ONE &&
             currentPosition <= MAX_SEEK_TO_PREVIOUS_POSITION_MS &&
             hasPreviousMediaItem()
