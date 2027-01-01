@@ -394,11 +394,34 @@ fun MusicMiniPlayerBar(
                 visualizerPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
+        // One shared Visualizer for both the now-playing waveform and the
+        // EQ spectrum. Creating a second Visualizer for the same audio
+        // session (EQ sheet over the now-playing sheet) made the second
+        // instance fail with "setCaptureSize() called in wrong state".
+        // Creating it in a DisposableEffect also guarantees the old
+        // instance is released before a new one is created.
+        var sharedVisualizer by remember { mutableStateOf<Visualizer?>(null) }
+        DisposableEffect(audioSessionId, visualizerPermissionGranted, anyReactiveEffect, showEqSheet) {
+            val viz = if (visualizerPermissionGranted && (anyReactiveEffect || showEqSheet)) {
+                createAudioVisualizer(audioSessionId)
+            } else {
+                null
+            }
+            sharedVisualizer = viz
+            onDispose {
+                runCatching {
+                    viz?.enabled = false
+                    viz?.release()
+                }
+                if (sharedVisualizer === viz) {
+                    sharedVisualizer = null
+                }
+            }
+        }
         val audioLevels = rememberAudioLevels(
-            audioSessionId = audioSessionId,
+            visualizer = sharedVisualizer,
             isPlaying = playbackState.isPlaying,
             barCount = 48,
-            permissionGranted = visualizerPermissionGranted && anyReactiveEffect,
         )
         val sheetAudioManager = remember {
             context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -1364,7 +1387,7 @@ fun MusicMiniPlayerBar(
             audioFxState = audioFxState,
             onUpdate = onUpdateAudioFx,
             onDismiss = { showEqSheet = false },
-            audioSessionId = audioSessionId,
+            visualizer = sharedVisualizer,
             isPlaying = playbackState.isPlaying,
             onOpenPresets = {
                 showEqSheet = false
@@ -1843,7 +1866,7 @@ private fun MusicEqualizerBottomSheet(
     audioFxState: AudioFxState,
     onUpdate: (AudioFxState) -> Unit,
     onDismiss: () -> Unit,
-    audioSessionId: Int,
+    visualizer: Visualizer? = null,
     isPlaying: Boolean,
     onOpenPresets: () -> Unit,
 ) {
@@ -1851,18 +1874,10 @@ private fun MusicEqualizerBottomSheet(
         "31", "62", "125", "250", "500",
         "1K", "2K", "4K", "8K", "16K",
     )
-    val sheetContext = LocalContext.current
-    val hasRecordAudioPermission = remember {
-        ContextCompat.checkSelfPermission(
-            sheetContext,
-            Manifest.permission.RECORD_AUDIO,
-        ) == PackageManager.PERMISSION_GRANTED
-    }
     val spectrumLevels = rememberAudioLevels(
-        audioSessionId = audioSessionId,
+        visualizer = visualizer,
         isPlaying = isPlaying,
         barCount = 48,
-        permissionGranted = hasRecordAudioPermission,
     )
 
     ModalBottomSheet(
@@ -2714,50 +2729,14 @@ private fun PulseRings(modifier: Modifier = Modifier) {
 
 @Composable
 private fun rememberAudioLevels(
-    audioSessionId: Int,
+    visualizer: Visualizer?,
     isPlaying: Boolean,
     barCount: Int,
-    permissionGranted: Boolean,
 ): FloatArray {
-    var levels by remember(audioSessionId, barCount) {
+    var levels by remember(barCount) {
         mutableStateOf(FloatArray(barCount), policy = neverEqualPolicy())
     }
-    val visualizer = remember(audioSessionId, permissionGranted) {
-        if (!permissionGranted) {
-            null
-        } else {
-            // Fall back to the global output mix (session 0) when the player
-            // has not reported a real session id yet; otherwise the sampler
-            // would never start and the waveform would stay flat.
-            val sessionId = if (audioSessionId > 0) audioSessionId else 0
-            runCatching {
-                Visualizer(sessionId).apply {
-                    scalingMode = Visualizer.SCALING_MODE_NORMALIZED
-                    val range = Visualizer.getCaptureSizeRange()
-                    captureSize = range.max()
-                    enabled = true
-                    Logger.logInfo(
-                        "Waveform",
-                        "visualizer created session=$sessionId reported=$audioSessionId",
-                    )
-                }
-            }.onFailure { error ->
-                Logger.logError(
-                    "Waveform",
-                    "visualizer create failed session=$sessionId: ${error.message}",
-                )
-            }.getOrNull()
-        }
-    }
-    DisposableEffect(visualizer) {
-        onDispose {
-            runCatching {
-                visualizer?.enabled = false
-                visualizer?.release()
-            }
-        }
-    }
-    LaunchedEffect(visualizer, isPlaying) {
+    LaunchedEffect(visualizer, isPlaying, barCount) {
         val viz = visualizer ?: return@LaunchedEffect
         if (!isPlaying) {
             levels = FloatArray(barCount)
@@ -2785,6 +2764,35 @@ private fun rememberAudioLevels(
         }
     }
     return levels
+}
+
+private fun createAudioVisualizer(reportedSessionId: Int): Visualizer? {
+    // Fall back to the global output mix (session 0) when the player
+    // has not reported a real session id yet; otherwise the sampler
+    // would never start and the waveform would stay flat.
+    val sessionId = if (reportedSessionId > 0) reportedSessionId else 0
+    return runCatching {
+        Visualizer(sessionId).apply {
+            scalingMode = Visualizer.SCALING_MODE_NORMALIZED
+            // setCaptureSize is only accepted while the effect is still
+            // in its initialised (not yet enabled) state, and some
+            // devices reject it for the global output-mix session with
+            // "setCaptureSize() called in wrong state: 2". That failure
+            // must not lose the whole visualizer: the default capture
+            // size still produces perfectly usable levels.
+            runCatching { captureSize = Visualizer.getCaptureSizeRange().max() }
+            enabled = true
+            Logger.logInfo(
+                "Waveform",
+                "visualizer created session=$sessionId reported=$reportedSessionId",
+            )
+        }
+    }.onFailure { error ->
+        Logger.logError(
+            "Waveform",
+            "visualizer create failed session=$sessionId: ${error.message}",
+        )
+    }.getOrNull()
 }
 
 @Composable
