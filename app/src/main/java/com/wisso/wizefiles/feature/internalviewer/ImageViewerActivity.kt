@@ -4,6 +4,8 @@
 package com.wisso.wizefiles.feature.internalviewer
 
 import android.app.WallpaperManager
+import android.content.ClipData
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -45,6 +47,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wisso.wizefiles.R
 import com.wisso.wizefiles.core.app.BaseThemedActivity
+import com.wisso.wizefiles.core.files.provider.legacy.fileProviderUri
 import com.wisso.wizefiles.feature.filebrowser.PhotoAdjustments
 import com.wisso.wizefiles.feature.filebrowser.PhotoEditorHelper
 import com.wisso.wizefiles.feature.filebrowser.PhotoFilterPreset
@@ -732,15 +735,34 @@ class ImageViewerActivity : BaseThemedActivity() {
     // Viewer actions
     // ------------------------------------------------------------------
 
+    /**
+     * [uris] usually holds plain file:// URIs (see InternalOpenIntents).
+     * Sending a file:// URI to another app crashes with
+     * FileUriExposedException, so local files are converted to
+     * content:// URIs through the app's own FileProvider.
+     */
+    private fun shareableUri(uri: Uri): Uri {
+        if (uri.scheme == ContentResolver.SCHEME_CONTENT) return uri
+        val path = uri.path ?: return uri
+        return runCatching { File(path).toPath().fileProviderUri }.getOrDefault(uri)
+    }
+
     private fun shareCurrent() {
         val uri = uris.getOrNull(index) ?: return
-        val type = contentResolver.getType(uri) ?: "image/*"
+        val shareUri = shareableUri(uri)
+        val type = contentResolver.getType(shareUri)
+            ?: contentResolver.getType(uri)
+            ?: "image/*"
         val send = Intent(Intent.ACTION_SEND).apply {
             this.type = type
-            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_STREAM, shareUri)
+            // Required so chooser targets actually receive read access
+            // to the EXTRA_STREAM URI on modern Android.
+            clipData = ClipData.newUri(contentResolver, "photo", shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(send, null))
+        runCatching { startActivity(Intent.createChooser(send, null)) }
+            .onFailure { showToast("خطا در اشتراک‌گذاری عکس") }
     }
 
     private fun showMoreActions() {
@@ -775,11 +797,16 @@ class ImageViewerActivity : BaseThemedActivity() {
 
     private fun openExternally() {
         val uri = uris.getOrNull(index) ?: return
+        val shareUri = shareableUri(uri)
+        val type = contentResolver.getType(shareUri)
+            ?: contentResolver.getType(uri)
+            ?: "image/*"
         val view = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, contentResolver.getType(uri) ?: "image/*")
+            setDataAndType(shareUri, type)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(view, null))
+        runCatching { startActivity(Intent.createChooser(view, null)) }
+            .onFailure { showToast("خطا در باز کردن با برنامهٔ دیگر") }
     }
 
     private fun setAsWallpaper() {
