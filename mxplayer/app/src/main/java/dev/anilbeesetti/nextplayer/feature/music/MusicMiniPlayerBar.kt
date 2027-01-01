@@ -345,6 +345,11 @@ fun MusicMiniPlayerBar(
         }
     }
 
+    // Hoisted out of the now-playing sheet block: the EQ sheet is
+    // rendered at this level (outside that block) and must read
+    // the same shared Visualizer instead of creating its own.
+    var sharedVisualizer by remember { mutableStateOf<Visualizer?>(null) }
+
     if (showNowPlayingSheet && playbackState.currentTrack != null) {
         val track = playbackState.currentTrack ?: return@CompositionLocalProvider
         val isFavorite = track.uriString in favoriteUris
@@ -400,7 +405,6 @@ fun MusicMiniPlayerBar(
         // instance fail with "setCaptureSize() called in wrong state".
         // Creating it in a DisposableEffect also guarantees the old
         // instance is released before a new one is created.
-        var sharedVisualizer by remember { mutableStateOf<Visualizer?>(null) }
         DisposableEffect(audioSessionId, visualizerPermissionGranted, anyReactiveEffect, showEqSheet) {
             val viz = if (visualizerPermissionGranted && (anyReactiveEffect || showEqSheet)) {
                 createAudioVisualizer(audioSessionId)
