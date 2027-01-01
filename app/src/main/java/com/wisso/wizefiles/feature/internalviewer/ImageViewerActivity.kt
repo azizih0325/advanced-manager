@@ -252,7 +252,8 @@ class ImageViewerActivity : BaseThemedActivity() {
 
         bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.argb(160, 0, 0, 0))
             setPadding(dp(8), dp(8), dp(8), dp(8))
             layoutParams = FrameLayout.LayoutParams(
@@ -292,14 +293,54 @@ class ImageViewerActivity : BaseThemedActivity() {
             setColorFilter(Color.WHITE)
             setOnClickListener { show(index + 1) }
         }
+        val shareButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_share_control_normal_24dp)
+            setBackgroundColor(Color.TRANSPARENT)
+            setColorFilter(Color.WHITE)
+            contentDescription = getString(R.string.share)
+            setOnClickListener { shareCurrent() }
+        }
+        val editButton = ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_menu_edit)
+            setBackgroundColor(Color.TRANSPARENT)
+            setColorFilter(Color.WHITE)
+            contentDescription = "ویرایش عکس"
+            setOnClickListener { toggleEditor() }
+        }
+        val infoButton = ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_menu_info_details)
+            setBackgroundColor(Color.TRANSPARENT)
+            setColorFilter(Color.WHITE)
+            contentDescription = "جزئیات تصویر"
+            setOnClickListener { showInfoDialog() }
+        }
+        val moreButton = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_more_vertical_white_24dp)
+            setBackgroundColor(Color.TRANSPARENT)
+            setColorFilter(Color.WHITE)
+            contentDescription = "بیشتر"
+            setOnClickListener { showMoreActions() }
+        }
+        fun spacer() = View(this@ImageViewerActivity).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        }
+        // Bottom-left: share + editor pencil. Center: prev/next paging.
+        // Bottom-right: image details + more actions.
+        bottomBar.addView(shareButton)
+        bottomBar.addView(editButton)
+        bottomBar.addView(spacer())
         bottomBar.addView(prevButton)
         bottomBar.addView(slideshowButton)
         bottomBar.addView(counterView)
         bottomBar.addView(nextButton)
+        bottomBar.addView(spacer())
+        bottomBar.addView(infoButton)
+        bottomBar.addView(moreButton)
         root.addView(bottomBar)
 
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Color.argb(160, 0, 0, 0))
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -324,40 +365,8 @@ class ImageViewerActivity : BaseThemedActivity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 .apply { marginStart = dp(8); marginEnd = dp(8) }
         }
-        val infoButton = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_menu_info_details)
-            setBackgroundColor(Color.TRANSPARENT)
-            setColorFilter(Color.WHITE)
-            contentDescription = "جزئیات تصویر"
-            setOnClickListener { showInfoDialog() }
-        }
-        val editButton = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_menu_edit)
-            setBackgroundColor(Color.TRANSPARENT)
-            setColorFilter(Color.WHITE)
-            contentDescription = "ویرایش عکس"
-            setOnClickListener { toggleEditor() }
-        }
-        val moreButton = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_more_vertical_white_24dp)
-            setBackgroundColor(Color.TRANSPARENT)
-            setColorFilter(Color.WHITE)
-            contentDescription = "بیشتر"
-            setOnClickListener { showMoreActions() }
-        }
-        val shareButton = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_share_control_normal_24dp)
-            setBackgroundColor(Color.TRANSPARENT)
-            setColorFilter(Color.WHITE)
-            contentDescription = getString(R.string.share)
-            setOnClickListener { shareCurrent() }
-        }
         topBar.addView(backButton)
         topBar.addView(titleView)
-        topBar.addView(infoButton)
-        topBar.addView(editButton)
-        topBar.addView(moreButton)
-        topBar.addView(shareButton)
         root.addView(topBar)
 
         root.addView(buildEditorPanel())
