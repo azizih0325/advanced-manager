@@ -342,7 +342,7 @@ class ImageViewerActivity : BaseThemedActivity() {
     private fun currentScale(): Float {
         val values = FloatArray(9)
         matrix.getValues(values)
-        return hypot(values[Matrix.MSCALE_X], values[Matrix.MSCALE_SKEW_Y])
+        return hypot(values[Matrix.MSCALE_X], values[Matrix.MSKEW_Y])
     }
 
     private fun isZoomed(): Boolean = fitScale > 0f && currentScale() > fitScale * 1.02f
