@@ -336,7 +336,7 @@ class ImageViewerActivity : BaseThemedActivity() {
             setOnClickListener { toggleEditor() }
         }
         val moreButton = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_menu_moreoverflow)
+            setImageResource(R.drawable.ic_more_vertical_white_24dp)
             setBackgroundColor(Color.TRANSPARENT)
             setColorFilter(Color.WHITE)
             contentDescription = "بیشتر"
