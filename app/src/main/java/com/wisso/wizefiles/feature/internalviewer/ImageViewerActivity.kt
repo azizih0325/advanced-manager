@@ -324,9 +324,14 @@ class ImageViewerActivity : BaseThemedActivity() {
         fun spacer() = View(this@ImageViewerActivity).apply {
             layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         }
+        fun gap(widthDp: Int) = View(this@ImageViewerActivity).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(widthDp), 1)
+        }
         // Bottom-left: share + editor pencil. Center: prev/next paging.
-        // Bottom-right: image details + more actions.
+        // Bottom-right: image details + more actions. Fixed gaps keep
+        // the icon pairs from touching each other.
         bottomBar.addView(shareButton)
+        bottomBar.addView(gap(28))
         bottomBar.addView(editButton)
         bottomBar.addView(spacer())
         bottomBar.addView(prevButton)
@@ -335,6 +340,7 @@ class ImageViewerActivity : BaseThemedActivity() {
         bottomBar.addView(nextButton)
         bottomBar.addView(spacer())
         bottomBar.addView(infoButton)
+        bottomBar.addView(gap(28))
         bottomBar.addView(moreButton)
         root.addView(bottomBar)
 
